@@ -86,9 +86,6 @@ namespace Infrastructure.Migrations
                     b.Property<int>("Rating")
                         .HasColumnType("int");
 
-                    b.Property<int>("RoomsAmount")
-                        .HasColumnType("int");
-
                     b.HasKey("Id");
 
                     b.ToTable("Hotels", (string)null);
