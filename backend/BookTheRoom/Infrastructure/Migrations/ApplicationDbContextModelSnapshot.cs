@@ -96,7 +96,7 @@ namespace Infrastructure.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
-                    b.Property<float>("UserScore")
+                    b.Property<float?>("UserScore")
                         .HasColumnType("real");
 
                     b.Property<string>("Username")
