@@ -14,7 +14,7 @@ import { getCurrentUserId } from "../../services/auth";
 
 import RoomsSection from "./subcomponents/HotelDetails/RoomsSection";
 import CommentSection from "./subcomponents/HotelDetails/CommentsSection";
-import ImagesSection from "./subcomponents/HotelDetails/ImagesSection";
+import ImagesSection from "../shared/ImagesSection";
 
 import "slick-carousel/slick/slick.css";
 import "slick-carousel/slick/slick-theme.css";
@@ -166,7 +166,8 @@ function HotelDetails() {
 
         <div className="p-6 grid-cols-2 lg:flex-row gap-4 sm:grid-cols-2 flex flex-col">
           <div className="lg:w-2/3">
-            <RoomsSection            
+            <RoomsSection
+              hotelId={hotel.id}            
               filter={filter}
               setFilter={setFilter}
               onApplyFilters={handleFilterApply}
