@@ -68,7 +68,7 @@ namespace Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<int>("ApartmentId")
+                    b.Property<int?>("ApartmentId")
                         .HasColumnType("integer");
 
                     b.Property<List<string>>("UsersId")
@@ -92,6 +92,10 @@ namespace Infrastructure.Migrations
 
                     b.Property<Guid>("ChatId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("ConnectionId")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -603,8 +607,7 @@ namespace Infrastructure.Migrations
                     b.HasOne("Core.Entities.Apartment", null)
                         .WithMany("Chats")
                         .HasForeignKey("ApartmentId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("Core.Entities.ChatMessage", b =>
