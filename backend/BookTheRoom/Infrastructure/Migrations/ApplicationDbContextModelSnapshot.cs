@@ -34,21 +34,48 @@ namespace Infrastructure.Migrations
                     b.Property<string>("ApplicationUserId")
                         .HasColumnType("text");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
                     b.Property<string>("Images")
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Instagram")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("OwnerId")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<string>("OwnerName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("PhoneNumber")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<decimal>("PriceForNight")
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Telegram")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -621,7 +648,7 @@ namespace Infrastructure.Migrations
 
             modelBuilder.Entity("Core.Entities.Comment", b =>
                 {
-                    b.HasOne("Core.Entities.Apartment", null)
+                    b.HasOne("Core.Entities.Apartment", "Apartment")
                         .WithMany("Comments")
                         .HasForeignKey("ApartmentId")
                         .OnDelete(DeleteBehavior.Cascade);
@@ -630,10 +657,14 @@ namespace Infrastructure.Migrations
                         .WithMany("Comments")
                         .HasForeignKey("ApplicationUserId");
 
-                    b.HasOne("Core.Entities.Hotel", null)
+                    b.HasOne("Core.Entities.Hotel", "Hotel")
                         .WithMany("Comments")
                         .HasForeignKey("HotelId")
                         .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Apartment");
+
+                    b.Navigation("Hotel");
                 });
 
             modelBuilder.Entity("Core.Entities.Hotel", b =>
