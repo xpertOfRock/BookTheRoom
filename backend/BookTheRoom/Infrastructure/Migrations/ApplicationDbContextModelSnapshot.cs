@@ -98,6 +98,9 @@ namespace Infrastructure.Migrations
                     b.Property<int?>("ApartmentId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("ApplicationUserId")
+                        .HasColumnType("text");
+
                     b.Property<List<string>>("UsersId")
                         .IsRequired()
                         .HasColumnType("text[]");
@@ -105,6 +108,8 @@ namespace Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ApartmentId");
+
+                    b.HasIndex("ApplicationUserId");
 
                     b.ToTable("Chats", (string)null);
                 });
@@ -159,6 +164,9 @@ namespace Infrastructure.Migrations
                     b.Property<int?>("ApartmentId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("ApartmentId1")
+                        .HasColumnType("integer");
+
                     b.Property<string>("ApplicationUserId")
                         .HasColumnType("text");
 
@@ -173,6 +181,9 @@ namespace Infrastructure.Migrations
                         .HasColumnType("character varying(1000)");
 
                     b.Property<int?>("HotelId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("HotelId1")
                         .HasColumnType("integer");
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
@@ -194,9 +205,13 @@ namespace Infrastructure.Migrations
 
                     b.HasIndex("ApartmentId");
 
+                    b.HasIndex("ApartmentId1");
+
                     b.HasIndex("ApplicationUserId");
 
                     b.HasIndex("HotelId");
+
+                    b.HasIndex("HotelId1");
 
                     b.HasIndex("UserId");
 
@@ -635,6 +650,10 @@ namespace Infrastructure.Migrations
                         .WithMany("Chats")
                         .HasForeignKey("ApartmentId")
                         .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany("Chats")
+                        .HasForeignKey("ApplicationUserId");
                 });
 
             modelBuilder.Entity("Core.Entities.ChatMessage", b =>
@@ -648,19 +667,27 @@ namespace Infrastructure.Migrations
 
             modelBuilder.Entity("Core.Entities.Comment", b =>
                 {
-                    b.HasOne("Core.Entities.Apartment", "Apartment")
+                    b.HasOne("Core.Entities.Apartment", null)
                         .WithMany("Comments")
                         .HasForeignKey("ApartmentId")
                         .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Core.Entities.Apartment", "Apartment")
+                        .WithMany()
+                        .HasForeignKey("ApartmentId1");
 
                     b.HasOne("Infrastructure.Identity.ApplicationUser", null)
                         .WithMany("Comments")
                         .HasForeignKey("ApplicationUserId");
 
-                    b.HasOne("Core.Entities.Hotel", "Hotel")
+                    b.HasOne("Core.Entities.Hotel", null)
                         .WithMany("Comments")
                         .HasForeignKey("HotelId")
                         .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Core.Entities.Hotel", "Hotel")
+                        .WithMany()
+                        .HasForeignKey("HotelId1");
 
                     b.Navigation("Apartment");
 
@@ -811,6 +838,8 @@ namespace Infrastructure.Migrations
             modelBuilder.Entity("Infrastructure.Identity.ApplicationUser", b =>
                 {
                     b.Navigation("Apartments");
+
+                    b.Navigation("Chats");
 
                     b.Navigation("Comments");
 
