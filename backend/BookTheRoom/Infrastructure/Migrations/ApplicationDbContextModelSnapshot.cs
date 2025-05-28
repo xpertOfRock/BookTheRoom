@@ -164,9 +164,6 @@ namespace Infrastructure.Migrations
                     b.Property<int?>("ApartmentId")
                         .HasColumnType("integer");
 
-                    b.Property<int?>("ApartmentId1")
-                        .HasColumnType("integer");
-
                     b.Property<string>("ApplicationUserId")
                         .HasColumnType("text");
 
@@ -181,9 +178,6 @@ namespace Infrastructure.Migrations
                         .HasColumnType("character varying(1000)");
 
                     b.Property<int?>("HotelId")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("HotelId1")
                         .HasColumnType("integer");
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
@@ -205,13 +199,9 @@ namespace Infrastructure.Migrations
 
                     b.HasIndex("ApartmentId");
 
-                    b.HasIndex("ApartmentId1");
-
                     b.HasIndex("ApplicationUserId");
 
                     b.HasIndex("HotelId");
-
-                    b.HasIndex("HotelId1");
 
                     b.HasIndex("UserId");
 
@@ -672,10 +662,6 @@ namespace Infrastructure.Migrations
                         .HasForeignKey("ApartmentId")
                         .OnDelete(DeleteBehavior.Cascade);
 
-                    b.HasOne("Core.Entities.Apartment", "Apartment")
-                        .WithMany()
-                        .HasForeignKey("ApartmentId1");
-
                     b.HasOne("Infrastructure.Identity.ApplicationUser", null)
                         .WithMany("Comments")
                         .HasForeignKey("ApplicationUserId");
@@ -684,14 +670,6 @@ namespace Infrastructure.Migrations
                         .WithMany("Comments")
                         .HasForeignKey("HotelId")
                         .OnDelete(DeleteBehavior.Cascade);
-
-                    b.HasOne("Core.Entities.Hotel", "Hotel")
-                        .WithMany()
-                        .HasForeignKey("HotelId1");
-
-                    b.Navigation("Apartment");
-
-                    b.Navigation("Hotel");
                 });
 
             modelBuilder.Entity("Core.Entities.Hotel", b =>
