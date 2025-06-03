@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState } from 'react';
 import {
   Box,
   Flex,
@@ -35,6 +35,7 @@ function CreateApartmentForm() {
     Instagram: '',
   });
   const [imagePreviews, setImagePreviews] = useState([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const navigate = useNavigate();
   const toast = useToast();
 
@@ -58,6 +59,7 @@ function CreateApartmentForm() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setIsSubmitting(true);
     const formData = new FormData();
 
     [
@@ -92,11 +94,13 @@ function CreateApartmentForm() {
       } else if (response === 400) {
         toast({
           title: 'Error',
-          description: 'An error has occurred.',
+          description: 'An error has occurred. Check the input data.',
           status: 'error',
           duration: 5000,
           isClosable: true,
         });
+        setIsSubmitting(false);
+        return;
       } else if (response === 401) {
         toast({
           title: 'Unauthorized',
@@ -105,6 +109,8 @@ function CreateApartmentForm() {
           duration: 5000,
           isClosable: true,
         });
+        setIsSubmitting(false);
+        return;
       } else if (response === 403) {
         toast({
           title: 'Forbidden',
@@ -113,18 +119,22 @@ function CreateApartmentForm() {
           duration: 5000,
           isClosable: true,
         });
+        setIsSubmitting(false);
+        return;
       } else {
         toast({
           title: 'Error',
-          description: 'An error occurred while creating new apartment.',
+          description: 'An error occurred while creating new apartment. Check the input data.',
           status: 'error',
           duration: 5000,
           isClosable: true,
         });
+        setIsSubmitting(false);
+        return;
       }
       navigate('/apartments');
     } catch (error) {
-      console.log(error);
+      setIsSubmitting(false);
     }
   };
 
@@ -225,6 +235,7 @@ function CreateApartmentForm() {
               name="Telegram"
               value={form.Telegram}
               onChange={handleChange}
+              placeholder="@..."
             />
           </FormControl>
 
@@ -234,12 +245,21 @@ function CreateApartmentForm() {
               name="Instagram"
               value={form.Instagram}
               onChange={handleChange}
+              placeholder="@..."
             />
           </FormControl>
 
-          <Button colorScheme="purple" type="submit" size="lg" w="full">
-            Create Apartment
+          <Button
+            colorScheme="purple"
+            type="submit"
+            size="lg"
+            w="full"
+            isLoading={isSubmitting}
+            loadingText="Creating"
+          >
+            Create
           </Button>
+          <Text>You cannot upload more than 20 images</Text>
         </VStack>
       </Box>
 
@@ -272,11 +292,11 @@ function CreateApartmentForm() {
             </Text>
             <Text>
               {[
-                form.Country,               
-                form.State,              
+                form.Country,
+                form.State,
                 form.City,
                 form.Street,
-                form.PostalCode,               
+                form.PostalCode,
               ]
                 .filter((part) => part)
                 .join(', ')}
