@@ -94,6 +94,19 @@ namespace Tests.ControllersTests
         }
 
         [Fact]
+        public async Task Post_WhenTokenWasSentButRejected_ReturnsUnauthorized_AndDoesNotCreateOrder()
+        {
+            // An expired token must not silently turn a logged-in user into a guest.
+            var controller = BuildController(userId: null);
+            controller.ControllerContext.HttpContext.Request.Headers["Authorization"] = "Bearer expired-token";
+
+            var result = await controller.Post(1, 101, ValidRequest());
+
+            Assert.IsType<UnauthorizedObjectResult>(result);
+            _sender.Verify(s => s.Send(It.IsAny<CreateOrderCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
         public async Task Post_WhenAnonymousUser_SendsCommandWithNullUserId()
         {
             _sender.Setup(s => s.Send(

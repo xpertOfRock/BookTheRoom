@@ -22,6 +22,15 @@ namespace Tests.ExternalServices
         }
 
         [Fact]
+        public void CreateGateway_SetsShortRequestTimeout()
+        {
+            // Default SDK timeout is 60 s; checkout must fail fast and fall back to reconciliation.
+            var gateway = (Braintree.BraintreeGateway)_paymentService.CreateGateway();
+
+            Assert.Equal(20_000, gateway.Configuration.Timeout);
+        }
+
+        [Fact]
         public void CreateGateway_ReturnsCorrectGateway()
         {
             var gateway = _paymentService.CreateGateway();

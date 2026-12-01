@@ -1,42 +1,43 @@
 import { Box, Text } from "@chakra-ui/react";
 
-function Message({ message, isOwn }) {
-  const alignSelf = isOwn ? "flex-end" : "flex-start";
+const formatTime = (date) =>
+  date ? new Date(date).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : "";
 
-  const bg = isOwn ? "purple.600" : "transparent";
-  const textColor = isOwn ? "white" : "purple.600";
-  const border = isOwn ? "none" : "1px solid";
-  const borderColor = isOwn ? "none" : "purple.600";
-
-  const formattedDate = message.createdAt
-    ? new Date(message.createdAt).toLocaleString(undefined, {
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-    : "";
-
+/**
+ * Chat bubble. Consecutive messages from the same author are grouped:
+ * only the first one shows the author's name and gets a "tail" corner.
+ */
+function Message({ message, isOwn, isFirstInGroup = true }) {
   return (
     <Box
-      bg={bg}
-      color={textColor}
-      border={border}
-      borderColor={borderColor}
-      p={3}
-      rounded="md"
-      maxW="75%"
-      alignSelf={alignSelf}
-      boxShadow="md"
+      alignSelf={isOwn ? "flex-end" : "flex-start"}
+      maxW={{ base: "85%", md: "70%" }}
+      mt={isFirstInGroup ? 3 : 0.5}
     >
-      <Text fontWeight="bold" mb={1}>
-        {message.userName}
-      </Text>
-      <Text whiteSpace="pre-wrap">{message.message}</Text>
-      <Text fontSize="xs" mt={1} textAlign="right" opacity={0.6}>
-        {formattedDate}
-      </Text>
+      {!isOwn && isFirstInGroup && (
+        <Text fontSize="xs" color="gray.500" fontWeight="semibold" mb={1} ml={3}>
+          {message.userName}
+        </Text>
+      )}
+      <Box
+        bg={isOwn ? "brand.500" : "white"}
+        color={isOwn ? "white" : "gray.800"}
+        borderWidth={isOwn ? 0 : "1px"}
+        borderColor="gray.100"
+        px={3.5}
+        py={2}
+        borderRadius="2xl"
+        borderTopRightRadius={isOwn && isFirstInGroup ? "md" : "2xl"}
+        borderTopLeftRadius={!isOwn && isFirstInGroup ? "md" : "2xl"}
+        boxShadow="sm"
+      >
+        <Text whiteSpace="pre-wrap" wordBreak="break-word">
+          {message.message}
+        </Text>
+        <Text fontSize="2xs" mt={0.5} textAlign="right" opacity={0.7}>
+          {formatTime(message.createdAt)}
+        </Text>
+      </Box>
     </Box>
   );
 }

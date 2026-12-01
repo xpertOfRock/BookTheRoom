@@ -33,23 +33,35 @@ namespace Application.UseCases.Handlers.CommandHandlers.Order
             {
                 paymentResult = await ProcessPayment(order.Id.ToString(), order.OverallPrice, command.Request.NonceFromClient);
             }
+            catch (Exception ex) when (IsRejectedBeforeProcessing(ex))
+            {
+                // Outcome KNOWN: Braintree rejected the request itself (bad credentials, rate limit,
+                // invalid nonce...), so no money was taken. Release the room right away instead of
+                // blocking it (including for this user's retry) until reconciliation runs.
+                logger.LogError(ex, "Payment request for order {OrderId} was rejected by Braintree.", order.Id);
+                await TryCloseOrder(order.Id);
+                return new Fail(
+                    "The payment could not be processed right now. Your card was not charged. Please try again later.",
+                    ErrorStatuses.ValidationError);
+            }
             catch (Exception ex)
             {
-                // Outcome UNKNOWN (timeout, connection drop): Braintree may have charged the card
+                // Outcome UNKNOWN (timeout, connection drop, 5xx): Braintree may have charged the card
                 // even though we got no response. Do not close the order: it stays PendingPayment and
                 // the background reconciliation asks Braintree by OrderId and confirms or closes it.
                 logger.LogError(ex, "Payment outcome for order {OrderId} is unknown; left for reconciliation.", order.Id);
 
                 return new Fail(
                     "We could not confirm the payment. If it went through, the booking will be confirmed " +
-                    "automatically within 15 minutes; otherwise it will be released.",
+                    "automatically in about 15–20 minutes; otherwise it will be released.",
                     ErrorStatuses.UnhandledError);
             }
 
             if (!paymentResult.IsSuccess)
             {
                 // Outcome KNOWN: Braintree declined the payment, so the room can be released now.
-                await CloseOrder(order.Id);
+                // Even if closing fails, the user must see the decline reason (reconciliation will close it).
+                await TryCloseOrder(order.Id);
                 return paymentResult;
             }
 
@@ -150,8 +162,34 @@ namespace Application.UseCases.Handlers.CommandHandlers.Order
             }
         }
 
-        private Task CloseOrder(int orderId) =>
-            unitOfWork.Orders.Update(orderId, new UpdateOrderRequest(OrderStatus.Closed));
+        // Releases the room after a payment that certainly did not go through. A DB error here must
+        // not hide the payment result from the user: the order stays PendingPayment and the
+        // background reconciliation closes it later.
+        private async Task TryCloseOrder(int orderId)
+        {
+            try
+            {
+                await unitOfWork.Orders.Update(orderId, new UpdateOrderRequest(OrderStatus.Closed));
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Could not close unpaid order {OrderId}; reconciliation will close it.", orderId);
+            }
+        }
+
+        // Braintree errors that mean the request was refused before any money was moved.
+        // Everything else (timeouts, 5xx, network errors) leaves the outcome unknown.
+        private static bool IsRejectedBeforeProcessing(Exception ex) => ex is
+            Braintree.Exceptions.AuthenticationException or
+            Braintree.Exceptions.AuthorizationException or
+            Braintree.Exceptions.ConfigurationException or
+            Braintree.Exceptions.NotFoundException or
+            Braintree.Exceptions.TooManyRequestsException or
+            Braintree.Exceptions.UpgradeRequiredException or
+            Braintree.Exceptions.InvalidSignatureException or
+            Braintree.Exceptions.InvalidChallengeException or
+            Braintree.Exceptions.PaymentMethodNonceRequestInvalidException or
+            Braintree.Exceptions.TestOperationPerformedInProductionException;
 
         private void PostMessage(string emailToSend, Core.Entities.Order order, Core.Entities.Hotel hotel, int days)
         {

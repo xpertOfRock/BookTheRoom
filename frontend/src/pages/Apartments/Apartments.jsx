@@ -1,144 +1,120 @@
-import React, { useEffect, useState } from "react";
-import ApartmentSortAndSearchFilter from "../../components/apartment/ApartmentSortAndSearchFilter";
+import { useEffect, useState } from "react";
+import { Link as RouterLink, useSearchParams } from "react-router-dom";
+import { Button } from "@chakra-ui/react";
+import { FaPlus } from "react-icons/fa";
 import ApartmentFilter from "../../components/apartment/ApartmentFilter";
 import ApartmentCard from "../../components/apartment/ApartmentCard";
+import ListingLayout from "../../components/ui/ListingLayout";
+import useDebounce from "../../hooks/useDebounce";
 import { fetchApartments } from "../../services/apartments";
-import {
-  Box,
-  Heading,
-  SimpleGrid,
-  Stack,
-  Flex,
-  Button,
-  useColorModeValue,
-} from "@chakra-ui/react";
-import { useNavigate } from "react-router-dom";
+import { isAuthorized } from "../../services/auth";
+
+// Values must match the backend sort keys ("price", not the entity property name).
+const SORT_OPTIONS = [
+  { value: "id", label: "Newest" },
+  { value: "title", label: "Title" },
+  { value: "price", label: "Price" },
+];
+
+const EMPTY_FILTERS = { countries: [], minPrice: undefined, maxPrice: undefined };
 
 function Apartments() {
+  const [searchParams] = useSearchParams();
+  const [search, setSearch] = useState(searchParams.get("search") ?? "");
+  const [sortItem, setSortItem] = useState("id");
+  const [sortOrder, setSortOrder] = useState("desc");
+  const [itemsCount, setItemsCount] = useState(12);
+  const [filterBy, setFilterBy] = useState(() => {
+    const country = searchParams.get("country");
+    return country ? { ...EMPTY_FILTERS, countries: [country] } : EMPTY_FILTERS;
+  });
+
   const [apartments, setApartments] = useState([]);
-  const [sortAndSearch, setSortAndSearch] = useState({
-    search: "",
-    sortItem: "id",
-    sortOrder: "desc",
-    itemsCount: 15,
-  });
-  const [filterBy, setFilterBy] = useState({
-    countries: [],
-    minPrice: undefined,
-    maxPrice: undefined,
-  });
+  const [loading, setLoading] = useState(true);
 
-  const navigate = useNavigate();
-
-  const bg = useColorModeValue("purple.50", "purple.900");
-  const borderColor = useColorModeValue("purple.300", "purple.600");
-  const textColor = useColorModeValue("gray.800", "gray.200");
+  const debouncedSearch = useDebounce(search);
+  // Price inputs also change on every keystroke.
+  const debouncedFilter = useDebounce(filterBy);
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const combinedFilters = { ...sortAndSearch, ...filterBy };
-        const response = await fetchApartments(combinedFilters);
-        setApartments(response || []);
-      } catch (error) {
-        console.error("Error fetching apartments:", error);
-        setApartments([]);
-      }
+    let cancelled = false;
+    setLoading(true);
+
+    fetchApartments({ search: debouncedSearch, sortItem, sortOrder, itemsCount, ...debouncedFilter })
+      .then((response) => !cancelled && setApartments(response || []))
+      .catch(() => !cancelled && setApartments([]))
+      .finally(() => !cancelled && setLoading(false));
+
+    return () => {
+      cancelled = true;
     };
-    fetchData();
-  }, [sortAndSearch, filterBy]);
+  }, [debouncedSearch, sortItem, sortOrder, itemsCount, debouncedFilter]);
+
+  const activeFilters = [
+    ...filterBy.countries.map((c) => ({
+      key: `country-${c}`,
+      label: c,
+      onRemove: () => setFilterBy((f) => ({ ...f, countries: f.countries.filter((x) => x !== c) })),
+    })),
+    ...(filterBy.minPrice !== undefined
+      ? [{ key: "min", label: `From $${filterBy.minPrice}`, onRemove: () => setFilterBy((f) => ({ ...f, minPrice: undefined })) }]
+      : []),
+    ...(filterBy.maxPrice !== undefined
+      ? [{ key: "max", label: `Up to $${filterBy.maxPrice}`, onRemove: () => setFilterBy((f) => ({ ...f, maxPrice: undefined })) }]
+      : []),
+  ];
+
+  const resetFilters = () => {
+    setSearch("");
+    setFilterBy(EMPTY_FILTERS);
+  };
+
+  const visibleApartments = apartments.slice(0, itemsCount);
 
   return (
-    <Box bg="white" minH="100vh" p={{ base: 4, md: 8 }}>
-      <Stack
-        maxW="7xl"
-        mx="auto"
-        spacing={8}
-        direction={{ base: "column", md: "row" }}
-        align={{ md: "flex-start" }}
-      >
-        <Stack
-          spacing={6}
-          w={{ base: "full", md: "320px" }}
-          order={{ base: 0, md: 0 }}
+    <ListingLayout
+      title="Apartments"
+      subtitle="Private apartments from hosts. Message the owner directly before you book."
+      actions={
+        <Button
+          as={RouterLink}
+          to={isAuthorized() ? "/apartments/create" : "/login"}
+          leftIcon={<FaPlus />}
+          colorScheme="accent"
         >
-          <Box
-            bg={bg}
-            p={6}
-            rounded="lg"
-            shadow="md"
-            borderWidth="3px"
-            borderColor={borderColor}
-          >
-            <ApartmentFilter filter={filterBy} setFilter={setFilterBy} />
-          </Box>
-        </Stack>
-
-        <Stack
-          spacing={6}
-          w={{ base: "full", md: "calc(100% - 320px)" }}
-          order={{ base: 1, md: 1 }}
-        >
-          <Box
-            bg={bg}
-            p={6}
-            rounded="lg"
-            shadow="md"
-            borderWidth="3px"
-            borderColor={borderColor}
-          >
-            <ApartmentSortAndSearchFilter
-              filter={sortAndSearch}
-              setFilter={setSortAndSearch}
-            />
-          </Box>
-
-          <Box
-            bg={bg}
-            p={6}
-            rounded="lg"
-            shadow="md"
-            borderWidth="3px"
-            borderColor={borderColor}
-          >
-            <Flex justify="space-between" align="center" mb={4}>
-              <Heading size="lg" color={textColor}>
-                Apartments
-              </Heading>
-              <Button
-                colorScheme="purple"
-                onClick={() => navigate("/apartments/create")}
-              >
-                Create
-              </Button>
-            </Flex>
-
-            {apartments.length > 0 ? (
-              <SimpleGrid columns={{ base: 1, sm: 2, lg: 3 }} spacing={6}>
-                {apartments
-                  .slice(0, sortAndSearch.itemsCount)
-                  .map((apt) => (
-                    <ApartmentCard
-                      key={apt.id}
-                      id={apt.id}
-                      name={apt.title}
-                      address={apt.address}
-                      preview={apt.preview}
-                      userScore={apt.userScore}
-                      createdAt={apt.createdAt}
-                      price={apt.price}
-                    />
-                  ))}
-              </SimpleGrid>
-            ) : (
-              <Box color="gray.500" textAlign="center" py={10}>
-                No apartments found.
-              </Box>
-            )}
-          </Box>
-        </Stack>
-      </Stack>
-    </Box>
+          List your apartment
+        </Button>
+      }
+      filters={<ApartmentFilter filter={filterBy} setFilter={setFilterBy} />}
+      search={search}
+      onSearchChange={setSearch}
+      searchPlaceholder="City, country or region"
+      sortOptions={SORT_OPTIONS}
+      sortItem={sortItem}
+      onSortItemChange={setSortItem}
+      sortOrder={sortOrder}
+      onSortOrderChange={setSortOrder}
+      pageSize={itemsCount}
+      onPageSizeChange={setItemsCount}
+      activeFilters={activeFilters}
+      onResetFilters={resetFilters}
+      loading={loading}
+      itemCount={visibleApartments.length}
+      emptyTitle="No apartments match your search"
+    >
+      {visibleApartments.map((apt) => (
+        <ApartmentCard
+          key={apt.id}
+          id={apt.id}
+          name={apt.title}
+          address={apt.address}
+          preview={apt.preview}
+          userScore={apt.userScore}
+          createdAt={apt.createdAt}
+          price={apt.price}
+        />
+      ))}
+    </ListingLayout>
   );
 }
 

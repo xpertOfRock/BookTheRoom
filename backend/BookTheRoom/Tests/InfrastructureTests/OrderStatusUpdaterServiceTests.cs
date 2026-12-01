@@ -14,21 +14,61 @@ namespace Tests.InfrastructureTests
         private readonly Mock<IUnitOfWork> _unitOfWork = new();
         private readonly Mock<IOrderRepository> _orders = new();
         private readonly Mock<IPaymentService> _payments = new();
+        private readonly Mock<IEmailService> _email = new();
+        private readonly Mock<IHotelRepository> _hotels = new();
         private readonly OrderStatusUpdaterService _service;
 
         public OrderStatusUpdaterServiceTests()
         {
             _unitOfWork.Setup(u => u.Orders).Returns(_orders.Object);
+            _unitOfWork.Setup(u => u.Hotels).Returns(_hotels.Object);
+            _hotels.Setup(h => h.GetById(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                   .ReturnsAsync(new Hotel { Id = 7, Name = "Grand Hotel" });
 
             _orders.Setup(o => o.GetStalePendingPayments(It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
                    .ReturnsAsync(new List<Order>
                    {
-                       new() { Id = 1, Status = OrderStatus.PendingPayment },
-                       new() { Id = 2, Status = OrderStatus.PendingPayment }
+                       new() { Id = 1, HotelId = 7, Email = "paid@example.com", Status = OrderStatus.PendingPayment },
+                       new() { Id = 2, HotelId = 7, Email = "unpaid@example.com", Status = OrderStatus.PendingPayment }
                    });
 
             _service = new OrderStatusUpdaterService(
-                _unitOfWork.Object, _payments.Object, NullLogger<OrderStatusUpdaterService>.Instance);
+                _unitOfWork.Object, _payments.Object, _email.Object, NullLogger<OrderStatusUpdaterService>.Instance);
+        }
+
+        [Fact]
+        public async Task GuestIsNotifiedAboutBothOutcomes()
+        {
+            _payments.Setup(p => p.HasSuccessfulTransactionAsync("1")).ReturnsAsync(true);
+            _payments.Setup(p => p.HasSuccessfulTransactionAsync("2")).ReturnsAsync(false);
+
+            await _service.UpdateOrderStatus();
+
+            _email.Verify(e => e.SendEmail("paid@example.com", It.Is<string>(s => s.Contains("confirmed")), It.Is<string>(b => b.Contains("Grand Hotel"))), Times.Once);
+            _email.Verify(e => e.SendEmail("unpaid@example.com", It.Is<string>(s => s.Contains("not completed")), It.Is<string>(b => b.Contains("not charged"))), Times.Once);
+        }
+
+        [Fact]
+        public async Task EmailFailure_DoesNotStopReconciliation()
+        {
+            _payments.Setup(p => p.HasSuccessfulTransactionAsync(It.IsAny<string>())).ReturnsAsync(true);
+            _email.Setup(e => e.SendEmail(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
+                  .Throws(new Exception("SMTP down"));
+
+            await _service.UpdateOrderStatus();
+
+            VerifyStatus(1, OrderStatus.Awaiting, Times.Once());
+            VerifyStatus(2, OrderStatus.Awaiting, Times.Once());
+        }
+
+        [Fact]
+        public async Task WhenReconciliationFails_NoEmailIsSent()
+        {
+            _payments.Setup(p => p.HasSuccessfulTransactionAsync(It.IsAny<string>())).ThrowsAsync(new Exception("Braintree down"));
+
+            await _service.UpdateOrderStatus();
+
+            _email.Verify(e => e.SendEmail(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         }
 
         private void VerifyStatus(int orderId, OrderStatus status, Times times) =>

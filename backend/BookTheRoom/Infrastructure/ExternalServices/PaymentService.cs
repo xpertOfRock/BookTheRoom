@@ -6,6 +6,10 @@ namespace Application.ExternalServices
 {
     public class PaymentService : IPaymentService
     {
+        // The SDK default is 60 s. A checkout request should fail fast instead; a timeout is
+        // treated as "outcome unknown" and resolved by the background reconciliation.
+        private const int RequestTimeoutMs = 20_000;
+
         private readonly BraintreeSettings _options;
         public PaymentService(IOptions<BraintreeSettings> options)
         {
@@ -20,6 +24,8 @@ namespace Application.ExternalServices
                 PublicKey = _options.PublicKey,
                 PrivateKey = _options.PrivateKey
             };
+
+            newGateway.Configuration.Timeout = RequestTimeoutMs;
 
             return newGateway;
         }

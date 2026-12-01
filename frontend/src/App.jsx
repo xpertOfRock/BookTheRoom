@@ -25,14 +25,17 @@ import CreateApartmentForm from './components/apartment/CreateApartmentForm';
 import Footer from './components/Footer';
 import Chat from './pages/Chat/Chat';
 import UpdateApartmentForm from './components/apartment/UpdateApartmentForm';
+import Pending from './components/checkout/Pending';
+import NotFound from './pages/NotFound/NotFound';
+import ScrollToTop from './components/ui/ScrollToTop';
 
-function App() { 
+function App() {
   return (
     <Router>
+      <ScrollToTop />
       <Flex direction="column" minHeight="100vh">
-        <Box as="header">
-          <Navbar />
-        </Box>
+        {/* Navbar is sticky itself; a wrapping block element would limit the sticky area. */}
+        <Navbar />
 
         <Box as="main" flex="1">
           <Routes>
@@ -55,6 +58,7 @@ function App() {
             <Route path="/checkout" element={<Checkout />} />
             <Route path="/checkout/success" element={<Success />} />     
             <Route path="/checkout/fail" element={<Fail/>} />
+            <Route path="/checkout/pending" element={<Pending />} />
 
             <Route path="/profile" element={<Profile />} />
 
@@ -62,6 +66,7 @@ function App() {
             <Route path="/support" element={<Support />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </Box>
 

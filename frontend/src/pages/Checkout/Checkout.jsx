@@ -5,6 +5,13 @@ import { getCurrentUser, isAuthorized } from "../../services/auth";
 import { getClientToken, postOrder } from "../../services/orders";
 import { useToast, Button } from "@chakra-ui/react";
 
+// Core.Enums.ErrorStatuses.UnhandledError: returned when the payment outcome is unknown.
+const UNKNOWN_PAYMENT_OUTCOME = 4;
+
+// Must match CreateOrderCommandHandler: price * nights * (1.05 + 0.03 per extra).
+const SERVICE_FEE = 0.05;
+const EXTRA_FEE = 0.03;
+
 function Checkout() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -20,7 +27,6 @@ function Checkout() {
   } = location.state || {};
 
   const currentUser = isAuthorized() ? getCurrentUser() : null;
-  const comission = 0.05;
 
   const [orderData, setOrderData] = useState({
     firstName: currentUser?.firstName || "",
@@ -50,11 +56,15 @@ function Checkout() {
       const diff = Math.ceil((outDate - inDate) / (1000 * 60 * 60 * 24));
       const validDays = diff > 0 ? diff : 1;
 
-      let tempSub = basePrice * validDays;
-      if (orderData.minibarIncluded) tempSub *= 1.03;
-      if (orderData.mealsIncluded) tempSub *= 1.03;
+      // Surcharges are ADDED to the multiplier, exactly like the backend charges them
+      // (multiplying them made the displayed total differ from the amount actually charged).
+      const nightsPrice = basePrice * validDays;
+      let extras = 0;
+      if (orderData.minibarIncluded) extras += EXTRA_FEE;
+      if (orderData.mealsIncluded) extras += EXTRA_FEE;
 
-      const final = tempSub * (1 + comission);
+      const tempSub = nightsPrice * (1 + extras);
+      const final = nightsPrice * (1 + SERVICE_FEE + extras);
 
       setDays(validDays);
       setSubTotal(Number(tempSub.toFixed(2)));
@@ -123,9 +133,24 @@ function Checkout() {
       return;
     }
 
+    // Card form problems (incomplete number, expired card...) happen before anything is sent:
+    // tell the user what to fix instead of sending them to the "failed" page.
+    let nonce;
+    try {
+      ({ nonce } = await dropInInstance.requestPaymentMethod());
+    } catch (error) {
+      toast({
+        title: "Check your card details",
+        description: error?.message || "Please complete the card form.",
+        status: "warning",
+        duration: 5000,
+        isClosable: true,
+      });
+      return;
+    }
+
     try {
       setIsProcessing(true);
-      const { nonce } = await dropInInstance.requestPaymentMethod();
 
       const createOrderRequest = {
         NonceFromClient: nonce,
@@ -143,40 +168,31 @@ function Checkout() {
       const response = await postOrder(hotelId, roomNumber, createOrderRequest);
 
       if (response.status === 200) {
-        toast({
-          title: "Success",
-          description: "Your order was successfully created!",
-          status: "success",
-          duration: 7000,
-          isClosable: true,
-        });
-        navigate("/checkout/success", { state: createOrderRequest });
+        navigate("/checkout/success", { state: { roomName, checkIn, checkOut } });
         return;
       }
 
-      // Any other status: show the server's reason, e.g. "Room is already booked for the
-      // selected dates." or "We could not confirm the payment..." (Fail.message / ProblemDetails.detail).
-      toast({
-        title: "Order was not completed",
-        description:
-          response.data?.message ||
-          response.data?.detail ||
-          "An error occured while processing your order.",
-        status: "error",
-        duration: 9000,
-        isClosable: true,
+      // Backend Fail result with ErrorStatuses.UnhandledError (4): the payment provider did not
+      // answer, so the card MAY have been charged. Never show "payment failed" in that case.
+      if (response.data?.status === UNKNOWN_PAYMENT_OUTCOME) {
+        navigate("/checkout/pending", { state: { pending: true } });
+        return;
+      }
+
+      // Known failure: show the server's reason (e.g. "Room is already booked for the selected
+      // dates." or a declined card). 5xx details are internal, so show a generic text instead.
+      const reason =
+        response.status < 500
+          ? response.data?.message || response.data?.detail
+          : undefined;
+
+      navigate("/checkout/fail", {
+        state: { reason: reason || "Something went wrong on our side. Your card was not charged." },
       });
-      navigate("/checkout/fail", { state: createOrderRequest });
     } catch (error) {
+      // No response at all (connection dropped): the server may have processed the payment.
       console.error("Payment error:", error);
-      toast({
-        title: "Payment failed",
-        description: "Something went wrong :(",
-        status: "error",
-        duration: 6000,
-        isClosable: true,
-      });
-      navigate("/checkout/fail", { state: {orderData} });
+      navigate("/checkout/pending", { state: { pending: true } });
     } finally {
       setIsProcessing(false);
     }
@@ -239,9 +255,9 @@ function Checkout() {
                     </td>
                   </tr>
                   <tr className="border-b">
-                    <td className="py-2">Tax (~5%)</td>
+                    <td className="py-2">Service fee (5% of nights)</td>
                     <td className="text-right py-2">
-                      {(subTotal * comission).toFixed(2)} USD
+                      {(totalPrice - subTotal).toFixed(2)} USD
                     </td>
                   </tr>
                   <tr className="border-b">

@@ -1,40 +1,21 @@
-import { Box, Heading, VStack } from "@chakra-ui/react";
+import { Box, Heading, Text, VStack } from "@chakra-ui/react";
 import RoomsFilter from "../../../rooms/subcomponents/Rooms/RoomsFilter";
 import Rooms from "../../../rooms/Rooms";
 
-function RoomsSection({ filter, setFilter, onApplyFilters, rooms, hotelName, checkIn, checkOut }) {
+function RoomsSection({ filter, setFilter, onApplyFilters, rooms, hotelName, checkIn, checkOut, loading }) {
   return (
-    <Box
-      w="full"
-      borderWidth={3}
-      borderColor="purple.400"
-      borderRadius="lg"
-      boxShadow="md"
-      bg="purple.50"
-      p={6}
-    >
+    <Box w="full" bg="white" borderRadius="card" boxShadow="card" p={{ base: 4, md: 6 }}>
       <VStack spacing={6} align="stretch">
-        <Heading size="lg" color="purple.700">
-          Available Rooms
-        </Heading>
-
         <Box>
-          <RoomsFilter
-            filter={filter}
-            setFilter={setFilter}
-            onApplyFilters={onApplyFilters}
-          />
+          <Heading size="lg">Available rooms</Heading>
+          <Text color="gray.500" mt={1}>
+            Choose your dates to see which rooms are free.
+          </Text>
         </Box>
 
-        <Box>
-          <Rooms
-            rooms={rooms}
-            checkIn={checkIn}
-            checkOut={checkOut}
-            hotel={hotelName}
-            className="items-center"
-          />
-        </Box>
+        <RoomsFilter filter={filter} setFilter={setFilter} onApplyFilters={onApplyFilters} />
+
+        <Rooms rooms={rooms} checkIn={checkIn} checkOut={checkOut} hotel={hotelName} loading={loading} />
       </VStack>
     </Box>
   );

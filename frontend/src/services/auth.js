@@ -121,18 +121,26 @@ export const logout = async () => {
   }
 };
 
+// Fired after the stored user changes, so already rendered components (e.g. the navbar
+// avatar) can refresh without reloading the page.
+export const USER_UPDATED_EVENT = 'auth:user-updated';
+
 export const updateUser = async (formData) => {
-  try{
+  try {
     const token = getCurrentToken();
     const response = await axios.put(`${API_URL}/Edit`, formData, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          "Content-Type": "multipart/form-data",
-        },
-      });
-    Cookies.set('user', JSON.stringify(response.data), cookieOptions)
-  }catch(error){
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        "Content-Type": "multipart/form-data",
+      },
+    });
+    Cookies.set('user', JSON.stringify(response.data), cookieOptions);
+    window.dispatchEvent(new Event(USER_UPDATED_EVENT));
+    return response.data;
+  } catch (error) {
     console.error(error);
+    // Surface the server's reason (e.g. "Email is already registered.") to the form.
+    throw new Error(error.response?.data?.message || 'Could not save your profile. Please try again.');
   }
 }
 

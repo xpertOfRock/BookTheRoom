@@ -1,132 +1,91 @@
-import {
-  Accordion,
-  AccordionItem,
-  AccordionButton,
-  AccordionPanel,
-  AccordionIcon,
-  Box,
-  VStack,
-  Input,
-  Select,
-  Flex,
-  Text,
-  Button,
-  useColorModeValue,
-} from "@chakra-ui/react";
-import Comment from "../../components/comment/Comment";
-import { useNavigate } from "react-router-dom";
+import { Link as RouterLink } from "react-router-dom";
+import { Box, Button, Flex, HStack, Icon, Skeleton, Stack, Text } from "@chakra-ui/react";
+import { FaArrowRight, FaCommentDots, FaHome, FaHotel, FaStar } from "react-icons/fa";
+import EmptyState from "../ui/EmptyState";
+import { ProfilePager, ProfileToolbar } from "./ProfileListControls";
 
-const UserComments = ({ commentFilter, setCommentFilter, comments, formatDate }) => {
-  const bg = useColorModeValue("white", "gray.800");
-  const filterBg = useColorModeValue("purple.50", "purple.900");
-  const accentColor = "purple.300";
-  const mainColor = "purple.600";
-  const navigate = useNavigate();
+const SORT_OPTIONS = [
+  { value: "date", label: "Date" },
+  { value: "rating", label: "Rating" },
+];
+
+function ReviewCard({ comment, formatDate }) {
+  const isHotel = Boolean(comment.hotelId);
+  const link = isHotel ? `/hotels/${comment.hotelId}` : `/apartments/${comment.apartmentId}`;
 
   return (
-    <Accordion allowMultiple defaultIndex={[0]}>
-      <AccordionItem>
-        <AccordionButton borderRadius="md" color={mainColor} _expanded={{ bg: mainColor, color: "white" }}>
-          <Box flex="1" textAlign="left" fontSize="lg" fontWeight="bold">
-            Comments
-          </Box>
-          <AccordionIcon />
-        </AccordionButton>
-        <AccordionPanel pb={4}>
-          <Box mb={4} bg={filterBg} border="1px solid" borderColor={accentColor} rounded="md" p={4}>
-            <VStack align="start" spacing={3}>
-              <Input
-                placeholder="Search"
-                size="sm"
-                value={commentFilter.search}
-                onChange={(e) => setCommentFilter({ ...commentFilter, search: e.target.value, page: 1 })}
-              />
-              <Select
-                placeholder="Sort by"
-                size="sm"
-                value={commentFilter.sortItem}
-                onChange={(e) => setCommentFilter({ ...commentFilter, sortItem: e.target.value, page: 1 })}
-              >
-                <option value="date">Date</option>
-                <option value="rating">Rating</option>
-              </Select>
-              <Select
-                placeholder="Order"
-                size="sm"
-                value={commentFilter.sortOrder}
-                onChange={(e) => setCommentFilter({ ...commentFilter, sortOrder: e.target.value, page: 1 })}
-              >
-                <option value="asc">Ascending</option>
-                <option value="desc">Descending</option>
-              </Select>
-              <Select
-                size="sm"
-                value={commentFilter.itemsCount}
-                onChange={(e) => setCommentFilter({ ...commentFilter, itemsCount: Number(e.target.value), page: 1 })}
-              >
-                <option value={3}>3</option>
-                <option value={5}>5</option>
-                <option value={10}>10</option>
-              </Select>
-            </VStack>
-          </Box>
-          <Box maxH="300px" overflowY="auto" border="1px solid" borderColor={accentColor} rounded="md" p={3}>
-            {comments.map((c, idx) => (
-              <Flex
-                key={c.id ?? idx}
-                mb={4}
-                p={3}
-                bg={bg}
-                rounded="md"
-                boxShadow="sm"
-                align="center"
-                justify="space-between"
-              >
-                <Comment
-                  username={c.username}
-                  description={c.description}
-                  createdAt={c.createdAt}
-                  isCurrentUser
-                  userScore={c.userScore}
-                />
-                <Button
-                  size="sm"
-                  colorScheme="purple"
-                  onClick={() => navigate(c.hotelId ? `/hotels/${c.hotelId}` : `/apartments/${c.apartmentId}`)}
-                >
-                  View
-                </Button>
-              </Flex>
+    <Box bg="white" borderWidth="1px" borderColor="gray.100" borderRadius="xl" p={4} _hover={{ boxShadow: "card" }}>
+      <Flex justify="space-between" align="center" gap={3} mb={2}>
+        <HStack spacing={2} color="gray.500" fontSize="sm">
+          <Icon as={isHotel ? FaHotel : FaHome} />
+          <Text>{isHotel ? "Hotel review" : "Apartment review"}</Text>
+          <Text>·</Text>
+          <Text>{formatDate(comment.createdAt)}</Text>
+        </HStack>
+        {comment.userScore > 0 && (
+          <HStack spacing={0.5} aria-label={`${comment.userScore} of 5`}>
+            {Array.from({ length: 5 }, (_, i) => (
+              <Icon key={i} as={FaStar} boxSize={3.5} color={i < comment.userScore ? "accent.400" : "gray.200"} />
             ))}
-          </Box>
-          <Flex justify="space-between" align="center" mt={2}>
-            <Button
-              size="sm"
-              colorScheme="purple"          
-              variant="outline"
-              disabled={commentFilter.page <= 1}
-              onClick={() => {
-                if (commentFilter.page > 1) {
-                  setCommentFilter({ ...commentFilter, page: commentFilter.page - 1 });
-                }
-              }}
-            >
-              Prev
-            </Button>
-            <Text>Page {commentFilter.page}</Text>
-            <Button
-              size="sm"
-              colorScheme="purple"          
-              variant="outline"
-              onClick={() => setCommentFilter({ ...commentFilter, page: commentFilter.page + 1 })}
-            >
-              Next
-            </Button>
-          </Flex>
-        </AccordionPanel>
-      </AccordionItem>
-    </Accordion>
+          </HStack>
+        )}
+      </Flex>
+      <Text whiteSpace="pre-wrap" noOfLines={4}>
+        {comment.description}
+      </Text>
+      <Button
+        as={RouterLink}
+        to={link}
+        size="sm"
+        variant="link"
+        mt={3}
+        rightIcon={<FaArrowRight />}
+      >
+        Open {isHotel ? "hotel" : "apartment"}
+      </Button>
+    </Box>
   );
-};
+}
+
+const UserComments = ({ commentFilter, setCommentFilter, comments, loading, formatDate }) => (
+  <Box>
+    <ProfileToolbar
+      filter={commentFilter}
+      setFilter={setCommentFilter}
+      sortOptions={SORT_OPTIONS}
+      searchPlaceholder="Search in your reviews"
+    />
+
+    {loading ? (
+      <Stack spacing={3}>
+        {[0, 1].map((i) => (
+          <Skeleton key={i} h="120px" borderRadius="xl" />
+        ))}
+      </Stack>
+    ) : comments.length === 0 ? (
+      commentFilter.search ? (
+        <EmptyState
+          title="No reviews match your search"
+          actionLabel="Clear search"
+          onAction={() => setCommentFilter((f) => ({ ...f, search: "", page: 1 }))}
+        />
+      ) : (
+        <EmptyState
+          icon={FaCommentDots}
+          title="You haven’t written any reviews yet"
+          description="After a stay, share your impressions on the hotel or apartment page."
+        />
+      )
+    ) : (
+      <Stack spacing={3}>
+        {comments.map((c, idx) => (
+          <ReviewCard key={c.id ?? idx} comment={c} formatDate={formatDate} />
+        ))}
+      </Stack>
+    )}
+
+    {!loading && <ProfilePager filter={commentFilter} setFilter={setCommentFilter} itemCount={comments.length} />}
+  </Box>
+);
 
 export default UserComments;

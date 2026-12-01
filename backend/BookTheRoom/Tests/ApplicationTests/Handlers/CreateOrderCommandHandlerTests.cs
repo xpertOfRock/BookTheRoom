@@ -205,6 +205,42 @@ namespace Tests.ApplicationTests.Handlers
         }
 
         [Fact]
+        public async Task Handle_WhenBraintreeRejectsRequest_ClosesOrderImmediately()
+        {
+            // Bad credentials / rate limit: no money moved, so the room must not stay blocked
+            // until reconciliation (the user's own retry would get "room already booked").
+            SetupHotelAndRoom();
+            _orders.Setup(o => o.Add(It.IsAny<Core.Entities.Order>(), It.IsAny<CancellationToken>()))
+                   .ReturnsAsync(new Success("ok"));
+            _transactionGateway.Setup(t => t.SaleAsync(It.IsAny<TransactionRequest>()))
+                               .ThrowsAsync(new Braintree.Exceptions.AuthenticationException());
+
+            var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
+
+            var fail = Assert.IsType<Fail>(result);
+            Assert.NotEqual(ErrorStatuses.UnhandledError, fail.Status);
+            _orders.Verify(o => o.Update(It.IsAny<int>(),
+                It.Is<UpdateOrderRequest>(r => r.Status == OrderStatus.Closed),
+                It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task Handle_WhenClosingDeclinedOrderFails_StillReturnsDeclineReason()
+        {
+            SetupHotelAndRoom();
+            _orders.Setup(o => o.Add(It.IsAny<Core.Entities.Order>(), It.IsAny<CancellationToken>()))
+                   .ReturnsAsync(new Success("ok"));
+            _orders.Setup(o => o.Update(It.IsAny<int>(), It.IsAny<UpdateOrderRequest>(), It.IsAny<CancellationToken>()))
+                   .ThrowsAsync(new Exception("db hiccup"));
+            SetupPaymentFailure();
+
+            var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
+
+            var fail = Assert.IsType<Fail>(result);
+            Assert.Equal(ErrorStatuses.ValidationError, fail.Status);
+        }
+
+        [Fact]
         public async Task Handle_PaymentIsProcessedAfterCommit()
         {
             SetupHotelAndRoom();

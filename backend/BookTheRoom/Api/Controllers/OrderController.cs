@@ -32,6 +32,14 @@ namespace Api.Controllers
         [EnableRateLimiting("SlidingModify")]
         public async Task<IActionResult> Post(int hotelId, int number, [FromBody] CreateOrderRequest request)
         {
+            // Guests may book without an account, but a client that SENT a token whose validation
+            // failed (usually expired) must not silently become a guest: the order would not show up
+            // in their profile. 401 makes the frontend refresh the token and retry the request.
+            if (User.Identity?.IsAuthenticated != true && Request.Headers.ContainsKey("Authorization"))
+            {
+                return Unauthorized(new { message = "Your session has expired. Please log in again." });
+            }
+
             string? userId =  null;
 
             if (User.Identity!.IsAuthenticated)

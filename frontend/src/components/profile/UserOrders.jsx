@@ -1,123 +1,151 @@
-import React from "react";
 import {
-  Accordion,
-  AccordionItem,
-  AccordionButton,
-  AccordionPanel,
-  AccordionIcon,
-  Box,
-  VStack,
-  Input,
-  Select,
-  Flex,
-  Text,
   Badge,
-  Button,
-  useColorModeValue,
+  Box,
+  Flex,
+  HStack,
+  Icon,
+  Skeleton,
+  Stack,
+  Tag,
+  TagLabel,
+  TagLeftIcon,
+  Text,
+  Tooltip,
 } from "@chakra-ui/react";
+import { FaBed, FaCalendarAlt, FaCocktail, FaHotel, FaMapMarkerAlt, FaUtensils } from "react-icons/fa";
+import EmptyState from "../ui/EmptyState";
+import { ProfilePager, ProfileToolbar } from "./ProfileListControls";
+import { getOrderStatus } from "../../constants/orderStatuses";
 
-const UserOrders = ({ orderFilter, setOrderFilter, orders, statuses, statusColors, formatDate }) => {
-  const bg = useColorModeValue("purple.100", "purple.100");
-  const filterBg = useColorModeValue("purple.50", "purple.900");
-  const accentColor = "purple.300";
-  const mainColor = "purple.600";
+const SORT_OPTIONS = [
+  { value: "date", label: "Booking date" },
+  { value: "price", label: "Price" },
+  { value: "status", label: "Status" },
+];
+
+const nightsBetween = (checkIn, checkOut) =>
+  Math.max(1, Math.round((new Date(checkOut) - new Date(checkIn)) / 86400000));
+
+function OrderCard({ order, formatDate }) {
+  const status = getOrderStatus(order.status);
+  const nights = nightsBetween(order.checkIn, order.checkOut);
 
   return (
-    <Accordion allowMultiple defaultIndex={[0]}>
-      <AccordionItem>
-        <AccordionButton borderRadius="md" color={mainColor} _expanded={{ bg: mainColor, color: "white" }}>
-          <Box flex="1" textAlign="left" fontSize="lg" fontWeight="bold">
-            Orders
-          </Box>
-          <AccordionIcon />
-        </AccordionButton>
-        <AccordionPanel pb={4}>
-          <Box mb={4} bg={filterBg} border="1px solid" borderColor={accentColor} rounded="md" p={4}>
-            <VStack align="start" spacing={3}>
-              <Input
-                placeholder="Search"
-                size="sm"
-                value={orderFilter.search}
-                onChange={(e) => setOrderFilter({ ...orderFilter, search: e.target.value, page: 1 })}
-              />
-              <Select
-                placeholder="Sort by"
-                size="sm"
-                value={orderFilter.sortItem}
-                onChange={(e) => setOrderFilter({ ...orderFilter, sortItem: e.target.value, page: 1 })}
-              >
-                <option value="date">Date</option>
-                <option value="status">Status</option>
-                <option value="price">Price</option>
-              </Select>
-              <Select
-                placeholder="Order"
-                size="sm"
-                value={orderFilter.sortOrder}
-                onChange={(e) => setOrderFilter({ ...orderFilter, sortOrder: e.target.value, page: 1 })}
-              >
-                <option value="asc">Ascending</option>
-                <option value="desc">Descending</option>
-              </Select>
-              <Select
-                size="sm"
-                value={orderFilter.itemsCount}
-                onChange={(e) => setOrderFilter({ ...orderFilter, itemsCount: Number(e.target.value), page: 1 })}
-              >
-                <option value={3}>3</option>
-                <option value={5}>5</option>
-                <option value={10}>10</option>
-              </Select>
-            </VStack>
-          </Box>
-          <Box maxH="300px" overflowY="auto" border="1px solid" borderColor={accentColor} rounded="md" p={3}>
-            {orders.map((o) => {
-              const label = statuses.get(o.status);
-              return (
-                <Box key={o.orderId} mb={4} p={3} bg={bg} rounded="md" boxShadow="sm">
-                  <Flex justify="space-between" align="center">
-                    <Text fontWeight="bold">Order #{o.orderId}</Text>
-                    <Badge px={2} py={1} color="white" bg={statusColors[label]} rounded="md">
-                      {label}
-                    </Badge>
-                  </Flex>
-                  <Text fontSize="sm">Hotel: {o.hotelName}</Text>
-                  <Text fontSize="sm">Room: {o.roomNumber}</Text>
-                  <Text fontSize="sm">Total price: {o.overallPrice}$</Text>
-                  <Text fontSize="sm">Check-In: {formatDate(o.checkIn)}</Text>
-                  <Text fontSize="sm">Check-Out: {formatDate(o.checkOut)}</Text>
-                </Box>
-              );
-            })}
-          </Box>
-          <Flex justify="space-between" align="center" mt={2}>
-            <Button
-              size="sm"
-              colorScheme="purple"          
-              variant="outline"
-              disabled={orderFilter.page <= 1}
-              onClick={() => {
-                if (orderFilter.page > 1) {
-                  setOrderFilter({ ...orderFilter, page: orderFilter.page - 1 });
-                }
-              }}
-            >
-              Prev
-            </Button>
-            <Text>Page {orderFilter.page}</Text>
-            <Button
-              size="sm"
-              colorScheme="purple"          
-              variant="outline"
-              onClick={() => setOrderFilter({ ...orderFilter, page: orderFilter.page + 1 })}
-            >
-              Next
-            </Button>
-          </Flex>
-        </AccordionPanel>
-      </AccordionItem>
-    </Accordion>
+    <Box
+      bg="white"
+      borderWidth="1px"
+      borderColor="gray.100"
+      borderLeftWidth="4px"
+      borderLeftColor={`${status.colorScheme}.400`}
+      borderRadius="xl"
+      p={4}
+      transition="box-shadow 0.2s"
+      _hover={{ boxShadow: "card" }}
+    >
+      <Flex justify="space-between" align="flex-start" gap={3} wrap="wrap">
+        <Box minW={0}>
+          <HStack spacing={2}>
+            <Icon as={FaHotel} color="brand.500" />
+            <Text fontWeight="bold" fontSize="lg" noOfLines={1}>
+              {order.hotelName}
+            </Text>
+          </HStack>
+          <HStack spacing={1.5} color="gray.500" fontSize="sm" mt={1}>
+            <Icon as={FaMapMarkerAlt} />
+            <Text noOfLines={1}>{order.address}</Text>
+          </HStack>
+        </Box>
+        <Tooltip label={status.hint} hasArrow placement="top">
+          <Badge colorScheme={status.colorScheme} px={2.5} py={1} borderRadius="full" textTransform="none" fontSize="sm">
+            {status.label}
+          </Badge>
+        </Tooltip>
+      </Flex>
+
+      <Flex mt={4} gap={6} wrap="wrap" align="center">
+        <HStack spacing={2}>
+          <Icon as={FaCalendarAlt} color="gray.400" />
+          <Text fontSize="sm">
+            {formatDate(order.checkIn)} → {formatDate(order.checkOut)}
+            <Text as="span" color="gray.500">
+              {" "}
+              · {nights} night{nights === 1 ? "" : "s"}
+            </Text>
+          </Text>
+        </HStack>
+        <HStack spacing={2}>
+          <Icon as={FaBed} color="gray.400" />
+          <Text fontSize="sm">Room №{order.roomNumber}</Text>
+        </HStack>
+      </Flex>
+
+      <Flex mt={4} justify="space-between" align="center" gap={3} wrap="wrap">
+        <HStack spacing={2}>
+          {order.mealsIncluded && (
+            <Tag size="sm" variant="subtle" colorScheme="green">
+              <TagLeftIcon as={FaUtensils} />
+              <TagLabel>Meals</TagLabel>
+            </Tag>
+          )}
+          {order.minibarIncluded && (
+            <Tag size="sm" variant="subtle" colorScheme="purple">
+              <TagLeftIcon as={FaCocktail} />
+              <TagLabel>Minibar</TagLabel>
+            </Tag>
+          )}
+          <Text fontSize="xs" color="gray.400">
+            Order #{order.orderId}
+          </Text>
+        </HStack>
+        <Text fontWeight="bold" fontSize="lg" color="brand.700">
+          ${Number(order.overallPrice).toFixed(2)}
+        </Text>
+      </Flex>
+    </Box>
   );
-};
+}
+
+const UserOrders = ({ orderFilter, setOrderFilter, orders, loading, formatDate }) => (
+  <Box>
+    <ProfileToolbar
+      filter={orderFilter}
+      setFilter={setOrderFilter}
+      sortOptions={SORT_OPTIONS}
+      searchPlaceholder="Hotel, city, country or status"
+    />
+
+    {loading ? (
+      <Stack spacing={3}>
+        {[0, 1].map((i) => (
+          <Skeleton key={i} h="150px" borderRadius="xl" />
+        ))}
+      </Stack>
+    ) : orders.length === 0 ? (
+      orderFilter.search ? (
+        <EmptyState
+          title="No bookings match your search"
+          actionLabel="Clear search"
+          onAction={() => setOrderFilter((f) => ({ ...f, search: "", page: 1 }))}
+        />
+      ) : (
+        <EmptyState
+          icon={FaHotel}
+          title="No bookings yet"
+          description="When you book a room, it will appear here with its status and dates."
+          actionLabel="Find a hotel"
+          actionTo="/hotels"
+        />
+      )
+    ) : (
+      <Stack spacing={3}>
+        {orders.map((o) => (
+          <OrderCard key={o.orderId} order={o} formatDate={formatDate} />
+        ))}
+      </Stack>
+    )}
+
+    {!loading && <ProfilePager filter={orderFilter} setFilter={setOrderFilter} itemCount={orders.length} />}
+  </Box>
+);
 
 export default UserOrders;

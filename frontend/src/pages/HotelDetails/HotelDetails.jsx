@@ -17,11 +17,15 @@ import {
   Button,
   Grid,
   Heading,
+  HStack,
+  Skeleton,
+  SkeletonText,
   Text,
   VStack,
   Flex,
-  useColorModeValue,
 } from "@chakra-ui/react";
+import EmptyState from "../../components/ui/EmptyState";
+import { StarRating } from "../../components/ui/PropertyCard";
 import "slick-carousel/slick/slick.css";
 import "slick-carousel/slick/slick-theme.css";
 
@@ -40,30 +44,51 @@ function HotelDetails() {
   const [redirectCheckIn, setCheckIn] = useState(defaultCheckIn);
   const [redirectCheckOut, setCheckOut] = useState(defaultCheckOut);
   const currentUserId = getCurrentUserId();
-  const bg = useColorModeValue("indigo.50", "indigo.900");
-  const borderColor = useColorModeValue("indigo.400", "indigo.600");
-  const textColor = useColorModeValue("gray.800", "gray.200");
+
+  const [roomsLoading, setRoomsLoading] = useState(true);
 
   useEffect(() => {
     (
       async () => {
-      try { 
+      try {
         setHotel(
           await fetchHotel(id)
-        ); 
-      }catch(error) { 
+        );
+      }catch(error) {
         console.log(error);
-      } 
-      finally { 
-        setLoading(false); 
+      }
+      finally {
+        setLoading(false);
       }
     })();
+  }, [id]);
+
+  // Show available rooms for the default dates right away instead of an empty list
+  // until the user presses "Apply".
+  useEffect(() => {
+    let cancelled = false;
+    setRoomsLoading(true);
+    fetchRooms(id, { checkIn: defaultCheckIn, checkOut: defaultCheckOut })
+      .then((data) => !cancelled && setRooms(data || []))
+      .catch(() => !cancelled && setRooms([]))
+      .finally(() => !cancelled && setRoomsLoading(false));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const handleFilterApply = async () => {
     setCheckIn(filter.checkIn);
     setCheckOut(filter.checkOut);
-    setRooms(await fetchRooms(id, filter));
+    setRoomsLoading(true);
+    try {
+      setRooms((await fetchRooms(id, filter)) || []);
+    } catch {
+      setRooms([]);
+    } finally {
+      setRoomsLoading(false);
+    }
   };
 
   const hasRatedComments = Array.isArray(hotel?.comments) && hotel.comments.some(c => c.userId === currentUserId && c.userScore > 0);
@@ -73,19 +98,61 @@ function HotelDetails() {
   const handleImageClick = index => { setPhotoIndex(index); setIsLightboxOpen(true); };
   const addComment = async payload => { await postComment(payload); setHotel(await fetchHotel(id)); };
 
-  if (loading) return <Box textAlign="center" py={20} color={textColor}>Loading...</Box>;
-  if (!hotel) return <Box textAlign="center" py={20} color={textColor}>Hotel not found.</Box>;
+  if (loading) {
+    return (
+      <Box maxW="7xl" mx="auto" px={{ base: 4, md: 8 }} py={8}>
+        <Skeleton h="36px" w="40%" mb={6} />
+        <Grid templateColumns={{ base: "1fr", xl: "1fr 1fr" }} gap={8}>
+          <Skeleton h="432px" borderRadius="card" />
+          <SkeletonText noOfLines={8} spacing={4} />
+        </Grid>
+      </Box>
+    );
+  }
+  if (!hotel) {
+    return (
+      <Box maxW="xl" mx="auto" py={20} px={4}>
+        <EmptyState
+          title="Hotel not found"
+          description="It may have been removed. Try another hotel."
+          actionLabel="Back to hotels"
+          onAction={() => navigate("/hotels")}
+        />
+      </Box>
+    );
+  }
 
   const { images = [], name, userScore, address, description } = hotel;
   const slides = images.map(src => ({ src }));
 
   return (
     <Box maxW="7xl" mx="auto" px={{ base: 4, md: 8 }} py={8}>
-      <Flex mb={8} align="center" position="relative" minH="48px">
-        <Button position="absolute" left={0} colorScheme="purple" leftIcon={<FontAwesomeIcon icon={faChevronLeft} />} onClick={() => navigate("/hotels")} size="md" _hover={{ bg: "purple.600" }}>Back</Button>
-        <Box mx="auto">
-          <Heading size="2xl" color={textColor} textAlign="center" noOfLines={1}>{name}</Heading>
+      <Button
+        variant="ghost"
+        size="sm"
+        leftIcon={<FontAwesomeIcon icon={faChevronLeft} />}
+        onClick={() => navigate("/hotels")}
+        mb={3}
+        ml={-3}
+      >
+        All hotels
+      </Button>
+      <Flex mb={8} direction={{ base: "column", md: "row" }} justify="space-between" align={{ md: "flex-end" }} gap={4}>
+        <Box>
+          <Heading size="2xl" noOfLines={2}>{name}</Heading>
+          <HStack mt={2} spacing={4} color="gray.500" wrap="wrap">
+            {hotel.rating > 0 && <StarRating value={hotel.rating} size={4} />}
+            <Text>{address}</Text>
+          </HStack>
         </Box>
+        <Button
+          size="lg"
+          colorScheme="accent"
+          onClick={() => document.getElementById("rooms")?.scrollIntoView({ behavior: "smooth" })}
+          flexShrink={0}
+        >
+          See available rooms
+        </Button>
       </Flex>
 
       <Grid templateColumns={{ base: "1fr", xl: "1fr 1fr" }} gap={8} mb={10}>
@@ -100,22 +167,42 @@ function HotelDetails() {
           <Button position="absolute" left={2} top="50%" transform="translateY(-50%)" size="sm" bg="blackAlpha.600" color="white" _hover={{ bg: "blackAlpha.800" }} onClick={() => sliderRef.current.slickPrev()} aria-label="Prev" rounded="full"><FontAwesomeIcon icon={faChevronLeft} /></Button>
           <Button position="absolute" right={2} top="50%" transform="translateY(-50%)" size="sm" bg="blackAlpha.600" color="white" _hover={{ bg: "blackAlpha.800" }} onClick={() => sliderRef.current.slickNext()} aria-label="Next" rounded="full"><FontAwesomeIcon icon={faChevronRight} /></Button>
         </Box>
-        <Box bg={bg} border={`3px solid ${borderColor}`} rounded="lg" p={6} shadow="md">
-          <VStack align="start" spacing={4}>
-            <Heading size="xl" color={textColor}>{name}</Heading>
-            <Text fontSize="lg" color={textColor}>{userScore != null && userScore > 0 ? `User score ${userScore.toFixed(1)} ★` : "Has not been rated"}</Text>
-            <Text fontSize="md" color={textColor}>{address}</Text>
-            <Text fontSize="md" color="gray.600" whiteSpace="pre-line">{description}</Text>
+        <Box bg="white" borderRadius="card" boxShadow="card" p={{ base: 6, md: 8 }}>
+          <VStack align="start" spacing={5}>
+            <HStack spacing={3}>
+              <Flex
+                px={3}
+                py={2}
+                borderRadius="lg"
+                bg={userScore > 0 ? "brand.600" : "gray.100"}
+                color={userScore > 0 ? "white" : "gray.500"}
+                fontWeight="bold"
+                fontSize="lg"
+              >
+                {userScore > 0 ? userScore.toFixed(1) : "—"}
+              </Flex>
+              <Box>
+                <Text fontWeight="semibold">{userScore > 0 ? "Guest score" : "No guest reviews yet"}</Text>
+                <Text fontSize="sm" color="gray.500">
+                  {hotel.comments?.length ?? 0} review{hotel.comments?.length === 1 ? "" : "s"}
+                </Text>
+              </Box>
+            </HStack>
+            <Box>
+              <Heading size="sm" mb={2}>About this hotel</Heading>
+              <Text color="gray.600" whiteSpace="pre-line">{description}</Text>
+            </Box>
           </VStack>
         </Box>
       </Grid>
 
       <ImagesSection images={images} onImageClick={handleImageClick} />
       <Grid templateColumns={{ base: "1fr", lg: "2fr 1fr" }} gap={8} mt={6}>
-        <Box>
+        <Box id="rooms" scrollMarginTop="80px">
           <RoomsSection
-           hotelId={hotel.id}
-            filter={filter} 
+            loading={roomsLoading}
+            hotelId={hotel.id}
+            filter={filter}
             setFilter={setFilter} 
             onApplyFilters={handleFilterApply} 
             rooms={rooms} 

@@ -1,69 +1,80 @@
-import { Box, Flex, Text, Link, Stack, IconButton, useColorModeValue } from "@chakra-ui/react";
-import { FaFacebook, FaTwitter, FaInstagram } from "react-icons/fa";
+import { Box, Container, Flex, Heading, HStack, Icon, Link, SimpleGrid, Stack, Text } from "@chakra-ui/react";
+import { Link as RouterLink } from "react-router-dom";
+import { FaHotel } from "react-icons/fa";
+
+// Only routes that exist in the app (the old /about, /contact, /privacy links led to blank pages).
+const COLUMNS = [
+  {
+    title: "Explore",
+    links: [
+      { to: "/hotels", label: "Hotels" },
+      { to: "/apartments", label: "Apartments" },
+      { to: "/apartments/create", label: "List your apartment" },
+    ],
+  },
+  {
+    title: "Help",
+    links: [
+      { to: "/faq", label: "FAQ" },
+      { to: "/support", label: "Support" },
+    ],
+  },
+  {
+    title: "Account",
+    links: [
+      { to: "/profile", label: "My bookings" },
+      { to: "/login", label: "Log in" },
+      { to: "/register", label: "Sign up" },
+    ],
+  },
+];
 
 function Footer() {
   return (
-    <Box
-      bg={useColorModeValue("purple.700", "purple.900")}
-      color="white"
-      py={8}
-      px={6}
-      mt={20}
-    >
-      <Flex
-        direction={["column", "row"]}
-        maxW="container.lg"
-        mx="auto"
-        justify="space-between"
-        align="center"
-        gap={4}
-      >
-        <Text fontWeight="bold" fontSize="lg">
-          © {new Date().getFullYear()} BookTheRoom. All rights reserved.
-        </Text>
+    <Box bg="brand.900" color="whiteAlpha.800" mt={16}>
+      <Container maxW="7xl" py={12} px={{ base: 4, md: 8 }}>
+        <SimpleGrid columns={{ base: 1, sm: 2, md: 4 }} spacing={10}>
+          <Stack spacing={3}>
+            <HStack spacing={2} color="white">
+              <Flex boxSize={8} borderRadius="lg" bg="accent.500" align="center" justify="center">
+                <Icon as={FaHotel} boxSize={4} />
+              </Flex>
+              <Text fontWeight="extrabold" fontSize="lg">
+                BookTheRoom
+              </Text>
+            </HStack>
+            <Text fontSize="sm" maxW="240px">
+              Book rooms in hotels and private apartments quickly and securely.
+            </Text>
+          </Stack>
 
-        <Stack direction="row" spacing={6} align="center">
-          <Link href="/about" _hover={{ textDecoration: "underline" }}>
-            About Us
-          </Link>
-          <Link href="/contact" _hover={{ textDecoration: "underline" }}>
-            Contact
-          </Link>
-          <Link href="/privacy" _hover={{ textDecoration: "underline" }}>
-            Privacy Policy
-          </Link>
-        </Stack>
-
-        {/* <Stack direction="row" spacing={4}>
-          <IconButton
-            as="a"
-            href="https://facebook.com"
-            aria-label="Facebook"
-            icon={<FaFacebook />}
-            colorScheme="facebook"
-            size="md"
-            isRound
-          />
-          <IconButton
-            as="a"
-            href="https://twitter.com"
-            aria-label="Twitter"
-            icon={<FaTwitter />}
-            colorScheme="twitter"
-            size="md"
-            isRound
-          />
-          <IconButton
-            as="a"
-            href="https://instagram.com"
-            aria-label="Instagram"
-            icon={<FaInstagram />}
-            colorScheme="pink"
-            size="md"
-            isRound
-          />
-        </Stack> */}
-      </Flex>
+          {COLUMNS.map((col) => (
+            <Stack key={col.title} spacing={2}>
+              <Heading size="xs" color="white" textTransform="uppercase" letterSpacing="wider" mb={1}>
+                {col.title}
+              </Heading>
+              {col.links.map((l) => (
+                <Link
+                  key={l.to}
+                  as={RouterLink}
+                  to={l.to}
+                  fontSize="sm"
+                  _hover={{ color: "white", textDecoration: "none" }}
+                >
+                  {l.label}
+                </Link>
+              ))}
+            </Stack>
+          ))}
+        </SimpleGrid>
+      </Container>
+      <Box borderTopWidth="1px" borderColor="whiteAlpha.200">
+        <Container maxW="7xl" py={5} px={{ base: 4, md: 8 }}>
+          <Text fontSize="sm" color="whiteAlpha.600">
+            © {new Date().getFullYear()} BookTheRoom. All rights reserved.
+          </Text>
+        </Container>
+      </Box>
     </Box>
   );
 }

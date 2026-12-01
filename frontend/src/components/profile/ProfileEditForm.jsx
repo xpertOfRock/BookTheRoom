@@ -1,184 +1,158 @@
-import React, { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  Box,
+  Alert,
+  AlertIcon,
   Avatar,
-  Stack,
+  Box,
   Button,
-  Input,
-  useColorModeValue,
-  Text,
-  Icon,
   Center,
+  FormControl,
+  FormLabel,
+  Icon,
+  Input,
+  Modal,
+  ModalBody,
+  ModalCloseButton,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+  ModalOverlay,
+  SimpleGrid,
+  Stack,
+  Text,
 } from "@chakra-ui/react";
 import { FiCamera } from "react-icons/fi";
 
-const ProfileEditForm = ({ user, onCancel, onSave, formatDate }) => {
-  const bg = useColorModeValue("white", "gray.800");
-  const mainColor = "purple.600";
-  const accentColor = "purple.300";
-  const textColor = "gray.700";
+const emptyForm = (user) => ({
+  email: user.email || "",
+  phoneNumber: user.phoneNumber || "",
+  firstName: user.firstName || "",
+  lastName: user.lastName || "",
+  image: null,
+});
 
-  const [formData, setFormData] = useState({
-    email: user.email || "",
-    phoneNumber: user.phoneNumber || "",
-    firstName: user.firstName || "",
-    lastName: user.lastName || "",
-    image: null,
-  });
+// Edit profile in a modal instead of swapping the whole profile card.
+const ProfileEditForm = ({ user, isOpen, onClose, onSave }) => {
+  const [formData, setFormData] = useState(() => emptyForm(user));
   const [preview, setPreview] = useState(user.image || "");
-  const [isHover, setIsHover] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const fileInput = useRef(null);
+
+  // Reset the form every time the modal is opened.
+  useEffect(() => {
+    if (isOpen) {
+      setFormData(emptyForm(user));
+      setPreview(user.image || "");
+      setError("");
+    }
+  }, [isOpen, user]);
 
   useEffect(() => {
     return () => {
-      if (preview && preview !== user.image) {
-        URL.revokeObjectURL(preview);
-      }
+      if (preview && preview.startsWith("blob:")) URL.revokeObjectURL(preview);
     };
-  }, [preview, user.image]);
+  }, [preview]);
 
   const handleChange = (e) => {
     const { name, files, value } = e.target;
     if (name === "image" && files && files[0]) {
-      const file = files[0];
-      setFormData((prev) => ({ ...prev, image: file }));
-      const url = URL.createObjectURL(file);
-      setPreview(url);
+      setFormData((prev) => ({ ...prev, image: files[0] }));
+      setPreview(URL.createObjectURL(files[0]));
     } else {
       setFormData((prev) => ({ ...prev, [name]: value }));
     }
   };
 
-  const openFileDialog = () => {
-    document.getElementById("photo-upload").click();
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsSubmitting(true);
-    await onSave(formData);
-    setIsSubmitting(false);
+    setError("");
+    try {
+      await onSave(formData);
+      onClose();
+    } catch (err) {
+      setError(err?.message || "Could not save your profile. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
+  const fullName = `${formData.firstName} ${formData.lastName}`.trim();
+
   return (
-    <Box
-      as="form"
-      w={["100%", "100%", "33%"]}
-      bg={bg}
-      boxShadow="lg"
-      rounded="xl"
-      p={6}
-      textAlign="center"
-      border="2px solid"
-      borderColor={accentColor}
-      mb={{ base: 6, md: 0 }}
-      flexShrink={0}
-      onSubmit={handleSubmit}
-    >
-      <Box
-        position="relative"
-        width="fit-content"
-        mx="auto"
-        mb={4}
-        onMouseEnter={() => setIsHover(true)}
-        onMouseLeave={() => setIsHover(false)}
-        cursor="pointer"
-        onClick={openFileDialog}
-      >
-        <Avatar
-          size="2xl"
-          src={preview}
-          alt={`${formData.firstName || user.firstName} ${formData.lastName || user.lastName}`}
-          borderWidth="4px"
-          borderColor={mainColor}
-        />
-        {isHover && (
-          <Center
-            position="absolute"
-            top="0"
-            left="0"
-            right="0"
-            bottom="0"
-            bg="rgba(0, 0, 0, 0.5)"
-            borderRadius="full"
-            color="white"
-          >
-            <Icon as={FiCamera} boxSize={10} />
-          </Center>
-        )}
-      </Box>
+    <Modal isOpen={isOpen} onClose={onClose} size="lg" isCentered>
+      <ModalOverlay backdropFilter="blur(2px)" />
+      <ModalContent as="form" onSubmit={handleSubmit} borderRadius="2xl">
+        <ModalHeader>Edit profile</ModalHeader>
+        <ModalCloseButton />
+        <ModalBody>
+          <Stack spacing={5}>
+            <Center flexDirection="column" gap={2}>
+              <Box
+                position="relative"
+                role="group"
+                cursor="pointer"
+                onClick={() => fileInput.current?.click()}
+                aria-label="Change photo"
+              >
+                <Avatar size="xl" name={fullName} src={preview} />
+                <Center
+                  position="absolute"
+                  inset={0}
+                  bg="blackAlpha.500"
+                  borderRadius="full"
+                  color="white"
+                  opacity={0}
+                  transition="opacity 0.2s"
+                  _groupHover={{ opacity: 1 }}
+                >
+                  <Icon as={FiCamera} boxSize={7} />
+                </Center>
+              </Box>
+              <Text fontSize="sm" color="gray.500">
+                Click the photo to change it
+              </Text>
+              <input ref={fileInput} type="file" name="image" accept="image/*" onChange={handleChange} hidden />
+            </Center>
 
-      <Input
-        id="photo-upload"
-        type="file"
-        name="image"
-        accept="image/*"
-        onChange={handleChange}
-        display="none"
-      />
+            <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={4}>
+              <FormControl isRequired>
+                <FormLabel fontSize="sm">First name</FormLabel>
+                <Input name="firstName" value={formData.firstName} onChange={handleChange} />
+              </FormControl>
+              <FormControl isRequired>
+                <FormLabel fontSize="sm">Last name</FormLabel>
+                <Input name="lastName" value={formData.lastName} onChange={handleChange} />
+              </FormControl>
+            </SimpleGrid>
+            <FormControl isRequired>
+              <FormLabel fontSize="sm">Email</FormLabel>
+              <Input name="email" type="email" value={formData.email} onChange={handleChange} />
+            </FormControl>
+            <FormControl>
+              <FormLabel fontSize="sm">Phone</FormLabel>
+              <Input name="phoneNumber" type="tel" value={formData.phoneNumber} onChange={handleChange} />
+            </FormControl>
 
-      <Stack spacing={3} mt={6} textAlign="left" color={textColor}>
-        <Text>
-          <strong>Birth Date:</strong> {formatDate(user.birthDate)}
-        </Text>
-        <Text>
-          <strong>Registered At:</strong> {formatDate(user.registeredAt)}
-        </Text>
-        <Box>
-          <Text mb={1} fontWeight="bold">
-            Email
-          </Text>
-          <Input
-            name="email"
-            value={formData.email}
-            onChange={handleChange}
-            type="email"
-            required
-          />
-        </Box>
-        <Box>
-          <Text mb={1} fontWeight="bold">
-            Phone
-          </Text>
-          <Input
-            name="phoneNumber"
-            value={formData.phoneNumber}
-            onChange={handleChange}
-            type="tel"
-          />
-        </Box>
-        <Box>
-          <Text mb={1} fontWeight="bold">
-            First Name
-          </Text>
-          <Input
-            name="firstName"
-            value={formData.firstName}
-            onChange={handleChange}
-            required
-          />
-        </Box>
-        <Box>
-          <Text mb={1} fontWeight="bold">
-            Last Name
-          </Text>
-          <Input
-            name="lastName"
-            value={formData.lastName}
-            onChange={handleChange}
-            required
-          />
-        </Box>
-      </Stack>
-      <Stack direction="row" spacing={4} mt={6} justify="center">
-        <Button onClick={onCancel} colorScheme="purple" variant="outline" isDisabled={isSubmitting}>
-          Cancel
-        </Button>
-        <Button colorScheme="purple" type="submit" isLoading={isSubmitting} loadingText="Saving">
-          Save
-        </Button>
-      </Stack>
-    </Box>
+            {error && (
+              <Alert status="error" borderRadius="md">
+                <AlertIcon />
+                {error}
+              </Alert>
+            )}
+          </Stack>
+        </ModalBody>
+        <ModalFooter gap={3}>
+          <Button variant="ghost" onClick={onClose} isDisabled={isSubmitting}>
+            Cancel
+          </Button>
+          <Button type="submit" isLoading={isSubmitting} loadingText="Saving">
+            Save changes
+          </Button>
+        </ModalFooter>
+      </ModalContent>
+    </Modal>
   );
 };
 

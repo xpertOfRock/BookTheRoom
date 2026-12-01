@@ -1,133 +1,103 @@
-import React, { useEffect, useState } from "react";
-import HotelSortAndSearchFilter from "../../components/hotel/subcomponents/Hotels/HotelSortAndSearchFilter";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import HotelFilters from "../../components/hotel/subcomponents/Hotels/HotelFilters";
 import Card from "../../components/hotel/subcomponents/Hotels/Card";
+import ListingLayout from "../../components/ui/ListingLayout";
+import useDebounce from "../../hooks/useDebounce";
 import { fetchHotels } from "../../services/hotels";
-import {
-  Box,
-  Heading,
-  SimpleGrid,
-  VStack,
-  Stack,
-  useColorModeValue,
-} from "@chakra-ui/react";
+
+const SORT_OPTIONS = [
+  { value: "id", label: "Newest" },
+  { value: "name", label: "Name" },
+  { value: "rating", label: "Hotel class" },
+];
+
+const EMPTY_FILTERS = { countries: [], ratings: [] };
 
 function Hotels() {
+  // ?search= and ?country= come from the search box on the home page.
+  const [searchParams] = useSearchParams();
+  const [search, setSearch] = useState(searchParams.get("search") ?? "");
+  const [sortItem, setSortItem] = useState("id");
+  const [sortOrder, setSortOrder] = useState("desc");
+  const [itemsCount, setItemsCount] = useState(12);
+  const [filterBy, setFilterBy] = useState(() => {
+    const country = searchParams.get("country");
+    return country ? { ...EMPTY_FILTERS, countries: [country] } : EMPTY_FILTERS;
+  });
+
   const [hotels, setHotels] = useState([]);
-  const [sortAndSearch, setSortAndSearch] = useState({
-    search: "",
-    sortItem: "id",
-    sortOrder: "desc",
-    itemsCount: 15,
-  });
-
-  const [filterBy, setFilterBy] = useState({
-    countries: [],
-    ratings: [],
-  });
-
-  const bg = useColorModeValue("purple.50", "purple.900");
-  const borderColor = useColorModeValue("purple.300", "purple.600");
-  const textColor = useColorModeValue("gray.800", "gray.200");
+  const [loading, setLoading] = useState(true);
+  const debouncedSearch = useDebounce(search);
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const combinedFilters = { ...sortAndSearch, ...filterBy };
-        const response = await fetchHotels(combinedFilters);
-        setHotels(response || []);
-      } catch (error) {
-        console.error("Error fetching hotels:", error);
-        setHotels([]);
-      }
+    let cancelled = false;
+    setLoading(true);
+
+    fetchHotels({ search: debouncedSearch, sortItem, sortOrder, itemsCount, ...filterBy })
+      .then((response) => !cancelled && setHotels(response || []))
+      .catch(() => !cancelled && setHotels([]))
+      .finally(() => !cancelled && setLoading(false));
+
+    // Ignore responses of outdated requests (fast typing / filter clicks).
+    return () => {
+      cancelled = true;
     };
-    fetchData();
-  }, [sortAndSearch, filterBy]);
+  }, [debouncedSearch, sortItem, sortOrder, itemsCount, filterBy]);
+
+  const activeFilters = [
+    ...filterBy.countries.map((c) => ({
+      key: `country-${c}`,
+      label: c,
+      onRemove: () => setFilterBy((f) => ({ ...f, countries: f.countries.filter((x) => x !== c) })),
+    })),
+    ...filterBy.ratings.map((r) => ({
+      key: `rating-${r}`,
+      label: `${r} ★`,
+      onRemove: () => setFilterBy((f) => ({ ...f, ratings: f.ratings.filter((x) => x !== r) })),
+    })),
+  ];
+
+  const resetFilters = () => {
+    setSearch("");
+    setFilterBy(EMPTY_FILTERS);
+  };
+
+  const visibleHotels = hotels.slice(0, itemsCount);
 
   return (
-    <Box bg="white" minH="100vh" p={{ base: 4, md: 8 }}>
-      <Stack
-        maxW="7xl"
-        mx="auto"
-        spacing={8}
-        direction={{ base: "column", md: "row" }}
-        align={{ md: "flex-start" }}
-      >
-        <Stack
-          spacing={6}
-          w={{ base: "full", md: "320px" }}
-          order={{ base: 0, md: 0 }}
-        >
-          <Box
-            bg={bg}
-            p={6}
-            rounded="lg"
-            shadow="md"
-            borderWidth="3px"
-            borderColor={borderColor}
-          >
-            <Heading size="lg" mb={6} color={textColor}>
-              Filters
-            </Heading>
-            <HotelFilters filter={filterBy} setFilter={setFilterBy} />
-          </Box>
-        </Stack>
-
-        <Stack
-          spacing={6}
-          w={{ base: "full", md: "calc(100% - 320px)" }}
-          order={{ base: 1, md: 1 }}
-        >
-          <Box
-            bg={bg}
-            p={6}
-            rounded="lg"
-            shadow="md"
-            borderWidth="3px"
-            borderColor={borderColor}
-          >
-            <HotelSortAndSearchFilter
-              filter={sortAndSearch}
-              setFilter={setSortAndSearch}
-            />
-          </Box>
-
-          <Box
-            bg={bg}
-            p={6}
-            rounded="lg"
-            shadow="md"
-            borderWidth="3px"
-            borderColor={borderColor}
-          >
-            <Heading size="lg" mb={4} color={textColor}>
-              Hotels
-            </Heading>
-            {hotels.length > 0 ? (
-              <SimpleGrid columns={{ base: 1, sm: 2, lg: 3 }} spacing={6}>
-                {hotels
-                  .slice(0, sortAndSearch.itemsCount)
-                  .map((hotel) => (
-                    <Card
-                      key={hotel.id}
-                      id={hotel.id}
-                      name={hotel.name}
-                      preview={hotel.preview}
-                      rating={hotel.rating}
-                      address={hotel.address}
-                      userScore={hotel.userScore}
-                    />
-                  ))}
-              </SimpleGrid>
-            ) : (
-              <Box color="gray.500" textAlign="center" py={10}>
-                No hotels found.
-              </Box>
-            )}
-          </Box>
-        </Stack>
-      </Stack>
-    </Box>
+    <ListingLayout
+      title="Hotels"
+      subtitle="Compare hotels, pick a room and book it in a few clicks."
+      filters={<HotelFilters filter={filterBy} setFilter={setFilterBy} />}
+      search={search}
+      onSearchChange={setSearch}
+      searchPlaceholder="Hotel name, city or country"
+      sortOptions={SORT_OPTIONS}
+      sortItem={sortItem}
+      onSortItemChange={setSortItem}
+      sortOrder={sortOrder}
+      onSortOrderChange={setSortOrder}
+      pageSize={itemsCount}
+      onPageSizeChange={setItemsCount}
+      activeFilters={activeFilters}
+      onResetFilters={resetFilters}
+      loading={loading}
+      itemCount={visibleHotels.length}
+      emptyTitle="No hotels match your search"
+    >
+      {visibleHotels.map((hotel) => (
+        <Card
+          key={hotel.id}
+          id={hotel.id}
+          name={hotel.name}
+          preview={hotel.preview}
+          rating={hotel.rating}
+          address={hotel.address}
+          userScore={hotel.userScore}
+        />
+      ))}
+    </ListingLayout>
   );
 }
 

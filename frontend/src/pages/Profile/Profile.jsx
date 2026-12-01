@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from "react";
-import { Flex, Box, Text } from "@chakra-ui/react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Navigate, useSearchParams } from "react-router-dom";
+import { Box, HStack, Icon, Tab, TabList, TabPanel, TabPanels, Tabs, Text, useDisclosure, useToast } from "@chakra-ui/react";
+import { FaCommentDots, FaHome, FaSuitcase } from "react-icons/fa";
 import { getCurrentUser, updateUser } from "../../services/auth";
 import { fetchUserOrders } from "../../services/orders";
 import { getUserComments } from "../../services/comments";
@@ -11,95 +12,76 @@ import UserOrders from "../../components/profile/UserOrders";
 import UserComments from "../../components/profile/UserComments";
 import UserApartments from "../../components/profile/UserApartments";
 
+const TABS = [
+  { key: "bookings", label: "Bookings", icon: FaSuitcase },
+  { key: "reviews", label: "Reviews", icon: FaCommentDots },
+  { key: "apartments", label: "My apartments", icon: FaHome },
+];
+
+const PAGE_SIZE = 5;
+
+const formatDate = (dateStr) =>
+  dateStr
+    ? new Date(dateStr).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })
+    : "—";
+
+/** Loads a paged list whenever its filter changes; ignores responses of outdated requests. */
+function usePagedList(fetcher, filter) {
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    fetcher(filter)
+      .then((data) => !cancelled && setItems(data || []))
+      .catch(() => !cancelled && setItems([]))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [fetcher, filter]);
+
+  return [items, loading];
+}
+
 function Profile() {
-  const [isEditing, setIsEditing] = useState(false);
+  const [user, setUser] = useState(() => getCurrentUser());
+  const editModal = useDisclosure();
+  const toast = useToast();
+
+  // ?tab=reviews etc. lets other pages link straight to a tab.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabIndex = Math.max(0, TABS.findIndex((t) => t.key === searchParams.get("tab")));
 
   const [orderFilter, setOrderFilter] = useState({
     search: "",
-    sortItem: "",
-    sortOrder: "",
+    sortItem: "date",
+    sortOrder: "desc",
     page: 1,
-    itemsCount: 3,
+    itemsCount: PAGE_SIZE,
   });
-  const [orders, setOrders] = useState([]);
-
   const [commentFilter, setCommentFilter] = useState({
     search: "",
-    sortItem: "",
-    sortOrder: "",
+    sortItem: "date",
+    sortOrder: "desc",
     page: 1,
-    itemsCount: 3,
+    itemsCount: PAGE_SIZE,
   });
-  const [comments, setComments] = useState([]);
-
   const [aptFilter, setAptFilter] = useState({
     search: "",
-    sortItem: "",
-    sortOrder: "",
+    sortItem: "id",
+    sortOrder: "desc",
     countries: [],
-    minPrice: undefined,
-    maxPrice: undefined,
     page: 1,
-    itemsCount: 3,
+    itemsCount: 4,
   });
-  const [apartments, setApartments] = useState([]);
 
-  const statuses = new Map([
-    [0, "Active"],
-    [1, "Awaiting"],
-    [2, "Completed"],
-    [3, "Closed"],
-    [4, "Pending payment"],
-  ]);
+  const [orders, ordersLoading] = usePagedList(fetchUserOrders, orderFilter);
+  const [comments, commentsLoading] = usePagedList(getUserComments, commentFilter);
+  const [apartments, apartmentsLoading] = usePagedList(fetchUserApartments, aptFilter);
 
-  const statusColors = {
-    Active: "blue.500",
-    Awaiting: "yellow.400",
-    Completed: "green.500",
-    Closed: "red.500",
-    "Pending payment": "orange.400",
-  };
-
-  useEffect(() => {
-    const fetchOrders = async () => {
-      const data = await fetchUserOrders(orderFilter);
-      setOrders(data || []);
-    };
-    fetchOrders();
-  }, [orderFilter]);
-
-  useEffect(() => {
-    const fetchComments = async () => {
-      const data = await getUserComments(commentFilter);
-      setComments(data || []);
-    };
-    fetchComments();
-  }, [commentFilter]);
-
-  useEffect(() => {
-    const fetchApartments = async () => {
-      const data = await fetchUserApartments(aptFilter);
-      setApartments(data || []);
-    };
-    fetchApartments();
-  }, [aptFilter]);
-
-  const formatDate = (dateStr) =>
-    dateStr
-      ? new Date(dateStr).toLocaleDateString("en-US", {
-          year: "numeric",
-          month: "long",
-          day: "numeric",
-        })
-      : "-";
-
-  const user = getCurrentUser();
-  const navigate = useNavigate();
-
-  if (!user) return <Text>User not found</Text>;
-
-  const handleEditClick = () => setIsEditing(true);
-  const handleCancel = () => setIsEditing(false);
+  if (!user) return <Navigate to="/login" replace />;
 
   const handleSave = async (formData) => {
     const data = new FormData();
@@ -109,52 +91,66 @@ function Profile() {
     data.append("LastName", formData.lastName);
     if (formData.image) data.append("Image", formData.image);
 
-    try {
-      const response = await updateUser(data);
-      window.location.reload();
-    } catch (error) {
-      console.error(error);
-    }
+    // Throws with the server's message; the modal shows it and stays open.
+    const updated = await updateUser(data);
+    setUser(updated);
+    toast({ title: "Profile updated", status: "success", duration: 3000, isClosable: true });
   };
 
   return (
-    <Flex
-      minH="100vh"
-      w={["100%", "100%", "75%"]}
-      mx="auto"
-      p={6}
-      direction={["column", "column", "row"]}
-      align="flex-start"
-    >
-      {isEditing ? (
-        <ProfileEditForm user={user} onCancel={handleCancel} onSave={handleSave} formatDate={formatDate} />
-      ) : (
-        <ProfileCard user={user} onEdit={handleEditClick} formatDate={formatDate} />
-      )}
+    <Box maxW="6xl" mx="auto" px={{ base: 4, md: 8 }} py={{ base: 6, md: 10 }}>
+      <ProfileCard user={user} onEdit={editModal.onOpen} formatDate={formatDate} />
 
-      <Box w={["100%", "100%", "66%"]} ml={{ base: 0, md: 6 }}>
-        <UserOrders
-          orderFilter={orderFilter}
-          setOrderFilter={setOrderFilter}
-          orders={orders}
-          statuses={statuses}
-          statusColors={statusColors}
-          formatDate={formatDate}
-        />
-        <UserComments
-          commentFilter={commentFilter}
-          setCommentFilter={setCommentFilter}
-          comments={comments}
-          formatDate={formatDate}
-        />
-        <UserApartments
-          aptFilter={aptFilter}
-          setAptFilter={setAptFilter}
-          apartments={apartments}
-          formatDate={formatDate}
-        />
+      <Box mt={8} bg="white" borderRadius="card" boxShadow="card" p={{ base: 3, md: 6 }}>
+        <Tabs
+          index={tabIndex}
+          onChange={(i) => setSearchParams({ tab: TABS[i].key }, { replace: true })}
+          variant="soft-rounded"
+          isLazy
+        >
+          <TabList overflowX="auto" pb={2} gap={1}>
+            {TABS.map((t) => (
+              <Tab key={t.key} flexShrink={0}>
+                <HStack spacing={2}>
+                  <Icon as={t.icon} />
+                  <Text>{t.label}</Text>
+                </HStack>
+              </Tab>
+            ))}
+          </TabList>
+          <TabPanels>
+            <TabPanel px={0}>
+              <UserOrders
+                orderFilter={orderFilter}
+                setOrderFilter={setOrderFilter}
+                orders={orders}
+                loading={ordersLoading}
+                formatDate={formatDate}
+              />
+            </TabPanel>
+            <TabPanel px={0}>
+              <UserComments
+                commentFilter={commentFilter}
+                setCommentFilter={setCommentFilter}
+                comments={comments}
+                loading={commentsLoading}
+                formatDate={formatDate}
+              />
+            </TabPanel>
+            <TabPanel px={0}>
+              <UserApartments
+                aptFilter={aptFilter}
+                setAptFilter={setAptFilter}
+                apartments={apartments}
+                loading={apartmentsLoading}
+              />
+            </TabPanel>
+          </TabPanels>
+        </Tabs>
       </Box>
-    </Flex>
+
+      <ProfileEditForm user={user} isOpen={editModal.isOpen} onClose={editModal.onClose} onSave={handleSave} />
+    </Box>
   );
 }
 

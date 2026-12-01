@@ -1,0 +1,273 @@
+import {
+  Box,
+  Button,
+  Drawer,
+  DrawerBody,
+  DrawerCloseButton,
+  DrawerContent,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerOverlay,
+  Flex,
+  Grid,
+  Heading,
+  HStack,
+  IconButton,
+  Input,
+  InputGroup,
+  InputLeftElement,
+  InputRightElement,
+  Select,
+  SimpleGrid,
+  Tag,
+  TagCloseButton,
+  TagLabel,
+  Text,
+  Tooltip,
+  useDisclosure,
+  Wrap,
+  WrapItem,
+} from "@chakra-ui/react";
+import { FaSearch, FaSlidersH, FaSortAmountDown, FaSortAmountUp, FaTimes } from "react-icons/fa";
+import EmptyState from "./EmptyState";
+import { PropertyCardSkeleton } from "./PropertyCard";
+
+/**
+ * Shared page layout for Hotels and Apartments:
+ * header, search + sort toolbar, active filter chips, sticky filter sidebar
+ * (a drawer on mobile), skeletons while loading and an empty state with "reset".
+ */
+function ListingLayout({
+  title,
+  subtitle,
+  actions,
+  filters,
+  search,
+  onSearchChange,
+  searchPlaceholder = "Search…",
+  sortOptions,
+  sortItem,
+  onSortItemChange,
+  sortOrder,
+  onSortOrderChange,
+  pageSize,
+  onPageSizeChange,
+  activeFilters = [],
+  onResetFilters,
+  loading,
+  itemCount,
+  emptyTitle = "Nothing found",
+  emptyDescription = "Try a different search or remove some filters.",
+  children,
+}) {
+  const filtersDrawer = useDisclosure();
+  const hasActiveFilters = activeFilters.length > 0 || Boolean(search);
+  const isDesc = sortOrder === "desc";
+
+  return (
+    <Box maxW="7xl" mx="auto" px={{ base: 4, md: 8 }} py={{ base: 6, md: 10 }}>
+      <Flex
+        mb={6}
+        direction={{ base: "column", sm: "row" }}
+        align={{ base: "flex-start", sm: "flex-end" }}
+        justify="space-between"
+        gap={4}
+      >
+        <Box>
+          <Heading size="xl">{title}</Heading>
+          {subtitle && (
+            <Text color="gray.500" mt={1}>
+              {subtitle}
+            </Text>
+          )}
+        </Box>
+        {actions}
+      </Flex>
+
+      <Grid templateColumns={{ base: "1fr", lg: "260px 1fr" }} gap={8} alignItems="start">
+        {/* Desktop filters */}
+        <Box
+          display={{ base: "none", lg: "block" }}
+          position="sticky"
+          top="88px"
+          bg="white"
+          borderRadius="card"
+          boxShadow="card"
+          p={5}
+        >
+          <Flex justify="space-between" align="center" mb={4}>
+            <Heading size="sm">Filters</Heading>
+            {hasActiveFilters && (
+              <Button size="xs" variant="ghost" onClick={onResetFilters}>
+                Reset all
+              </Button>
+            )}
+          </Flex>
+          {filters}
+        </Box>
+
+        <Box minW={0}>
+          {/* Toolbar */}
+          <Flex
+            bg="white"
+            borderRadius="card"
+            boxShadow="card"
+            p={3}
+            gap={3}
+            direction={{ base: "column", md: "row" }}
+            align={{ md: "center" }}
+          >
+            <InputGroup flex="1">
+              <InputLeftElement pointerEvents="none" color="gray.400">
+                <FaSearch />
+              </InputLeftElement>
+              <Input
+                value={search}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder={searchPlaceholder}
+                bg="gray.50"
+                border="none"
+                aria-label="Search"
+              />
+              {search && (
+                <InputRightElement>
+                  <IconButton
+                    size="xs"
+                    variant="ghost"
+                    icon={<FaTimes />}
+                    aria-label="Clear search"
+                    onClick={() => onSearchChange("")}
+                  />
+                </InputRightElement>
+              )}
+            </InputGroup>
+
+            <HStack spacing={2}>
+              <Button
+                display={{ base: "inline-flex", lg: "none" }}
+                leftIcon={<FaSlidersH />}
+                variant="outline"
+                onClick={filtersDrawer.onOpen}
+              >
+                Filters{activeFilters.length > 0 ? ` (${activeFilters.length})` : ""}
+              </Button>
+
+              <Select
+                value={sortItem}
+                onChange={(e) => onSortItemChange(e.target.value)}
+                minW="150px"
+                bg="gray.50"
+                border="none"
+                aria-label="Sort by"
+              >
+                {sortOptions.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    Sort: {o.label}
+                  </option>
+                ))}
+              </Select>
+
+              <Tooltip label={isDesc ? "Descending" : "Ascending"} hasArrow>
+                <IconButton
+                  variant="outline"
+                  aria-label={`Sort order: ${isDesc ? "descending" : "ascending"}`}
+                  icon={isDesc ? <FaSortAmountDown /> : <FaSortAmountUp />}
+                  onClick={() => onSortOrderChange(isDesc ? "asc" : "desc")}
+                />
+              </Tooltip>
+
+              {onPageSizeChange && (
+                <Select
+                  value={pageSize}
+                  onChange={(e) => onPageSizeChange(parseInt(e.target.value, 10))}
+                  w="90px"
+                  bg="gray.50"
+                  border="none"
+                  aria-label="Items per page"
+                >
+                  {[6, 9, 12, 15].map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </HStack>
+          </Flex>
+
+          {/* Active filters */}
+          {hasActiveFilters && (
+            <Wrap mt={4} spacing={2} align="center">
+              {search && (
+                <WrapItem>
+                  <Tag size="lg" borderRadius="full" variant="subtle">
+                    <TagLabel>“{search}”</TagLabel>
+                    <TagCloseButton onClick={() => onSearchChange("")} />
+                  </Tag>
+                </WrapItem>
+              )}
+              {activeFilters.map((f) => (
+                <WrapItem key={f.key}>
+                  <Tag size="lg" borderRadius="full" variant="subtle">
+                    <TagLabel>{f.label}</TagLabel>
+                    <TagCloseButton onClick={f.onRemove} />
+                  </Tag>
+                </WrapItem>
+              ))}
+              <WrapItem>
+                <Button size="sm" variant="link" onClick={onResetFilters}>
+                  Clear all
+                </Button>
+              </WrapItem>
+            </Wrap>
+          )}
+
+          {!loading && itemCount > 0 && (
+            <Text color="gray.500" fontSize="sm" mt={4}>
+              Showing {itemCount} {itemCount === 1 ? "result" : "results"}
+            </Text>
+          )}
+
+          <Box mt={4}>
+            {loading ? (
+              <SimpleGrid columns={{ base: 1, sm: 2, xl: 3 }} spacing={6}>
+                {Array.from({ length: 6 }, (_, i) => (
+                  <PropertyCardSkeleton key={i} />
+                ))}
+              </SimpleGrid>
+            ) : itemCount > 0 ? (
+              <SimpleGrid columns={{ base: 1, sm: 2, xl: 3 }} spacing={6}>
+                {children}
+              </SimpleGrid>
+            ) : (
+              <EmptyState
+                title={emptyTitle}
+                description={emptyDescription}
+                actionLabel={hasActiveFilters ? "Reset filters" : undefined}
+                onAction={onResetFilters}
+              />
+            )}
+          </Box>
+        </Box>
+      </Grid>
+
+      {/* Mobile filters */}
+      <Drawer isOpen={filtersDrawer.isOpen} placement="left" onClose={filtersDrawer.onClose} size="xs">
+        <DrawerOverlay />
+        <DrawerContent>
+          <DrawerCloseButton />
+          <DrawerHeader>Filters</DrawerHeader>
+          <DrawerBody>{filters}</DrawerBody>
+          <DrawerFooter gap={2}>
+            <Button variant="ghost" onClick={onResetFilters}>
+              Reset
+            </Button>
+            <Button onClick={filtersDrawer.onClose}>Show results</Button>
+          </DrawerFooter>
+        </DrawerContent>
+      </Drawer>
+    </Box>
+  );
+}
+
+export default ListingLayout;

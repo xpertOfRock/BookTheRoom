@@ -1,3 +1,4 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/* Tailwind is loaded once in index.css. */
+html {
+  scroll-behavior: smooth;
+}

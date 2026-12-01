@@ -1,43 +1,57 @@
-import { Button } from "@chakra-ui/react";
-import { getCurrentUserId, getUserById } from "../../services/auth";
 import { useEffect, useState } from "react";
-import { RiArrowRightLine } from "react-icons/ri";
-import { useNavigate } from "react-router-dom";
+import { Link as RouterLink } from "react-router-dom";
+import { Avatar, Box, Flex, Icon, SkeletonText, Text } from "@chakra-ui/react";
+import { FaChevronRight } from "react-icons/fa";
+import { getCurrentUserId, getUserById } from "../../services/auth";
 
+// One conversation in the owner's list: guest avatar, name and a link to the chat.
 function ChatCard({ chat }) {
-  const navigate = useNavigate();
   const [otherUser, setOtherUser] = useState(null);
-
   const currentUserId = getCurrentUserId();
-  const userId =
-    Array.isArray(chat.usersId) && chat.usersId.length === 2
-      ? chat.usersId.find((id) => id !== currentUserId)
-      : undefined;
+  const userId = chat.usersId?.find((id) => id !== currentUserId);
 
   useEffect(() => {
     if (!userId) return;
-
-    const load = async () => {
-      try {
-        const result = await getUserById(userId);
-        setOtherUser(result);
-      } catch (error) {
-        console.error(error);
-      }
-    };
-    load();
+    getUserById(userId).then((u) => setOtherUser(u || null));
   }, [userId]);
 
+  const name = otherUser
+    ? `${otherUser.firstName ?? ""} ${otherUser.lastName ?? ""}`.trim() || otherUser.userName
+    : null;
+  // The apartment endpoint returns chats without their messages, so the count is optional.
+  const messageCount = Array.isArray(chat.messages) ? chat.messages.length : null;
+
   return (
-    <Button
-      key={chat.id}
-      colorScheme="purple"
-      variant="outline"
-      onClick={() => navigate(`/apartments/${chat.apartmentId}/chats/${chat.id}`)}
+    <Flex
+      as={RouterLink}
+      to={`/apartments/${chat.apartmentId}/chats/${chat.id}`}
+      role="group"
+      align="center"
+      gap={3}
+      p={3}
+      borderRadius="xl"
+      _hover={{ bg: "brand.50" }}
+      transition="background 0.15s"
     >
-      Chat with {otherUser ? otherUser.userName : "Loading..."}{" "}
-      <RiArrowRightLine style={{ marginLeft: "8px" }} />
-    </Button>
+      <Avatar size="sm" name={name ?? undefined} src={otherUser?.image} />
+      <Box flex="1" minW={0}>
+        {name ? (
+          <Text fontWeight="semibold" noOfLines={1}>
+            {name}
+          </Text>
+        ) : (
+          <SkeletonText noOfLines={1} skeletonHeight={3} w="120px" />
+        )}
+        <Text fontSize="sm" color="gray.500">
+          {messageCount === null
+            ? "Open conversation"
+            : messageCount > 0
+              ? `${messageCount} message${messageCount === 1 ? "" : "s"}`
+              : "No messages yet"}
+        </Text>
+      </Box>
+      <Icon as={FaChevronRight} color="gray.400" _groupHover={{ color: "brand.500" }} />
+    </Flex>
   );
 }
 
