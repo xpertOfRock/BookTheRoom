@@ -1,8 +1,6 @@
 ﻿namespace Infrastructure.Data.Repositories
 {
-    public class OrderRepository(
-        ApplicationDbContext context,
-        IDistributedCache distributedCache) : IOrderRepository
+    public class OrderRepository(ApplicationDbContext context) : IOrderRepository
     {
         public async Task<IResult> Add(Order order, CancellationToken token = default)
         {
@@ -12,6 +10,7 @@
                 o => o.HotelId == order.HotelId &&
                      o.RoomNumber == order.RoomNumber &&
                      o.Status != OrderStatus.Completed &&
+                     o.Status != OrderStatus.Closed &&
                      o.CheckIn < order.CheckOut &&
                      o.CheckOut > order.CheckIn,
                 token);
@@ -130,12 +129,26 @@
             return expiredOrders;
         }
 
+        // Bulk status transitions by date, executed as two UPDATE statements in the database
+        // instead of loading every order into memory.
+        public async Task<int> RefreshStatuses(DateTimeOffset today, CancellationToken token = default)
+        {
+            var completed = await context.Orders
+                .Where(o => (o.Status == OrderStatus.Active || o.Status == OrderStatus.Awaiting) &&
+                            o.CheckOut <= today)
+                .ExecuteUpdateAsync(e => e.SetProperty(o => o.Status, OrderStatus.Completed), token);
+
+            var activated = await context.Orders
+                .Where(o => o.Status == OrderStatus.Awaiting &&
+                            o.CheckIn <= today &&
+                            o.CheckOut > today)
+                .ExecuteUpdateAsync(e => e.SetProperty(o => o.Status, OrderStatus.Active), token);
+
+            return completed + activated;
+        }
+
         public async Task Update(int id, UpdateOrderRequest request, CancellationToken token = default)
         {
-            string key = $"order-{id}";
-
-            await distributedCache.RemoveAsync(key, token);
-
             await context.Orders
                 .Where(o => o.Id == id)
                 .ExecuteUpdateAsync(e => e

@@ -9,5 +9,6 @@
         //Task<Order> GetById(int id);
         Task<IResult> Add(Order order, CancellationToken token = default);
         Task Update(int id, UpdateOrderRequest request, CancellationToken token = default);
+        Task<int> RefreshStatuses(DateTimeOffset today, CancellationToken token = default);
     }
 }

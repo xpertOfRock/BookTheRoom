@@ -1,10 +1,8 @@
 ﻿
 namespace Infrastructure.Data.Repositories
 {
-    public class RoomRepository
-        (ApplicationDbContext context,
-        IDistributedCache distributedCache,
-        IPhotoService photoService) : IRoomRepository
+    // Data access only. Caching and image storage are handled by the use-case handlers.
+    public class RoomRepository(ApplicationDbContext context) : IRoomRepository
     {
         public async Task<IResult> Add(Room room, CancellationToken token = default)
         {
@@ -15,7 +13,7 @@ namespace Infrastructure.Data.Repositories
             if (existingRoom is not null)
             {
                 return new Fail("Entity with this hotelId and number already exists.");
-            }            
+            }
             await context.Rooms.AddAsync(room, token);
 
             return new Success("Entity 'Room' was created successfully.");
@@ -23,24 +21,8 @@ namespace Infrastructure.Data.Repositories
 
         public async Task<IResult> Delete(int hotelId, int number, CancellationToken token = default)
         {
-            var room = await GetById(hotelId, number, token);
-
-            if (room == null) throw new EntityNotFoundException<Room>();
-
-            string key = $"hotel-{hotelId}-room-{number}";
-
-            await distributedCache.RemoveAsync(key, token);
-
-            if (room.Images != null && room.Images.Count > 0)
-            {
-                foreach (var image in room.Images)
-                {
-                    await photoService.DeletePhotoAsync(image);
-                }
-            }
-
             var affectedRows = await context.Rooms
-                .Where(x => x.HotelId == room.HotelId && x.Number == room.Number)
+                .Where(x => x.HotelId == hotelId && x.Number == number)
                 .ExecuteDeleteAsync(token);
 
             if(affectedRows == 0) throw new EntityNotFoundException<Room>();
@@ -56,10 +38,10 @@ namespace Infrastructure.Data.Repositories
         public async Task<List<Room>> GetAll(int hotelId, GetRoomsRequest request, CancellationToken token = default)
         {
             var query = context.Rooms
-                .Where(r => r.HotelId == hotelId && 
+                .Where(r => r.HotelId == hotelId &&
                             (string.IsNullOrWhiteSpace(request.Search) ||
                             r.Name.ToLower().Contains(request.Search.ToLower()) ||
-                            r.Description.ToLower().Contains(request.Search.ToLower())) 
+                            r.Description.ToLower().Contains(request.Search.ToLower()))
                             )
                 .AsNoTracking();
 
@@ -74,7 +56,7 @@ namespace Infrastructure.Data.Repositories
                 query = query.Where(r => r.Price >= request.MinPrice);
             }
 
-            if (request.MaxPrice is not null && request.MinPrice >= 1m)
+            if (request.MaxPrice is not null && request.MaxPrice >= 1m)
             {
                 query = query.Where(r => r.Price <= request.MaxPrice);
             }
@@ -88,41 +70,19 @@ namespace Infrastructure.Data.Repositories
             };
 
             query = request.SortOrder == "desc"
-                 ? query = query.OrderByDescending(selectorKey)
-                 : query = query.OrderBy(selectorKey);
+                 ? query.OrderByDescending(selectorKey)
+                 : query.OrderBy(selectorKey);
 
             return await query.ToListAsync(token);
         }
 
         public async Task<Room?> GetById(int hotelId, int number, CancellationToken token = default)
         {
-
-            string key = $"hotel-{hotelId}-room-{number}";
-
-            string? cachedHotel = await distributedCache.GetStringAsync(key, token);
-
-            Room? room;
-
-            if (string.IsNullOrEmpty(cachedHotel))
-            {
-                room = await context.Rooms
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(
-                        r => r.HotelId == hotelId &&
-                        r.Number == number, token);
-
-                if (room is null) throw new EntityNotFoundException<Room>();
-
-                await distributedCache.SetStringAsync(
-                    key,
-                    JsonConvert.SerializeObject(room),
-                    token
-                );
-
-                return room;
-            }
-
-            room = JsonConvert.DeserializeObject<Room>(cachedHotel);
+            var room = await context.Rooms
+                .AsNoTracking()
+                .FirstOrDefaultAsync(
+                    r => r.HotelId == hotelId &&
+                    r.Number == number, token);
 
             if (room is null) throw new EntityNotFoundException<Room>();
 
@@ -131,23 +91,8 @@ namespace Infrastructure.Data.Repositories
 
         public async Task<IResult> Update(int hotelId, int number, UpdateRoomRequest request, CancellationToken token = default)
         {
-            var room = await GetById(hotelId, number, token);
-
-            if (room == null) throw new EntityNotFoundException<Room>();
-
-            string key = $"hotel-{hotelId}-room-{number}";
-
-            await distributedCache.RemoveAsync(key, token);
-
             if (request.Images is not null && request.Images.Count > 0)
             {
-                if (room.Images != null && room.Images.Any())
-                {
-                    foreach (var image in room.Images)
-                    {
-                        await photoService.DeletePhotoAsync(image);
-                    }
-                }
                 await context.Rooms
                         .Where(h => h.HotelId == hotelId && h.Number == number)
                         .ExecuteUpdateAsync(e => e

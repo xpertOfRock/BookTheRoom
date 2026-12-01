@@ -32,7 +32,27 @@ namespace Tests.ApplicationTests.Handlers
             _unitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
                        .Returns(Task.CompletedTask);
 
-            _handler = new UpdateRoomCommandHandler(_unitOfWork.Object);
+            _rooms.Setup(r => r.GetById(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                  .ReturnsAsync(new Core.Entities.Room { HotelId = 1, Number = 101, Images = new List<string> { "old" } });
+
+            _handler = new UpdateRoomCommandHandler(_unitOfWork.Object, _cache.Object, _photoService.Object);
+        }
+
+        private readonly Mock<ICacheService> _cache = new();
+        private readonly Mock<IPhotoService> _photoService = new();
+
+        [Fact]
+        public async Task Handle_WhenNoNewImages_KeepsOldImages()
+        {
+            _rooms.Setup(r => r.Update(It.IsAny<int>(), It.IsAny<int>(),
+                                       It.IsAny<UpdateRoomRequest>(), It.IsAny<CancellationToken>()))
+                  .ReturnsAsync(new Success("updated"));
+
+            // DefaultRequest has Images = null.
+            await _handler.Handle(new UpdateRoomCommand(1, 101, DefaultRequest), CancellationToken.None);
+
+            _photoService.Verify(p => p.DeletePhotosAsync(It.IsAny<IEnumerable<string>?>()), Times.Never);
+            _cache.Verify(c => c.RemoveAsync("hotel-1-room-101", It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Fact]

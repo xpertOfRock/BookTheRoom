@@ -10,7 +10,11 @@ namespace Tests.ApplicationTests.Handlers
     {
         private readonly Mock<IUnitOfWork> _unitOfWork = new();
         private readonly Mock<IApartmentRepository> _apartments = new();
+        private readonly Mock<ICacheService> _cache = new();
+        private readonly Mock<IPhotoService> _photoService = new();
         private readonly DeleteApartmentCommandHandler _handler;
+
+        private static readonly List<string> ExistingImages = new() { "https://res.cloudinary.com/x/apt.jpg" };
 
         public DeleteApartmentCommandHandlerTests()
         {
@@ -22,7 +26,35 @@ namespace Tests.ApplicationTests.Handlers
             _unitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
                        .Returns(Task.CompletedTask);
 
-            _handler = new DeleteApartmentCommandHandler(_unitOfWork.Object);
+            _apartments.Setup(r => r.GetById(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                       .ReturnsAsync(new Core.Entities.Apartment { Id = 1, OwnerId = "owner-1", Images = ExistingImages });
+
+            _handler = new DeleteApartmentCommandHandler(_unitOfWork.Object, _cache.Object, _photoService.Object);
+        }
+
+        [Fact]
+        public async Task Handle_WhenDeletionSucceeds_DeletesImagesAndInvalidatesCacheAfterCommit()
+        {
+            _apartments
+                .Setup(r => r.Delete(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Success("deleted"));
+
+            await _handler.Handle(new DeleteApartmentCommand(id: 1, userId: "owner-1"), CancellationToken.None);
+
+            _photoService.Verify(p => p.DeletePhotosAsync(ExistingImages), Times.Once);
+            _cache.Verify(c => c.RemoveAsync("apartment-1", It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task Handle_WhenOwnerMismatch_DoesNotDeleteImages()
+        {
+            _apartments
+                .Setup(r => r.Delete(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Fail("Mismatch"));
+
+            await _handler.Handle(new DeleteApartmentCommand(id: 1, userId: "intruder"), CancellationToken.None);
+
+            _photoService.Verify(p => p.DeletePhotosAsync(It.IsAny<IEnumerable<string>?>()), Times.Never);
         }
 
         [Fact]

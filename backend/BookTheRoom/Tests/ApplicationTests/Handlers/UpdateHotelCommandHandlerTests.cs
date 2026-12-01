@@ -27,7 +27,41 @@ namespace Tests.ApplicationTests.Handlers
             _unitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
                        .Returns(Task.CompletedTask);
 
-            _handler = new UpdateHotelCommandHandler(_unitOfWork.Object);
+            _hotels.Setup(r => r.GetById(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                   .ReturnsAsync(new Core.Entities.Hotel { Id = 1, Images = OldImages });
+
+            _handler = new UpdateHotelCommandHandler(_unitOfWork.Object, _cache.Object, _photoService.Object);
+        }
+
+        private readonly Mock<ICacheService> _cache = new();
+        private readonly Mock<IPhotoService> _photoService = new();
+        private static readonly List<string> OldImages = new() { "https://res.cloudinary.com/x/old.jpg" };
+
+        [Fact]
+        public async Task Handle_WhenUpdateSucceedsWithNewImages_DeletesOldImagesAfterCommit()
+        {
+            _hotels
+                .Setup(r => r.Update(It.IsAny<int>(), It.IsAny<UpdateHotelRequest>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Success("updated"));
+
+            await _handler.Handle(BuildCommand(), CancellationToken.None);
+
+            _photoService.Verify(p => p.DeletePhotosAsync(OldImages), Times.Once);
+            _cache.Verify(c => c.RemoveAsync("hotel-1", It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task Handle_WhenUpdateFails_KeepsOldImages()
+        {
+            // Regression: old images used to be deleted from Cloudinary before the DB update.
+            _hotels
+                .Setup(r => r.Update(It.IsAny<int>(), It.IsAny<UpdateHotelRequest>(), It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new Exception("database timeout"));
+
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => _handler.Handle(BuildCommand(), CancellationToken.None));
+
+            _photoService.Verify(p => p.DeletePhotosAsync(It.IsAny<IEnumerable<string>?>()), Times.Never);
         }
 
         private static UpdateHotelCommand BuildCommand(int id = 1)

@@ -49,21 +49,5 @@ namespace Tests.IntegrationTests
 
             return new ApplicationDbContext(options);
         }
-
-        // Cache that always reports misses — forces every repository read to hit the DB.
-        public IDistributedCache CreateNoOpCache()
-        {
-            var memCache = new MemoryDistributedCache(
-                Options.Create(new MemoryDistributedCacheOptions()));
-            return memCache;
-        }
-
-        public Mock<Application.Interfaces.IPhotoService> CreatePhotoServiceMock()
-        {
-            var mock = new Mock<Application.Interfaces.IPhotoService>();
-            mock.Setup(p => p.DeletePhotoAsync(It.IsAny<string>()))
-                .ReturnsAsync(new CloudinaryDotNet.Actions.DeletionResult());
-            return mock;
-        }
     }
 }

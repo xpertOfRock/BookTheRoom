@@ -1,8 +1,7 @@
 ﻿namespace Infrastructure.Data.Repositories
 {
-    public class ChatRepository(
-        ApplicationDbContext context,
-        IDistributedCache distributedCache) : IChatRepository
+    // Data access only. Caching is handled by the use-case handlers.
+    public class ChatRepository(ApplicationDbContext context) : IChatRepository
     {
         public async Task<List<Chat>> GetChatsByApartmentId(int apartmentId, CancellationToken token = default)
         {
@@ -24,33 +23,13 @@
 
             return result.Entity;
         }
+
         public async Task<Chat> GetChatById(Guid chatId, CancellationToken token = default)
         {
-            string key = $"chat-{chatId}";
-            string? cachedHotel = await distributedCache.GetStringAsync(key, token);
-
-            Chat? chat;
-
-            if (string.IsNullOrEmpty(cachedHotel))
-            {
-                chat = await context.Chats
-                    .AsNoTracking()
-                    .Include(x => x.Messages)
-                    .FirstOrDefaultAsync(x => x.Id == chatId, token);
-
-                if (chat is null) throw new EntityNotFoundException<Chat>();
-
-                await distributedCache.SetStringAsync
-                (
-                    key,
-                    JsonConvert.SerializeObject(chat),
-                    token
-                );
-
-                return chat;
-            }
-
-            chat = JsonConvert.DeserializeObject<Chat>(cachedHotel);
+            var chat = await context.Chats
+                .AsNoTracking()
+                .Include(x => x.Messages)
+                .FirstOrDefaultAsync(x => x.Id == chatId, token);
 
             if (chat is null) throw new EntityNotFoundException<Chat>();
 
@@ -59,7 +38,7 @@
 
         public async Task AddMessage(ChatMessage message, CancellationToken token = default)
         {
-            await context.Messages.AddAsync(message);
+            await context.Messages.AddAsync(message, token);
         }
 
         public async Task<Chat?> GetExistingChatByUserId(string userId, int apartmentId, CancellationToken token = default)
@@ -67,27 +46,10 @@
             return await context.Chats
                 .AsNoTracking()
                 .Include(x => x.Messages)
-                .FirstOrDefaultAsync(x => 
+                .FirstOrDefaultAsync(x =>
                     x.UsersId.Contains(userId) &&
                     x.ApartmentId != null &&
                     x.ApartmentId == apartmentId, token);
         }
-
-        public async Task UpdateCache(Chat chat, CancellationToken token = default)
-        {
-            string key = $"chat-{chat.Id}";
-
-            string? cachedChat = await distributedCache.GetStringAsync(key, token);
-
-            if (string.IsNullOrEmpty(cachedChat)) return;
-
-            await distributedCache.SetStringAsync
-            (
-                key,
-                JsonConvert.SerializeObject(chat),
-                token
-            );
-        }
     }
 }
-

@@ -41,8 +41,7 @@ namespace Tests.IntegrationTests
         public async Task Add_WithValidApartment_PersistsToDatabase()
         {
             await using var ctx = _fixture.CreateContext();
-            var repo = new ApartmentRepository(ctx, _fixture.CreateNoOpCache(),
-                                               _fixture.CreatePhotoServiceMock().Object);
+            var repo = new ApartmentRepository(ctx);
 
             var apt = BuildApartment();
             var result = await repo.Add(apt, CancellationToken.None);
@@ -70,8 +69,7 @@ namespace Tests.IntegrationTests
 
             // Second apartment with the same address.
             await using var ctx = _fixture.CreateContext();
-            var repo = new ApartmentRepository(ctx, _fixture.CreateNoOpCache(),
-                                               _fixture.CreatePhotoServiceMock().Object);
+            var repo = new ApartmentRepository(ctx);
 
             var duplicate = new Apartment
             {
@@ -103,8 +101,7 @@ namespace Tests.IntegrationTests
             }
 
             await using var ctx = _fixture.CreateContext();
-            var repo = new ApartmentRepository(ctx, _fixture.CreateNoOpCache(),
-                                               _fixture.CreatePhotoServiceMock().Object);
+            var repo = new ApartmentRepository(ctx);
 
             var fetched = await repo.GetById(apt.Id, CancellationToken.None);
 
@@ -124,8 +121,7 @@ namespace Tests.IntegrationTests
             }
 
             await using var ctx = _fixture.CreateContext();
-            var repo = new ApartmentRepository(ctx, _fixture.CreateNoOpCache(),
-                                               _fixture.CreatePhotoServiceMock().Object);
+            var repo = new ApartmentRepository(ctx);
 
             var result = await repo.Delete(apt.Id, OwnerId, CancellationToken.None);
 
@@ -147,8 +143,7 @@ namespace Tests.IntegrationTests
             }
 
             await using var ctx = _fixture.CreateContext();
-            var repo = new ApartmentRepository(ctx, _fixture.CreateNoOpCache(),
-                                               _fixture.CreatePhotoServiceMock().Object);
+            var repo = new ApartmentRepository(ctx);
 
             var result = await repo.Delete(apt.Id, OtherUserId, CancellationToken.None);
 
@@ -164,8 +159,7 @@ namespace Tests.IntegrationTests
         public async Task Delete_NonExistentApartment_ReturnsFail()
         {
             await using var ctx = _fixture.CreateContext();
-            var repo = new ApartmentRepository(ctx, _fixture.CreateNoOpCache(),
-                                               _fixture.CreatePhotoServiceMock().Object);
+            var repo = new ApartmentRepository(ctx);
 
             var result = await repo.Delete(int.MaxValue, OwnerId, CancellationToken.None);
 
@@ -183,8 +177,7 @@ namespace Tests.IntegrationTests
             }
 
             await using var ctx = _fixture.CreateContext();
-            var repo = new ApartmentRepository(ctx, _fixture.CreateNoOpCache(),
-                                               _fixture.CreatePhotoServiceMock().Object);
+            var repo = new ApartmentRepository(ctx);
 
             var request = new UpdateApartmentRequest(
                 Title: "Updated Flat",
@@ -216,8 +209,7 @@ namespace Tests.IntegrationTests
             }
 
             await using var ctx = _fixture.CreateContext();
-            var repo = new ApartmentRepository(ctx, _fixture.CreateNoOpCache(),
-                                               _fixture.CreatePhotoServiceMock().Object);
+            var repo = new ApartmentRepository(ctx);
 
             var request = new UpdateApartmentRequest(
                 Title: "Hacked Title",
@@ -259,8 +251,7 @@ namespace Tests.IntegrationTests
             await seedCtx.SaveChangesAsync();
 
             await using var ctx = _fixture.CreateContext();
-            var repo = new ApartmentRepository(ctx, _fixture.CreateNoOpCache(),
-                                               _fixture.CreatePhotoServiceMock().Object);
+            var repo = new ApartmentRepository(ctx);
 
             var request = new GetApartmentsRequest(
                 Search: null, SortItem: null, SortOrder: null,

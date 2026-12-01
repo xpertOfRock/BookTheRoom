@@ -21,7 +21,8 @@ namespace Tests.ExternalServices
                     ApiSecret = "your_api_secret"
                 });
 
-            var photoService = new PhotoService(optionsMock.Object);
+            var photoService = new PhotoService(optionsMock.Object,
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<PhotoService>.Instance);
             _options = new Mock<IPhotoService>();
         }
 

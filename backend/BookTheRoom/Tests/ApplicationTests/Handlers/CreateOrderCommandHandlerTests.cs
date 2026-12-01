@@ -1,4 +1,6 @@
+using Application.Exceptions;
 using Application.Interfaces;
+using Microsoft.Extensions.Logging.Abstractions;
 using Application.UseCases.Commands.Order;
 using Application.UseCases.Handlers.CommandHandlers.Order;
 using Braintree;
@@ -67,7 +69,8 @@ namespace Tests.ApplicationTests.Handlers
                                                   It.IsAny<string>()));
 
             _handler = new CreateOrderCommandHandler(
-                _unitOfWork.Object, _paymentService.Object, _emailService.Object);
+                _unitOfWork.Object, _paymentService.Object, _emailService.Object,
+                NullLogger<CreateOrderCommandHandler>.Instance);
         }
 
         private static CreateOrderCommand BuildCommand(int days = 3)
@@ -163,8 +166,11 @@ namespace Tests.ApplicationTests.Handlers
         }
 
         [Fact]
-        public async Task Handle_WhenPaymentFails_RollsBackAndReturnsFail()
+        public async Task Handle_WhenPaymentFails_ClosesCommittedOrderAndReturnsFail()
         {
+            // The reservation is committed BEFORE the payment (so a successful charge can never
+            // be lost by a failed commit). A failed payment therefore closes the order instead
+            // of rolling back the transaction.
             SetupHotelAndRoom();
             _orders.Setup(o => o.Add(It.IsAny<Core.Entities.Order>(), It.IsAny<CancellationToken>()))
                    .ReturnsAsync(new Success("order added"));
@@ -173,8 +179,63 @@ namespace Tests.ApplicationTests.Handlers
             var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
             Assert.False(result.IsSuccess);
-            _unitOfWork.Verify(u => u.RollbackAsync(), Times.Once);
-            _unitOfWork.Verify(u => u.CommitAsync(), Times.Never);
+            _unitOfWork.Verify(u => u.CommitAsync(), Times.Once);
+            _orders.Verify(o => o.Update(It.IsAny<int>(),
+                It.Is<UpdateOrderRequest>(r => r.Status == OrderStatus.Closed),
+                It.IsAny<CancellationToken>()), Times.Once);
+            _emailService.Verify(e => e.SendEmail(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task Handle_PaymentIsProcessedAfterCommit()
+        {
+            SetupHotelAndRoom();
+            _orders.Setup(o => o.Add(It.IsAny<Core.Entities.Order>(), It.IsAny<CancellationToken>()))
+                   .ReturnsAsync(new Success("ok"));
+
+            var calls = new List<string>();
+            _unitOfWork.Setup(u => u.CommitAsync()).Callback(() => calls.Add("commit")).Returns(Task.CompletedTask);
+
+            var successResult = new Mock<Result<Transaction>>();
+            successResult.Setup(r => r.IsSuccess()).Returns(true);
+            _transactionGateway.Setup(t => t.SaleAsync(It.IsAny<TransactionRequest>()))
+                               .Callback(() => calls.Add("payment"))
+                               .ReturnsAsync(successResult.Object);
+
+            await _handler.Handle(BuildCommand(), CancellationToken.None);
+
+            Assert.Equal(new[] { "commit", "payment" }, calls);
+        }
+
+        [Fact]
+        public async Task Handle_WhenConcurrentBookingWins_ReturnsConflictWithoutCharging()
+        {
+            SetupHotelAndRoom();
+            _orders.Setup(o => o.Add(It.IsAny<Core.Entities.Order>(), It.IsAny<CancellationToken>()))
+                   .ReturnsAsync(new Success("ok"));
+            _unitOfWork.Setup(u => u.CommitAsync())
+                       .ThrowsAsync(new ConcurrencyConflictException("serialization failure"));
+
+            var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
+
+            var fail = Assert.IsType<Fail>(result);
+            Assert.Equal(ErrorStatuses.ConflictError, fail.Status);
+            _transactionGateway.Verify(t => t.SaleAsync(It.IsAny<TransactionRequest>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task Handle_WhenEmailFails_OrderStillSucceeds()
+        {
+            SetupHotelAndRoom();
+            _orders.Setup(o => o.Add(It.IsAny<Core.Entities.Order>(), It.IsAny<CancellationToken>()))
+                   .ReturnsAsync(new Success("ok"));
+            SetupPaymentSuccess();
+            _emailService.Setup(e => e.SendEmail(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
+                         .Throws(new Exception("SMTP is down"));
+
+            var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
+
+            Assert.True(result.IsSuccess);
         }
 
         [Fact]

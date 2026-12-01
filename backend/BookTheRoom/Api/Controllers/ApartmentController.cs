@@ -141,14 +141,22 @@ namespace Api.Controllers
                     : new List<Comment> { },
 
 
-                apartment.Chats is not null &&
-                    apartment.Chats.Any()
-                    ? apartment.Chats
-                    : new List<Core.Entities.Chat> { }
+                // The endpoint is anonymous: expose only the chats the caller participates in
+                // (for the owner that is the list of conversations with guests).
+                GetChatsVisibleTo(apartment.Chats, User.GetUserId())
             );
 
 
             return Ok(apartmentDTO);
+        }
+
+        private static List<Core.Entities.Chat> GetChatsVisibleTo(List<Core.Entities.Chat>? chats, string? userId)
+        {
+            if (chats is null || string.IsNullOrEmpty(userId)) return new List<Core.Entities.Chat>();
+
+            return chats
+                .Where(c => c.UsersId is not null && c.UsersId.Contains(userId))
+                .ToList();
         }
 
         [HttpPost]

@@ -34,8 +34,7 @@ namespace Tests.IntegrationTests
         public async Task Add_WithValidHotel_PersistsToDatabase()
         {
             await using var ctx = _fixture.CreateContext();
-            var repo = new HotelRepository(ctx, _fixture.CreateNoOpCache(),
-                                           _fixture.CreatePhotoServiceMock().Object);
+            var repo = new HotelRepository(ctx);
 
             var hotel = BuildHotel();
             var result = await repo.Add(hotel, CancellationToken.None);
@@ -54,8 +53,7 @@ namespace Tests.IntegrationTests
         public async Task Add_DuplicateNameAndAddress_ReturnsFail()
         {
             await using var ctx1 = _fixture.CreateContext();
-            var repo1 = new HotelRepository(ctx1, _fixture.CreateNoOpCache(),
-                                            _fixture.CreatePhotoServiceMock().Object);
+            var repo1 = new HotelRepository(ctx1);
 
             var hotel = BuildHotel("Dup");
             await repo1.Add(hotel, CancellationToken.None);
@@ -63,8 +61,7 @@ namespace Tests.IntegrationTests
 
             // Try to add the same hotel again with the same name+address.
             await using var ctx2 = _fixture.CreateContext();
-            var repo2 = new HotelRepository(ctx2, _fixture.CreateNoOpCache(),
-                                            _fixture.CreatePhotoServiceMock().Object);
+            var repo2 = new HotelRepository(ctx2);
 
             var duplicate = new Hotel
             {
@@ -91,8 +88,7 @@ namespace Tests.IntegrationTests
             await seedCtx.SaveChangesAsync();
 
             await using var ctx = _fixture.CreateContext();
-            var repo = new HotelRepository(ctx, _fixture.CreateNoOpCache(),
-                                           _fixture.CreatePhotoServiceMock().Object);
+            var repo = new HotelRepository(ctx);
 
             var fetched = await repo.GetById(hotel.Id, CancellationToken.None);
 
@@ -110,8 +106,7 @@ namespace Tests.IntegrationTests
             await seedCtx.SaveChangesAsync();
 
             await using var ctx = _fixture.CreateContext();
-            var repo = new HotelRepository(ctx, _fixture.CreateNoOpCache(),
-                                           _fixture.CreatePhotoServiceMock().Object);
+            var repo = new HotelRepository(ctx);
 
             var result = await repo.Delete(hotel.Id, CancellationToken.None);
 
@@ -131,8 +126,7 @@ namespace Tests.IntegrationTests
             await seedCtx.SaveChangesAsync();
 
             await using var ctx = _fixture.CreateContext();
-            var repo = new HotelRepository(ctx, _fixture.CreateNoOpCache(),
-                                           _fixture.CreatePhotoServiceMock().Object);
+            var repo = new HotelRepository(ctx);
 
             var request = new UpdateHotelRequest(
                 Name: "Updated Name",
@@ -173,8 +167,7 @@ namespace Tests.IntegrationTests
             await seedCtx.SaveChangesAsync();
 
             await using var ctx = _fixture.CreateContext();
-            var repo = new HotelRepository(ctx, _fixture.CreateNoOpCache(),
-                                           _fixture.CreatePhotoServiceMock().Object);
+            var repo = new HotelRepository(ctx);
 
             var request = new GetHotelsRequest(
                 Search: null, SortItem: null, SortOrder: null,

@@ -1,35 +1,28 @@
-﻿using Infrastructure.Identity;
+﻿using Application.Exceptions;
+using Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
+using Npgsql;
 
 namespace Infrastructure.Data.Repositories
 {
     public class UnitOfWork : IUnitOfWork
     {
-        private readonly UserManager<ApplicationUser> _userManager;
         private readonly ApplicationDbContext _context;
-        private readonly IDistributedCache _distributedCache;
-        private readonly IPhotoService _photoService;
-        
 
         public UnitOfWork
         (
             UserManager<ApplicationUser> userManager,
-            ApplicationDbContext context,
-            IDistributedCache memoryCache,
-            IPhotoService photoService
+            ApplicationDbContext context
         )
         {
-            _userManager = userManager;
             _context = context;
-            _distributedCache = memoryCache;
-            _photoService = photoService;
-            
-            Apartments = new ApartmentRepository(_context, _distributedCache, _photoService);
-            Hotels = new HotelRepository(_context, _distributedCache, _photoService);
-            Rooms = new RoomRepository(_context, _distributedCache, _photoService);
-            Orders = new OrderRepository(_context, _distributedCache);
-            Comments = new CommentRepository(_context, _userManager);
-            Chats = new ChatRepository(_context, _distributedCache);
+
+            Apartments = new ApartmentRepository(_context);
+            Hotels = new HotelRepository(_context);
+            Rooms = new RoomRepository(_context);
+            Orders = new OrderRepository(_context);
+            Comments = new CommentRepository(_context, userManager);
+            Chats = new ChatRepository(_context);
         }
 
         public IHotelRepository Hotels { get; private set; }
@@ -41,7 +34,14 @@ namespace Infrastructure.Data.Repositories
 
         public async Task SaveChangesAsync(CancellationToken token = default)
         {
-            await _context.SaveChangesAsync(token);
+            try
+            {
+                await _context.SaveChangesAsync(token);
+            }
+            catch (Exception ex) when (IsSerializationFailure(ex))
+            {
+                throw new ConcurrencyConflictException("The data was modified by a concurrent request.", ex);
+            }
         }
         public async Task BeginTransactionAsync(System.Data.IsolationLevel isolationLevel = System.Data.IsolationLevel.ReadCommitted)
         {
@@ -50,12 +50,41 @@ namespace Infrastructure.Data.Repositories
 
         public async Task CommitAsync()
         {
-            await _context.Database.CurrentTransaction!.CommitAsync();
+            var transaction = _context.Database.CurrentTransaction
+                ?? throw new InvalidOperationException("There is no active transaction to commit.");
+
+            try
+            {
+                await transaction.CommitAsync();
+            }
+            catch (Exception ex) when (IsSerializationFailure(ex))
+            {
+                throw new ConcurrencyConflictException("The data was modified by a concurrent request.", ex);
+            }
         }
 
+        // Safe to call when the transaction was already committed or never started
+        // (e.g. from a catch block): in that case there is nothing to roll back.
         public async Task RollbackAsync()
         {
-            await _context.Database.CurrentTransaction!.RollbackAsync();
+            var transaction = _context.Database.CurrentTransaction;
+
+            if (transaction is null) return;
+
+            await transaction.RollbackAsync();
+        }
+
+        // PostgreSQL reports conflicts between Serializable transactions with SQLSTATE 40001.
+        // EF wraps it into DbUpdateException on SaveChanges; Commit throws it directly.
+        private static bool IsSerializationFailure(Exception ex)
+        {
+            for (var current = ex; current is not null; current = current.InnerException)
+            {
+                if (current is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure })
+                    return true;
+            }
+
+            return false;
         }
         public void Dispose()
         {

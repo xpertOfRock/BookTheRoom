@@ -61,6 +61,9 @@ namespace Api.Controllers
 
             var result = await _sender.Send(new GetChatByIdQuery(resultChatId));
 
+            // Only chat participants may read its messages.
+            if (result.UsersId is null || !result.UsersId.Contains(userId)) return Forbid();
+
             return Ok(result);
         }
     }

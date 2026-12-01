@@ -1,8 +1,10 @@
-﻿using Application.UseCases.Commands.Hotel;
+﻿using Application.Caching;
+using Application.UseCases.Commands.Hotel;
 
 namespace Application.UseCases.Handlers.CommandHandlers.Hotel
 {
-    public class UpdateHotelCommandHandler(IUnitOfWork unitOfWork) : ICommandHandler<UpdateHotelCommand, IResult>
+    public class UpdateHotelCommandHandler(IUnitOfWork unitOfWork, ICacheService cache, IPhotoService photoService)
+        : ICommandHandler<UpdateHotelCommand, IResult>
     {
         public async Task<IResult> Handle(UpdateHotelCommand command, CancellationToken cancellationToken)
         {
@@ -10,7 +12,10 @@ namespace Application.UseCases.Handlers.CommandHandlers.Hotel
 
             try
             {
-                var result = await unitOfWork.Hotels.Update(command.Id, command.Request);
+                // Throws EntityNotFoundException if the hotel does not exist.
+                var hotel = (await unitOfWork.Hotels.GetById(command.Id, cancellationToken))!;
+
+                var result = await unitOfWork.Hotels.Update(command.Id, command.Request, cancellationToken);
 
                 if (!result.IsSuccess)
                 {
@@ -18,9 +23,18 @@ namespace Application.UseCases.Handlers.CommandHandlers.Hotel
                     return result;
                 }
 
-                await unitOfWork.SaveChangesAsync();
+                await unitOfWork.SaveChangesAsync(cancellationToken);
 
                 await unitOfWork.CommitAsync();
+
+                // Side effects outside the database run only after a successful commit,
+                // so a failed update never leaves the hotel pointing to deleted images.
+                await cache.RemoveAsync(CacheKeys.Hotel(command.Id), cancellationToken);
+
+                if (command.Request.Images is { Count: > 0 })
+                {
+                    await photoService.DeletePhotosAsync(hotel.Images);
+                }
 
                 return result;
             }

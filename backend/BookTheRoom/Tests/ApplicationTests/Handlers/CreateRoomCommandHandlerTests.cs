@@ -26,7 +26,7 @@ namespace Tests.ApplicationTests.Handlers
             _unitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
                        .Returns(Task.CompletedTask);
 
-            _handler = new CreateRoomCommandHandler(_unitOfWork.Object);
+            _handler = new CreateRoomCommandHandler(_unitOfWork.Object, new Mock<ICacheService>().Object);
         }
 
         private static CreateRoomCommand BuildCommand(int hotelId = 1, int number = 101) =>

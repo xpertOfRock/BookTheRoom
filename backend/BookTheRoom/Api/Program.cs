@@ -76,7 +76,8 @@ builder.Services.AddAuthentication(options =>
             ValidateIssuerSigningKey = true,      
             ValidIssuer = builder.Configuration["Jwt:Issuer"],       
             ValidAudience = builder.Configuration["Jwt:Audience"],       
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.ASCII.GetBytes(builder.Configuration["Jwt:Key"]!))  
+            // Must use the same encoding as AuthService, which signs the tokens.
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
         };
 
         options.Events = new JwtBearerEvents
@@ -114,11 +115,7 @@ builder.Services.Configure<BraintreeSettings>(builder.Configuration.GetSection("
 
 builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("EmailSettings"));
 
-builder.Services.Configure<HostOptions>(options =>
-{
-    options.ServicesStartConcurrently = true;
-    options.ServicesStopConcurrently = true;
-});
+builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
 
 builder.Services.AddEndpointsApiExplorer();
 
@@ -129,6 +126,14 @@ builder.Services.AddExceptionHandler<CustomExceptionHandler>();
 builder.Services.AddSignalR();
 
 var app = builder.Build();
+
+// Apply migrations before the app starts accepting requests.
+app.UseMigration();
+
+// Must be the first middleware so it catches exceptions from everything below it
+// (rate limiter, authentication, controllers, ...). The empty options delegate is required
+// by UseExceptionHandler when the handling is done by a registered IExceptionHandler.
+app.UseExceptionHandler(_ => { });
 
 if (app.Environment.IsDevelopment())
 {
@@ -169,10 +174,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
-
-app.UseExceptionHandler(options => { });
-
-app.UseMigration();
 
 app.MapHub<ApartmentChatHub>("/chat");
 

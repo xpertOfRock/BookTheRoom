@@ -51,7 +51,11 @@ export const fetchUserApartments = async (filter) => {
 
 export const fetchApartment = async (id) => {  
   try{
-      const response = await axios.get(`${API_URL}/${id}`);
+      // The endpoint is public, but the token lets the owner see their chats with guests.
+      const token = getCurrentToken();
+      const response = await axios.get(`${API_URL}/${id}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
       return response.data;
   }catch(e){
       console.error(e);

@@ -1,9 +1,10 @@
-﻿using Application.UseCases.Commands.Chat;
+﻿using Application.Caching;
+using Application.UseCases.Commands.Chat;
 using Core.Entities;
 
 namespace Application.UseCases.Handlers.CommandHandlers.Chat
 {
-    public class AddMessageCommandHandler(IUnitOfWork unitOfWork) : ICommandHandler<AddMessageCommand, ChatMessage>
+    public class AddMessageCommandHandler(IUnitOfWork unitOfWork, ICacheService cache) : ICommandHandler<AddMessageCommand, ChatMessage>
     {
         public async Task<ChatMessage> Handle(AddMessageCommand command, CancellationToken cancellationToken)
         {
@@ -11,8 +12,6 @@ namespace Application.UseCases.Handlers.CommandHandlers.Chat
 
             try
             {
-                var chat = await unitOfWork.Chats.GetChatById(command.ChatId, cancellationToken);
-
                 var message = new ChatMessage
                 {
                     ChatId = command.ChatId,
@@ -23,22 +22,21 @@ namespace Application.UseCases.Handlers.CommandHandlers.Chat
                     CreatedAt = DateTime.UtcNow,
                 };
 
-                await unitOfWork.Chats.AddMessage(message);
+                await unitOfWork.Chats.AddMessage(message, cancellationToken);
 
-                await unitOfWork.SaveChangesAsync();
+                await unitOfWork.SaveChangesAsync(cancellationToken);
 
                 await unitOfWork.CommitAsync();
 
-                chat.Messages?.Add(message);
-
-                await unitOfWork.Chats.UpdateCache(chat);
+                // The cached chat contains its messages.
+                await cache.RemoveAsync(CacheKeys.Chat(command.ChatId), cancellationToken);
 
                 return message;
             }
             catch (Exception ex)
             {
                 await unitOfWork.RollbackAsync();
-                throw new InvalidOperationException("An error occurred while processing the comment.", ex);
+                throw new InvalidOperationException("An error occurred while processing the message.", ex);
             }
         }
     }

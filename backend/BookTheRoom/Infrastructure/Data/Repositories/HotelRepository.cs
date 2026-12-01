@@ -1,9 +1,7 @@
 ﻿namespace Infrastructure.Data.Repositories
 {
-    public class HotelRepository(
-        ApplicationDbContext context,
-        IDistributedCache distributedCache,
-        IPhotoService photoService) : IHotelRepository
+    // Data access only. Caching and image storage are handled by the use-case handlers.
+    public class HotelRepository(ApplicationDbContext context) : IHotelRepository
     {
         public async Task<IResult> Add(Hotel hotel, CancellationToken token = default)
         {
@@ -17,35 +15,21 @@
             }
 
             await context.Hotels.AddAsync(hotel, token);
-            
+
             return new Success("Entity 'Hotel' was created successfully.");
         }
-        
+
         public async Task<IResult> Delete(int id, CancellationToken token = default)
-        {            
-            var hotel = await context.Hotels.FirstOrDefaultAsync(h => h.Id == id, token);
-
-            if(hotel == null) throw new EntityNotFoundException<Hotel>();
-
-            await distributedCache.RemoveAsync($"hotel-{id}", token);
-
-            if (hotel.Images != null && hotel.Images.Count > 0)
-            {
-                foreach (var image in hotel.Images)
-                {
-                    await photoService.DeletePhotoAsync(image);
-                }
-            }
-
-            var RowsAffected = await context.Hotels
+        {
+            var rowsAffected = await context.Hotels
                 .Where(h => h.Id == id)
                 .ExecuteDeleteAsync(token);
 
-            if (RowsAffected == 0) throw new EntityNotFoundException<Hotel>();
+            if (rowsAffected == 0) throw new EntityNotFoundException<Hotel>();
 
             return new Success("Entity 'Hotel' was deleted successfully.");
         }
-        
+
         public async Task<List<Hotel>> GetAll(GetHotelsRequest request, CancellationToken token = default)
         {
             var query = context.Hotels
@@ -59,13 +43,14 @@
                             )
                 .AsNoTracking();
 
-            if(query.Select(h => h.Comments).Any() && query.Select(h => h.Comments) is not null && request.UserScore is not null)
+            if (request.UserScore is not null)
             {
-                query = query.Where(h => 
+                // Average over an empty set is NULL in SQL, so hotels without scores are filtered out.
+                query = query.Where(h =>
                     h.Comments!
                         .Where(c => c.UserScore != null && c.UserScore > 0)
-                        .Average(c => c.UserScore) >= request.UserScore);                       
-            }                
+                        .Average(c => c.UserScore) >= request.UserScore);
+            }
 
             if (!string.IsNullOrWhiteSpace(request.Countries))
             {
@@ -76,21 +61,33 @@
 
             if (!string.IsNullOrWhiteSpace(request.Ratings))
             {
+                // Invalid values are ignored instead of failing the whole request with 500.
                 var ratings = request.Ratings
                     .Split(',')
-                    .Select(int.Parse)
+                    .Select(r => int.TryParse(r, out var rating) ? rating : (int?)null)
+                    .Where(r => r is not null)
+                    .Select(r => r!.Value)
                     .ToList();
 
-                query = query.Where(h => ratings.Contains(h.Rating));
+                if (ratings.Count > 0)
+                {
+                    query = query.Where(h => ratings.Contains(h.Rating));
+                }
             }
 
             if (!string.IsNullOrWhiteSpace(request.Services))
             {
                 var services = request.Services
                     .Split(',')
-                    .Select(service => Enum.Parse<HotelService>(service, true));
+                    .Select(s => Enum.TryParse<HotelService>(s, true, out var service) ? service : (HotelService?)null)
+                    .Where(s => s is not null)
+                    .Select(s => s!.Value)
+                    .ToList();
 
-                query = query.Where(h => h.Services.Any(x => services.Contains(x.ServiceName)));
+                if (services.Count > 0)
+                {
+                    query = query.Where(h => h.Services!.Any(x => services.Contains(x.ServiceName)));
+                }
             }
 
             Expression<Func<Hotel, object>> selectorKey = request.SortItem?.ToLower() switch
@@ -113,83 +110,32 @@
 
         public async Task<Hotel?> GetById(int id, CancellationToken token = default)
         {
-            string key = $"hotel-{id}";
-            string? cachedHotel = await distributedCache.GetStringAsync(key, token);
-
-            Hotel? hotel;
-            
-            if (string.IsNullOrEmpty(cachedHotel))
-            {
-                hotel = await context.Hotels
-                    .Include(h => h.Address)
-                    .Include(h => h.Rooms)
-                    .Include(h => h.Comments)                    
-                    .AsSplitQuery()
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(h => h.Id == id,
-                    token);
-
-                if (hotel is null) throw new EntityNotFoundException<Hotel>();
-
-                await distributedCache.SetStringAsync
-                (
-                    key,
-                    JsonConvert.SerializeObject(hotel),
-                    token
-                );
-
-                return hotel;
-            }
-
-            hotel = JsonConvert.DeserializeObject<Hotel>(cachedHotel);
+            var hotel = await context.Hotels
+                .Include(h => h.Address)
+                .Include(h => h.Rooms)
+                .Include(h => h.Comments)
+                .AsSplitQuery()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(h => h.Id == id, token);
 
             if (hotel is null) throw new EntityNotFoundException<Hotel>();
 
             return hotel;
         }
-        public async Task UpdateCache(Hotel hotel, CancellationToken token = default)
-        {
-            string key  = $"hotel-{hotel.Id}";
 
-            string? cachedHotel = await distributedCache.GetStringAsync(key, token);
-
-
-            if (string.IsNullOrEmpty(cachedHotel)) return;
-
-            await distributedCache.SetStringAsync
-            (
-                key,
-                JsonConvert.SerializeObject(hotel),
-                token
-            );
-        }
         public async Task<IResult> Update(int id, UpdateHotelRequest request, CancellationToken token = default)
         {
-            var hotel = await GetById(id, token);
-
-            if (hotel is null) throw new EntityNotFoundException<Hotel>();
-
-            string key = $"hotel-{id}";
-
-            await distributedCache.RemoveAsync(key, token);
-
             int affectedRows;
 
-            if (request.Images is not null && request.Images.Any() && request.Images.Count > 0)
+            if (request.Images is not null && request.Images.Count > 0)
             {
-                if (hotel.Images != null && hotel.Images.Any())
-                {
-                    foreach (var image in hotel.Images)
-                    {
-                        await photoService.DeletePhotoAsync(image);
-                    }
-                }
                 affectedRows = await context.Hotels
                         .Where(h => h.Id == id)
                         .ExecuteUpdateAsync(e => e
                         .SetProperty(h => h.Images, request.Images),
                         token);
-                if(affectedRows == 0) return new Fail("Entity 'Apartment' was not found.");
+
+                if (affectedRows == 0) return new Fail("Entity 'Hotel' was not found.", ErrorStatuses.NotFoundError);
             }
 
             affectedRows = await context.Hotels
@@ -206,7 +152,9 @@
                 .SetProperty(h => h.HasPool, request.HasPool),
                 token);
 
-            return affectedRows == 0 ? new Fail("Entity 'Hotel' was not found.") : new Success("Entity 'Hotel' was updated successfully.");
+            return affectedRows == 0
+                ? new Fail("Entity 'Hotel' was not found.", ErrorStatuses.NotFoundError)
+                : new Success("Entity 'Hotel' was updated successfully.");
         }
     }
 }

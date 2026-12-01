@@ -13,7 +13,11 @@ namespace Tests.ApplicationTests.Handlers
     {
         private readonly Mock<IUnitOfWork> _unitOfWork = new();
         private readonly Mock<IHotelRepository> _hotels = new();
+        private readonly Mock<ICacheService> _cache = new();
+        private readonly Mock<IPhotoService> _photoService = new();
         private readonly DeleteHotelCommandHandler _handler;
+
+        private static readonly List<string> ExistingImages = new() { "https://res.cloudinary.com/x/hotel.jpg" };
 
         public DeleteHotelCommandHandlerTests()
         {
@@ -25,7 +29,42 @@ namespace Tests.ApplicationTests.Handlers
             _unitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
                        .Returns(Task.CompletedTask);
 
-            _handler = new DeleteHotelCommandHandler(_unitOfWork.Object);
+            _hotels.Setup(r => r.GetById(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                   .ReturnsAsync(new Core.Entities.Hotel
+                   {
+                       Id = 42,
+                       Images = ExistingImages,
+                       Rooms = new List<Core.Entities.Room> { new() { HotelId = 42, Number = 7 } }
+                   });
+
+            _handler = new DeleteHotelCommandHandler(_unitOfWork.Object, _cache.Object, _photoService.Object);
+        }
+
+        [Fact]
+        public async Task Handle_WhenDeletionSucceeds_InvalidatesHotelAndRoomsAndDeletesImages()
+        {
+            _hotels
+                .Setup(r => r.Delete(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Success("deleted"));
+
+            await _handler.Handle(new DeleteHotelCommand(42), CancellationToken.None);
+
+            _cache.Verify(c => c.RemoveAsync("hotel-42", It.IsAny<CancellationToken>()), Times.Once);
+            _cache.Verify(c => c.RemoveAsync("hotel-42-room-7", It.IsAny<CancellationToken>()), Times.Once);
+            _photoService.Verify(p => p.DeletePhotosAsync(ExistingImages), Times.Once);
+        }
+
+        [Fact]
+        public async Task Handle_WhenDeleteFails_DoesNotTouchImagesOrCache()
+        {
+            _hotels
+                .Setup(r => r.Delete(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Fail("not deleted"));
+
+            await _handler.Handle(new DeleteHotelCommand(42), CancellationToken.None);
+
+            _photoService.Verify(p => p.DeletePhotosAsync(It.IsAny<IEnumerable<string>?>()), Times.Never);
+            _cache.Verify(c => c.RemoveAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]

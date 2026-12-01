@@ -2,6 +2,6 @@
 {
     public interface IOrderStatusUpdaterService
     {
-        Task UpdateOrderStatus();
+        Task UpdateOrderStatus(CancellationToken token = default);
     }
 }

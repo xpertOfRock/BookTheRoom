@@ -79,7 +79,7 @@ namespace Tests.IntegrationTests
         {
             var (hotel, room) = await SeedHotelAndRoomAsync();
             await using var ctx = _fixture.CreateContext();
-            var repo = new OrderRepository(ctx, _fixture.CreateNoOpCache());
+            var repo = new OrderRepository(ctx);
 
             var checkIn = DateTime.UtcNow.Date.AddDays(10);
             var order = BuildOrder(hotel.Id, room.Number, checkIn, checkIn.AddDays(3));
@@ -110,7 +110,7 @@ namespace Tests.IntegrationTests
 
             // Second attempt overlaps with the first.
             await using var ctx = _fixture.CreateContext();
-            var repo = new OrderRepository(ctx, _fixture.CreateNoOpCache());
+            var repo = new OrderRepository(ctx);
 
             var overlapping = BuildOrder(hotel.Id, room.Number,
                 checkIn.AddDays(2),  // starts inside the existing booking
@@ -138,7 +138,7 @@ namespace Tests.IntegrationTests
 
             // Second booking starts exactly on the day the first ends — no overlap.
             await using var ctx = _fixture.CreateContext();
-            var repo = new OrderRepository(ctx, _fixture.CreateNoOpCache());
+            var repo = new OrderRepository(ctx);
 
             var adjacent = BuildOrder(hotel.Id, room.Number, firstCheckOut, firstCheckOut.AddDays(3));
             var result = await repo.Add(adjacent, CancellationToken.None);
@@ -165,7 +165,7 @@ namespace Tests.IntegrationTests
 
             // A new booking for the same dates should be allowed.
             await using var ctx = _fixture.CreateContext();
-            var repo = new OrderRepository(ctx, _fixture.CreateNoOpCache());
+            var repo = new OrderRepository(ctx);
 
             var newOrder = BuildOrder(hotel.Id, room.Number, checkIn, checkOut);
             var result = await repo.Add(newOrder, CancellationToken.None);
@@ -191,7 +191,7 @@ namespace Tests.IntegrationTests
 
                 try
                 {
-                    var repo = new OrderRepository(ctx, _fixture.CreateNoOpCache());
+                    var repo = new OrderRepository(ctx);
                     var order = BuildOrder(hotel.Id, room.Number, checkIn, checkOut);
 
                     var result = await repo.Add(order, CancellationToken.None);

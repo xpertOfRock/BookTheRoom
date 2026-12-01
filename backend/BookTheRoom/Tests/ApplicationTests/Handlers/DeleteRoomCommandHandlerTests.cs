@@ -23,7 +23,26 @@ namespace Tests.ApplicationTests.Handlers
             _unitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
                        .Returns(Task.CompletedTask);
 
-            _handler = new DeleteRoomCommandHandler(_unitOfWork.Object);
+            _rooms.Setup(r => r.GetById(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                  .ReturnsAsync(new Core.Entities.Room { HotelId = 1, Number = 101, Images = new List<string> { "img" } });
+
+            _handler = new DeleteRoomCommandHandler(_unitOfWork.Object, _cache.Object, _photoService.Object);
+        }
+
+        private readonly Mock<ICacheService> _cache = new();
+        private readonly Mock<IPhotoService> _photoService = new();
+
+        [Fact]
+        public async Task Handle_WhenDeleteSucceeds_InvalidatesRoomAndHotelCache()
+        {
+            _rooms.Setup(r => r.Delete(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                  .ReturnsAsync(new Success("Room was deleted."));
+
+            await _handler.Handle(new DeleteRoomCommand(1, 101), CancellationToken.None);
+
+            _cache.Verify(c => c.RemoveAsync("hotel-1-room-101", It.IsAny<CancellationToken>()), Times.Once);
+            _cache.Verify(c => c.RemoveAsync("hotel-1", It.IsAny<CancellationToken>()), Times.Once);
+            _photoService.Verify(p => p.DeletePhotosAsync(It.IsAny<IEnumerable<string>?>()), Times.Once);
         }
 
         [Fact]

@@ -1,8 +1,9 @@
-﻿using Application.UseCases.Commands.Room;
+﻿using Application.Caching;
+using Application.UseCases.Commands.Room;
 
 namespace Application.UseCases.Handlers.CommandHandlers.Room
 {
-    public class CreateRoomCommandHandler(IUnitOfWork unitOfWork) : ICommandHandler<CreateRoomCommand, IResult>
+    public class CreateRoomCommandHandler(IUnitOfWork unitOfWork, ICacheService cache) : ICommandHandler<CreateRoomCommand, IResult>
     {
         public async Task<IResult> Handle(CreateRoomCommand command, CancellationToken cancellationToken)
         {
@@ -20,24 +21,24 @@ namespace Application.UseCases.Handlers.CommandHandlers.Room
                         Category = command.Category,
                         HotelId = command.HotelId,
                         Images = command.Images
-                    }
+                    },
+                    cancellationToken
                 );
 
-                IResult result = !addResult.IsSuccess
-                               ? new Fail("Could not add room to the list of hotel rooms.")
-                               : new Success("Room was successfully added to the list of hotel rooms.");
-
-                if (!result.IsSuccess)
+                if (!addResult.IsSuccess)
                 {
                     await unitOfWork.RollbackAsync();
-                    return result;
+                    return new Fail("Could not add room to the list of hotel rooms.");
                 }
-                
-                await unitOfWork.SaveChangesAsync();
+
+                await unitOfWork.SaveChangesAsync(cancellationToken);
 
                 await unitOfWork.CommitAsync();
 
-                return result;
+                // The cached hotel contains its list of rooms.
+                await cache.RemoveAsync(CacheKeys.Hotel(command.HotelId), cancellationToken);
+
+                return new Success("Room was successfully added to the list of hotel rooms.");
             }
             catch (Exception ex)
             {

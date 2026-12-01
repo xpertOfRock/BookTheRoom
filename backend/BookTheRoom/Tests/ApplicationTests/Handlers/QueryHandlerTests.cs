@@ -20,6 +20,7 @@ namespace Tests.ApplicationTests.Handlers
         private readonly Mock<IHotelRepository> _hotels = new();
         private readonly Mock<IRoomRepository> _rooms = new();
         private readonly Mock<IOrderRepository> _orders = new();
+        private readonly Mock<ICacheService> _cache = new();
 
         public QueryHandlerTests()
         {
@@ -49,7 +50,7 @@ namespace Tests.ApplicationTests.Handlers
             _hotels.Setup(r => r.GetById(5, It.IsAny<CancellationToken>()))
                    .ReturnsAsync(hotel);
 
-            var handler = new GetHotelQueryHandler(_unitOfWork.Object);
+            var handler = new GetHotelQueryHandler(_unitOfWork.Object, _cache.Object);
             var result = await handler.Handle(new GetHotelQuery(5), CancellationToken.None);
 
             Assert.Equal(hotel, result);
@@ -61,10 +62,35 @@ namespace Tests.ApplicationTests.Handlers
             _hotels.Setup(r => r.GetById(It.IsAny<int>(), It.IsAny<CancellationToken>()))
                    .ReturnsAsync(MakeHotel());
 
-            var handler = new GetHotelQueryHandler(_unitOfWork.Object);
+            var handler = new GetHotelQueryHandler(_unitOfWork.Object, _cache.Object);
             await handler.Handle(new GetHotelQuery(42), CancellationToken.None);
 
             _hotels.Verify(r => r.GetById(42, It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task GetHotelQuery_OnCacheMiss_StoresHotelInCache()
+        {
+            var hotel = MakeHotel(id: 5);
+            _hotels.Setup(r => r.GetById(5, It.IsAny<CancellationToken>())).ReturnsAsync(hotel);
+
+            var handler = new GetHotelQueryHandler(_unitOfWork.Object, _cache.Object);
+            await handler.Handle(new GetHotelQuery(5), CancellationToken.None);
+
+            _cache.Verify(c => c.SetAsync("hotel-5", hotel, It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task GetHotelQuery_OnCacheHit_DoesNotQueryDatabase()
+        {
+            var cached = MakeHotel(id: 5);
+            _cache.Setup(c => c.GetAsync<Hotel>("hotel-5", It.IsAny<CancellationToken>())).ReturnsAsync(cached);
+
+            var handler = new GetHotelQueryHandler(_unitOfWork.Object, _cache.Object);
+            var result = await handler.Handle(new GetHotelQuery(5), CancellationToken.None);
+
+            Assert.Same(cached, result);
+            _hotels.Verify(r => r.GetById(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         // GetHotelsQueryHandler

@@ -1,43 +1,90 @@
-﻿using Application.UseCases.Commands.Order;
+﻿using Application.Exceptions;
+using Application.UseCases.Commands.Order;
 using Braintree;
+using Microsoft.Extensions.Logging;
 
 namespace Application.UseCases.Handlers.CommandHandlers.Order
 {
-    public class CreateOrderCommandHandler(IUnitOfWork unitOfWork, IPaymentService paymentService, IEmailService emailService) 
+    public class CreateOrderCommandHandler(
+        IUnitOfWork unitOfWork,
+        IPaymentService paymentService,
+        IEmailService emailService,
+        ILogger<CreateOrderCommandHandler> logger)
         : ICommandHandler<CreateOrderCommand, IResult>
     {
         private const decimal COEF = 1.05m;
+
         public async Task<IResult> Handle(CreateOrderCommand command, CancellationToken cancellationToken)
         {
-            // Serializable isolation prevents two concurrent requests from booking
-            // the same room for the same dates (combined with the overlap check in OrderRepository.Add).
+            // Step 1: reserve the room. Serializable isolation + the overlap check in
+            // OrderRepository.Add prevent two concurrent requests from booking the same
+            // room for overlapping dates. The external payment call is deliberately NOT
+            // made inside this transaction (see step 2).
+            var reservation = await ReserveRoom(command, cancellationToken);
+
+            if (reservation.Error is not null) return reservation.Error;
+
+            var order = reservation.Order!;
+
+            // Step 2: charge the card. The order is already committed and holds the room,
+            // so a successful payment can never be lost because of a failed DB commit.
+            // If the payment fails, the order is closed and the room is released.
+            IResult paymentResult;
+            try
+            {
+                paymentResult = await ProcessPayment(order.Id.ToString(), order.OverallPrice, command.Request.NonceFromClient);
+            }
+            catch
+            {
+                await CloseOrder(order.Id);
+                throw;
+            }
+
+            if (!paymentResult.IsSuccess)
+            {
+                await CloseOrder(order.Id);
+                return paymentResult;
+            }
+
+            // Step 3: notify the guest. A failed e-mail must not turn a paid order into an error.
+            try
+            {
+                PostMessage(command.Request.Email, order, reservation.Hotel!, reservation.Days);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Failed to send confirmation e-mail for order {OrderId}", order.Id);
+            }
+
+            return new Success(order.Id.ToString());
+        }
+
+        private async Task<Reservation> ReserveRoom(CreateOrderCommand command, CancellationToken cancellationToken)
+        {
             await unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
 
             try
             {
-                var hotel = unitOfWork.Hotels.GetById(command.HotelId, cancellationToken);
+                // Sequential on purpose: DbContext does not support parallel operations.
+                var hotel = await unitOfWork.Hotels.GetById(command.HotelId, cancellationToken);
 
-                var room = unitOfWork.Rooms.GetById(command.HotelId, command.Number, cancellationToken);
+                var room = await unitOfWork.Rooms.GetById(command.HotelId, command.Number, cancellationToken);
 
-                await Task.WhenAll(hotel, room);
-
-                if (room.Result is null || hotel.Result is null)
+                if (room is null || hotel is null)
                 {
                     await unitOfWork.RollbackAsync();
-                    return new Fail("[Post Order] Hotel or Room is null", ErrorStatuses.NotFoundError);
+                    return Reservation.Failed(new Fail("[Post Order] Hotel or Room is null", ErrorStatuses.NotFoundError));
                 }
 
                 var duration = command.Request.CheckOut.Subtract(command.Request.CheckIn);
                 int days = (int)Math.Ceiling(duration.TotalDays);
-
-                decimal price = room.Result!.Price;
 
                 decimal multiplier = COEF;
 
                 if (command.Request.MealsIncluded) multiplier += 0.03m;
                 if (command.Request.MinibarIncluded) multiplier += 0.03m;
 
-                var overallPrice = days * price * multiplier;
+                var overallPrice = days * room.Price * multiplier;
 
                 var order = new Core.Entities.Order
                 {
@@ -62,24 +109,20 @@ namespace Application.UseCases.Handlers.CommandHandlers.Order
                 if (!addResult.IsSuccess)
                 {
                     await unitOfWork.RollbackAsync();
-                    return addResult;
+                    return Reservation.Failed(addResult);
                 }
 
-                await unitOfWork.SaveChangesAsync();
-
-                var paymentResult = await ProcessPayment(order.Id.ToString(), order.OverallPrice, command.Request.NonceFromClient);
-
-                if(!paymentResult.IsSuccess)
-                {
-                    await unitOfWork.RollbackAsync();
-                    return paymentResult;
-                }
+                await unitOfWork.SaveChangesAsync(cancellationToken);
 
                 await unitOfWork.CommitAsync();
 
-                PostMessage(command.Request.Email, order, hotel.Result!, days);
-
-                return new Success(order.Id.ToString());
+                return new Reservation(order, hotel, days, null);
+            }
+            catch (ConcurrencyConflictException)
+            {
+                // A concurrent booking of the same room won the race.
+                await unitOfWork.RollbackAsync();
+                return Reservation.Failed(new Fail("Room is already booked for the selected dates.", ErrorStatuses.ConflictError));
             }
             catch (Exception ex)
             {
@@ -87,6 +130,9 @@ namespace Application.UseCases.Handlers.CommandHandlers.Order
                 throw new InvalidOperationException("An error occurred while processing the order.", ex);
             }
         }
+
+        private Task CloseOrder(int orderId) =>
+            unitOfWork.Orders.Update(orderId, new UpdateOrderRequest(OrderStatus.Closed));
 
         private void PostMessage(string emailToSend, Core.Entities.Order order, Core.Entities.Hotel hotel, int days)
         {
@@ -114,7 +160,7 @@ namespace Application.UseCases.Handlers.CommandHandlers.Order
             {
                 Amount = price,
                 OrderId = orderId,
-                PaymentMethodNonce = nonceFromClient,                
+                PaymentMethodNonce = nonceFromClient,
                 Options = new TransactionOptionsRequest
                 {
                     SubmitForSettlement = true,
@@ -124,11 +170,16 @@ namespace Application.UseCases.Handlers.CommandHandlers.Order
 
             var transactionResult = await gateway.Transaction.SaleAsync(request);
 
-            IResult result = transactionResult.IsSuccess() 
+            IResult result = transactionResult.IsSuccess()
                 ? new Success("[Post Order] Paymemt successfully processed & order success")
                 : new Fail("[Post order] Card details are invalid or not enough funds on given card.", ErrorStatuses.ValidationError);
 
-            return result;         
+            return result;
+        }
+
+        private sealed record Reservation(Core.Entities.Order? Order, Core.Entities.Hotel? Hotel, int Days, IResult? Error)
+        {
+            public static Reservation Failed(IResult error) => new(null, null, 0, error);
         }
     }
 }
