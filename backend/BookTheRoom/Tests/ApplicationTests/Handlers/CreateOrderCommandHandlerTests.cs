@@ -187,6 +187,24 @@ namespace Tests.ApplicationTests.Handlers
         }
 
         [Fact]
+        public async Task Handle_WhenPaymentOutcomeIsUnknown_LeavesOrderPendingForReconciliation()
+        {
+            // Timeout / connection drop: the card may have been charged, so the order must NOT
+            // be closed; background reconciliation checks Braintree and decides.
+            SetupHotelAndRoom();
+            _orders.Setup(o => o.Add(It.IsAny<Core.Entities.Order>(), It.IsAny<CancellationToken>()))
+                   .ReturnsAsync(new Success("ok"));
+            _transactionGateway.Setup(t => t.SaleAsync(It.IsAny<TransactionRequest>()))
+                               .ThrowsAsync(new TimeoutException("Braintree did not respond"));
+
+            var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
+
+            Assert.False(result.IsSuccess);
+            _orders.Verify(o => o.Update(It.IsAny<int>(), It.IsAny<UpdateOrderRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+            _emailService.Verify(e => e.SendEmail(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        }
+
+        [Fact]
         public async Task Handle_PaymentIsProcessedAfterCommit()
         {
             SetupHotelAndRoom();

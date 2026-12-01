@@ -151,17 +151,22 @@ function Checkout() {
           isClosable: true,
         });
         navigate("/checkout/success", { state: createOrderRequest });
+        return;
       }
-      if (response.status === 400) {
-        toast({
-          title: "Fail",
-          description: "An error occured while processing your order.",
-          status: "error",
-          duration: 7000,
-          isClosable: true,
-        });
-        navigate("/checkout/fail", { state: createOrderRequest });
-      }
+
+      // Any other status: show the server's reason, e.g. "Room is already booked for the
+      // selected dates." or "We could not confirm the payment..." (Fail.message / ProblemDetails.detail).
+      toast({
+        title: "Order was not completed",
+        description:
+          response.data?.message ||
+          response.data?.detail ||
+          "An error occured while processing your order.",
+        status: "error",
+        duration: 9000,
+        isClosable: true,
+      });
+      navigate("/checkout/fail", { state: createOrderRequest });
     } catch (error) {
       console.error("Payment error:", error);
       toast({

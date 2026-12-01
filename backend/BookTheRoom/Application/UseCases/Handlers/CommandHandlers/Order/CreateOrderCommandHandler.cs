@@ -28,20 +28,27 @@ namespace Application.UseCases.Handlers.CommandHandlers.Order
 
             // Step 2: charge the card. The order is already committed and holds the room,
             // so a successful payment can never be lost because of a failed DB commit.
-            // If the payment fails, the order is closed and the room is released.
             IResult paymentResult;
             try
             {
                 paymentResult = await ProcessPayment(order.Id.ToString(), order.OverallPrice, command.Request.NonceFromClient);
             }
-            catch
+            catch (Exception ex)
             {
-                await CloseOrder(order.Id);
-                throw;
+                // Outcome UNKNOWN (timeout, connection drop): Braintree may have charged the card
+                // even though we got no response. Do not close the order: it stays PendingPayment and
+                // the background reconciliation asks Braintree by OrderId and confirms or closes it.
+                logger.LogError(ex, "Payment outcome for order {OrderId} is unknown; left for reconciliation.", order.Id);
+
+                return new Fail(
+                    "We could not confirm the payment. If it went through, the booking will be confirmed " +
+                    "automatically within 15 minutes; otherwise it will be released.",
+                    ErrorStatuses.UnhandledError);
             }
 
             if (!paymentResult.IsSuccess)
             {
+                // Outcome KNOWN: Braintree declined the payment, so the room can be released now.
                 await CloseOrder(order.Id);
                 return paymentResult;
             }

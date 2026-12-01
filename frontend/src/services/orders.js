@@ -40,21 +40,21 @@ export const fetchUserOrders = async (filter) => {
     }
 }
 
+// Guests can book without an account: the token is sent only when the user is logged in.
+// Returns the server response for both success and HTTP errors (400/409/500), so the caller
+// can show the server's message; network errors (no response) are rethrown.
 export const postOrder = async (hotelId, number, orderData) => {
+    const token = isAuthorized() ? getCurrentToken() : null;
+
     try {
-        const token = isAuthorized ? getCurrentToken() : "";
-    
-        const response = await axios.post(`${API_URL}/${hotelId}/${number}`,
-          orderData, 
+        return await axios.post(`${API_URL}/${hotelId}/${number}`,
+          orderData,
           {
-            headers: {
-              Authorization: `Bearer ${token}`
-            },
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
           }
         );
-
-        return response;
-      } catch (error) {
-        
-      }
+    } catch (error) {
+        if (error.response) return error.response;
+        throw error;
+    }
 }

@@ -45,9 +45,8 @@ namespace Application.UseCases.Validators.Order
                  .NotNull()
                     .WithMessage("MinibarIncluded can be either TRUE or FALSE");
 
-            RuleFor(x => x.UserId)
-                .NotEmpty()
-                    .WithMessage("UserId is required.");
+            // UserId is intentionally not required: guests can book and pay without an account
+            // (the endpoint is [AllowAnonymous] and Order.UserId is nullable).
 
             RuleFor(x => x.Number)
                 .NotEmpty()

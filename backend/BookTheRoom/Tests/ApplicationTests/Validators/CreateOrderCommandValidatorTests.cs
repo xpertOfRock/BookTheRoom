@@ -92,19 +92,18 @@ namespace Tests.ApplicationTests.Validators
             Assert.Contains(result.Errors, e => e.PropertyName.Contains("NonceFromClient"));
         }
 
-        [Theory]
-        [InlineData("")]
-        [InlineData(null)]
-        public void Validate_WithEmptyUserId_Fails(string? userId)
+        [Fact]
+        public void Validate_GuestOrderWithoutUserId_Passes()
         {
-            var cmd = new CreateOrderCommand(1, 101, userId,
+            // Guests can book without an account: the controller passes userId = null.
+            var cmd = new CreateOrderCommand(1, 101, null,
                 new CreateOrderRequest("nonce", "a@b.com", "+380000000000",
                     "John", "Doe", false, false,
                     DateTimeOffset.UtcNow.AddDays(1), DateTimeOffset.UtcNow.AddDays(2)));
 
             var result = _validator.Validate(cmd);
-            Assert.False(result.IsValid);
-            Assert.Contains(result.Errors, e => e.PropertyName == "UserId");
+
+            Assert.True(result.IsValid);
         }
 
         [Fact]
