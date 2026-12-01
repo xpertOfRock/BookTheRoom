@@ -1,7 +1,8 @@
 services:
 
   booktheroomdb:
-    image: postgres
+    # Pinned: the data volume and dumps are PostgreSQL 18; "latest" would break on the next major release.
+    image: postgres:18
 
   distributedcache:
     image: redis
