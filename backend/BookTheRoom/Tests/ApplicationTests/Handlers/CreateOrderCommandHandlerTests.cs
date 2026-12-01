@@ -224,6 +224,56 @@ namespace Tests.ApplicationTests.Handlers
         }
 
         [Fact]
+        public async Task Handle_CreatesPendingPaymentOrder_AndMarksItAwaitingAfterPayment()
+        {
+            SetupHotelAndRoom();
+            Core.Entities.Order? captured = null;
+            _orders.Setup(o => o.Add(It.IsAny<Core.Entities.Order>(), It.IsAny<CancellationToken>()))
+                   .Callback<Core.Entities.Order, CancellationToken>((o, _) => captured = o)
+                   .ReturnsAsync(new Success("ok"));
+            SetupPaymentSuccess();
+
+            var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
+
+            Assert.True(result.IsSuccess);
+            Assert.Equal(OrderStatus.PendingPayment, captured!.Status);
+            _orders.Verify(o => o.Update(It.IsAny<int>(),
+                It.Is<UpdateOrderRequest>(r => r.Status == OrderStatus.Awaiting),
+                It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task Handle_WhenMarkingPaidOrderFails_StillReturnsSuccess()
+        {
+            // The card is charged; background reconciliation will fix the status later.
+            SetupHotelAndRoom();
+            _orders.Setup(o => o.Add(It.IsAny<Core.Entities.Order>(), It.IsAny<CancellationToken>()))
+                   .ReturnsAsync(new Success("ok"));
+            _orders.Setup(o => o.Update(It.IsAny<int>(),
+                       It.Is<UpdateOrderRequest>(r => r.Status == OrderStatus.Awaiting),
+                       It.IsAny<CancellationToken>()))
+                   .ThrowsAsync(new Exception("db hiccup"));
+            SetupPaymentSuccess();
+
+            var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
+
+            Assert.True(result.IsSuccess);
+        }
+
+        [Fact]
+        public async Task Handle_DoesNotUseSerializableIsolation()
+        {
+            SetupHotelAndRoom();
+            _orders.Setup(o => o.Add(It.IsAny<Core.Entities.Order>(), It.IsAny<CancellationToken>()))
+                   .ReturnsAsync(new Success("ok"));
+            SetupPaymentSuccess();
+
+            await _handler.Handle(BuildCommand(), CancellationToken.None);
+
+            _unitOfWork.Verify(u => u.BeginTransactionAsync(System.Data.IsolationLevel.Serializable), Times.Never);
+        }
+
+        [Fact]
         public async Task Handle_WhenEmailFails_OrderStillSucceeds()
         {
             SetupHotelAndRoom();

@@ -49,6 +49,7 @@ function Profile() {
     [1, "Awaiting"],
     [2, "Completed"],
     [3, "Closed"],
+    [4, "Pending payment"],
   ]);
 
   const statusColors = {
@@ -56,6 +57,7 @@ function Profile() {
     Awaiting: "yellow.400",
     Completed: "green.500",
     Closed: "red.500",
+    "Pending payment": "orange.400",
   };
 
   useEffect(() => {

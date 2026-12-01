@@ -74,13 +74,18 @@ namespace Infrastructure.Data.Repositories
             await transaction.RollbackAsync();
         }
 
-        // PostgreSQL reports conflicts between Serializable transactions with SQLSTATE 40001.
-        // EF wraps it into DbUpdateException on SaveChanges; Commit throws it directly.
+        // Conflicts caused by concurrent requests:
+        //  - 40001: serialization failure between Serializable transactions;
+        //  - 23P01: exclusion constraint violation (e.g. overlapping room bookings).
+        // EF wraps them into DbUpdateException on SaveChanges; Commit throws them directly.
         private static bool IsSerializationFailure(Exception ex)
         {
             for (var current = ex; current is not null; current = current.InnerException)
             {
-                if (current is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure })
+                if (current is PostgresException
+                    {
+                        SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.ExclusionViolation
+                    })
                     return true;
             }
 

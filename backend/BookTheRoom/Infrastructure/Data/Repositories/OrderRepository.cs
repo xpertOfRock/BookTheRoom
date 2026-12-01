@@ -4,13 +4,13 @@
     {
         public async Task<IResult> Add(Order order, CancellationToken token = default)
         {
-            // Atomic overlap check executed within the caller's Serializable transaction.
-            // Prevents double-booking the same room for overlapping date ranges.
+            // Fast path with a friendly error. The real guarantee against double booking is the
+            // EX_Orders_NoOverlappingBookings exclusion constraint: if two requests pass this check
+            // concurrently, the second INSERT fails (23P01) and is reported as a conflict.
             bool hasConflict = await context.Orders.AnyAsync(
                 o => o.HotelId == order.HotelId &&
                      o.RoomNumber == order.RoomNumber &&
-                     o.Status != OrderStatus.Completed &&
-                     o.Status != OrderStatus.Closed &&
+                     OrderStatuses.HoldingRoom.Contains(o.Status) &&
                      o.CheckIn < order.CheckOut &&
                      o.CheckOut > order.CheckIn,
                 token);
@@ -22,6 +22,27 @@
 
             await context.Orders.AddAsync(order, token);
             return new Success("Entity 'Order' was created successfully.");
+        }
+
+        public async Task<List<int>> GetBookedRoomNumbers(int hotelId, DateTimeOffset checkIn, DateTimeOffset checkOut, CancellationToken token = default)
+        {
+            // Same overlap rule as Add and the exclusion constraint: [CheckIn, CheckOut).
+            return await context.Orders
+                .Where(o => o.HotelId == hotelId &&
+                            OrderStatuses.HoldingRoom.Contains(o.Status) &&
+                            o.CheckIn < checkOut &&
+                            o.CheckOut > checkIn)
+                .Select(o => o.RoomNumber)
+                .Distinct()
+                .ToListAsync(token);
+        }
+
+        public async Task<List<Order>> GetStalePendingPayments(DateTimeOffset createdBefore, CancellationToken token = default)
+        {
+            return await context.Orders
+                .Where(o => o.Status == OrderStatus.PendingPayment && o.CreatedAt < createdBefore)
+                .AsNoTracking()
+                .ToListAsync(token);
         }
 
         public async Task<List<Order>?> GetActiveOrders(CancellationToken token = default)

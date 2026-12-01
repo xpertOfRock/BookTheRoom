@@ -1,5 +1,4 @@
 ﻿using Application.UseCases.Queries.Room;
-using System.Linq;
 
 namespace Application.UseCases.Handlers.QueryHandlers.Room
 {
@@ -14,28 +13,27 @@ namespace Application.UseCases.Handlers.QueryHandlers.Room
                 throw new ValidationException(validationResult.Errors);
             }
 
-            var allOrders = await unitOfWork.Orders.GetAll(new GetOrdersRequest(null, null, null));
-                                                                           
-            var hotelRooms = await unitOfWork.Rooms.GetAll(query.HotelId, query.Request);
+            var hotelRooms = await unitOfWork.Rooms.GetAll(query.HotelId, query.Request, cancellationToken);
 
-            if (allOrders is null || !allOrders.Any())
-            {
-                return hotelRooms;
-            }
+            // Availability uses the same rule as booking itself (and the DB exclusion constraint):
+            // same hotel, a status that holds the room, overlapping [CheckIn, CheckOut) ranges.
+            var bookedRoomNumbers = await unitOfWork.Orders.GetBookedRoomNumbers(
+                query.HotelId,
+                ToUtc(query.CheckIn!.Value),
+                ToUtc(query.CheckOut!.Value),
+                cancellationToken);
 
-            var roomsToExclude = allOrders
-                .Where(o => 
-                    o.HotelId == query.HotelId &&
-                    (query.CheckIn >= o.CheckIn && query.CheckIn <= o.CheckOut) ||
-                    (query.CheckOut >= o.CheckIn && query.CheckOut <= o.CheckOut)
-                )
-                .Select(o => o.RoomNumber)
-                .ToList();       
+            if (bookedRoomNumbers.Count == 0) return hotelRooms;
 
-            var freeRooms = hotelRooms
-                .Where(x => !roomsToExclude.Contains(x.Number)).ToList();
+            var booked = bookedRoomNumbers.ToHashSet();
 
-            return freeRooms;
+            return hotelRooms.Where(r => !booked.Contains(r.Number)).ToList();
         }
+
+        // Dates from the query string arrive as DateTimeKind.Unspecified; treat them as UTC.
+        private static DateTimeOffset ToUtc(DateTime value) =>
+            new(value.Kind == DateTimeKind.Unspecified
+                ? DateTime.SpecifyKind(value, DateTimeKind.Utc)
+                : value.ToUniversalTime());
     }
 }

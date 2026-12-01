@@ -10,7 +10,8 @@ namespace Tests.IntegrationTests
     /// <summary>
     /// Integration tests for <see cref="OrderRepository"/> against a real PostgreSQL
     /// database spun up via Testcontainers.
-    /// These tests verify the overlap check and the Serializable concurrency guarantee.
+    /// These tests verify the overlap check and the exclusion constraint that guarantees
+    /// no double booking under concurrency.
     /// </summary>
     [Collection("Database")]
     public class OrderRepositoryIntegrationTests : IClassFixture<DatabaseFixture>
@@ -176,9 +177,8 @@ namespace Tests.IntegrationTests
         [Fact]
         public async Task Add_ConcurrentBookingsForSameRoom_OnlyOneSucceeds()
         {
-            // This test validates the Serializable isolation + overlap check combination:
-            // two concurrent transactions racing to book the same room must produce
-            // exactly one committed order and one failure/rollback.
+            // Read Committed, like the application: both transactions may pass the overlap check,
+            // but the exclusion constraint lets exactly one INSERT commit.
             var (hotel, room) = await SeedHotelAndRoomAsync();
 
             var checkIn = DateTime.UtcNow.Date.AddDays(60);
@@ -187,7 +187,7 @@ namespace Tests.IntegrationTests
             async Task<bool> TryBookAsync()
             {
                 await using var ctx = _fixture.CreateContext();
-                await ctx.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+                await ctx.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted);
 
                 try
                 {
@@ -229,6 +229,110 @@ namespace Tests.IntegrationTests
                                  o.CheckIn == checkIn.ToUniversalTime());
 
             Assert.Equal(1, orderCount);
+        }
+
+        [Fact]
+        public async Task ExclusionConstraint_RejectsOverlappingInsertThatBypassesTheCheck()
+        {
+            var (hotel, room) = await SeedHotelAndRoomAsync();
+            var checkIn = DateTime.UtcNow.Date.AddDays(70);
+
+            await using (var ctx = _fixture.CreateContext())
+            {
+                ctx.Orders.Add(BuildOrder(hotel.Id, room.Number, checkIn, checkIn.AddDays(3)));
+                await ctx.SaveChangesAsync();
+            }
+
+            // Insert directly, skipping OrderRepository.Add: only the database can stop it.
+            await using var ctx2 = _fixture.CreateContext();
+            ctx2.Orders.Add(BuildOrder(hotel.Id, room.Number, checkIn.AddDays(1), checkIn.AddDays(2)));
+
+            var ex = await Assert.ThrowsAsync<DbUpdateException>(() => ctx2.SaveChangesAsync());
+            var pg = Assert.IsType<Npgsql.PostgresException>(ex.InnerException);
+            Assert.Equal(Npgsql.PostgresErrorCodes.ExclusionViolation, pg.SqlState);
+        }
+
+        [Theory]
+        [InlineData(OrderStatus.Closed)]
+        [InlineData(OrderStatus.Completed)]
+        public async Task Add_ClosedOrCompletedOrderDoesNotBlockTheRoom(OrderStatus status)
+        {
+            var (hotel, room) = await SeedHotelAndRoomAsync();
+            var checkIn = DateTime.UtcNow.Date.AddDays(80);
+
+            await using (var ctx = _fixture.CreateContext())
+            {
+                var released = BuildOrder(hotel.Id, room.Number, checkIn, checkIn.AddDays(3));
+                released.Status = status;
+                ctx.Orders.Add(released);
+                await ctx.SaveChangesAsync();
+            }
+
+            await using var ctx2 = _fixture.CreateContext();
+            var result = await new OrderRepository(ctx2).Add(
+                BuildOrder(hotel.Id, room.Number, checkIn, checkIn.AddDays(3)), CancellationToken.None);
+            await ctx2.SaveChangesAsync();
+
+            Assert.True(result.IsSuccess);
+        }
+
+        [Fact]
+        public async Task GetBookedRoomNumbers_ReturnsOnlyOverlappingRoomHoldingOrdersOfThatHotel()
+        {
+            var (hotel, room) = await SeedHotelAndRoomAsync();
+            var (otherHotel, _) = await SeedHotelAndRoomAsync();
+            var checkIn = DateTime.UtcNow.Date.AddDays(90);
+
+            await using (var ctx = _fixture.CreateContext())
+            {
+                var pending = BuildOrder(hotel.Id, room.Number, checkIn, checkIn.AddDays(2));
+                pending.Status = OrderStatus.PendingPayment;
+                ctx.Orders.Add(pending);
+
+                // Same room number in another hotel must not affect this hotel.
+                ctx.Orders.Add(BuildOrder(otherHotel.Id, room.Number, checkIn, checkIn.AddDays(2)));
+                await ctx.SaveChangesAsync();
+            }
+
+            await using var readCtx = _fixture.CreateContext();
+            var repo = new OrderRepository(readCtx);
+
+            var overlapping = await repo.GetBookedRoomNumbers(
+                hotel.Id, checkIn.AddDays(1), checkIn.AddDays(4), CancellationToken.None);
+            var adjacent = await repo.GetBookedRoomNumbers(
+                hotel.Id, checkIn.AddDays(2), checkIn.AddDays(4), CancellationToken.None);
+
+            Assert.Equal(new[] { room.Number }, overlapping);
+            Assert.Empty(adjacent);
+        }
+
+        [Fact]
+        public async Task GetStalePendingPayments_ReturnsOnlyOldPendingOrders()
+        {
+            var (hotel, room) = await SeedHotelAndRoomAsync();
+            var checkIn = DateTime.UtcNow.Date.AddDays(100);
+
+            int staleId;
+            await using (var ctx = _fixture.CreateContext())
+            {
+                var stale = BuildOrder(hotel.Id, room.Number, checkIn, checkIn.AddDays(1));
+                stale.Status = OrderStatus.PendingPayment;
+                stale.CreatedAt = DateTime.UtcNow.AddHours(-1);
+
+                var fresh = BuildOrder(hotel.Id, room.Number, checkIn.AddDays(5), checkIn.AddDays(6));
+                fresh.Status = OrderStatus.PendingPayment;
+
+                ctx.Orders.AddRange(stale, fresh);
+                await ctx.SaveChangesAsync();
+                staleId = stale.Id;
+            }
+
+            await using var readCtx = _fixture.CreateContext();
+            var result = await new OrderRepository(readCtx)
+                .GetStalePendingPayments(DateTimeOffset.UtcNow.AddMinutes(-15), CancellationToken.None);
+
+            var ours = result.Where(o => o.HotelId == hotel.Id).Select(o => o.Id).ToList();
+            Assert.Equal(new[] { staleId }, ours);
         }
     }
 }

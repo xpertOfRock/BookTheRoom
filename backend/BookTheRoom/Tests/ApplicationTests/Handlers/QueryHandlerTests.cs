@@ -140,8 +140,9 @@ namespace Tests.ApplicationTests.Handlers
 
             _rooms.Setup(r => r.GetAll(It.IsAny<int>(), It.IsAny<GetRoomsRequest>(), It.IsAny<CancellationToken>()))
                   .ReturnsAsync(rooms);
-            _orders.Setup(o => o.GetAll(It.IsAny<GetOrdersRequest>(), It.IsAny<CancellationToken>()))
-                   .ReturnsAsync(new List<Core.Entities.Order>());
+            _orders.Setup(o => o.GetBookedRoomNumbers(It.IsAny<int>(), It.IsAny<DateTimeOffset>(),
+                                                      It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+                   .ReturnsAsync(new List<int>());
 
             var mockValidator = new Mock<IValidator<GetHotelRoomsQuery>>();
             mockValidator.Setup(v => v.ValidateAsync(It.IsAny<GetHotelRoomsQuery>(), It.IsAny<CancellationToken>()))
@@ -168,20 +169,13 @@ namespace Tests.ApplicationTests.Handlers
                 new Core.Entities.Room { HotelId = 1, Number = 102, Name = "Dlx", Category = RoomCategory.TwoBedApartments, Images = new List<string>(), Price = 150m, Description = "d" }
             };
 
-            // Room 101 is occupied during the requested period.
-            var existingOrder = new Core.Entities.Order
-            {
-                HotelId = 1,
-                RoomNumber = 101,
-                CheckIn = checkIn,
-                CheckOut = checkOut,
-                Status = OrderStatus.Awaiting
-            };
-
+            // Room 101 is occupied during the requested period (overlap rules are covered
+            // by OrderRepository integration tests).
             _rooms.Setup(r => r.GetAll(It.IsAny<int>(), It.IsAny<GetRoomsRequest>(), It.IsAny<CancellationToken>()))
                   .ReturnsAsync(rooms);
-            _orders.Setup(o => o.GetAll(It.IsAny<GetOrdersRequest>(), It.IsAny<CancellationToken>()))
-                   .ReturnsAsync(new List<Core.Entities.Order> { existingOrder });
+            _orders.Setup(o => o.GetBookedRoomNumbers(1, It.IsAny<DateTimeOffset>(),
+                                                      It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+                   .ReturnsAsync(new List<int> { 101 });
 
             var mockValidator = new Mock<IValidator<GetHotelRoomsQuery>>();
             mockValidator.Setup(v => v.ValidateAsync(It.IsAny<GetHotelRoomsQuery>(), It.IsAny<CancellationToken>()))

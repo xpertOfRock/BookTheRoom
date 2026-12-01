@@ -119,5 +119,35 @@ namespace Tests.ApplicationTests.Validators
             Assert.False(result.IsValid);
             Assert.Contains(result.Errors, e => e.PropertyName == "HotelId");
         }
+
+        [Theory]
+        [InlineData(0)]   // check-out equals check-in
+        [InlineData(-1)]  // check-out before check-in
+        public void Validate_WhenCheckOutIsNotAfterCheckIn_Fails(int nights)
+        {
+            var checkIn = DateTimeOffset.UtcNow.AddDays(3);
+            var cmd = new CreateOrderCommand(1, 101, "user-001",
+                new CreateOrderRequest("nonce", "a@b.com", "+380000000000",
+                    "John", "Doe", false, false, checkIn, checkIn.AddDays(nights)));
+
+            var result = _validator.Validate(cmd);
+
+            Assert.False(result.IsValid);
+            Assert.Contains(result.Errors, e => e.PropertyName == "Request.CheckOut");
+        }
+
+        [Fact]
+        public void Validate_WhenCheckInIsInThePast_Fails()
+        {
+            var cmd = new CreateOrderCommand(1, 101, "user-001",
+                new CreateOrderRequest("nonce", "a@b.com", "+380000000000",
+                    "John", "Doe", false, false,
+                    DateTimeOffset.UtcNow.AddDays(-2), DateTimeOffset.UtcNow.AddDays(1)));
+
+            var result = _validator.Validate(cmd);
+
+            Assert.False(result.IsValid);
+            Assert.Contains(result.Errors, e => e.PropertyName == "Request.CheckIn");
+        }
     }
 }
