@@ -6,17 +6,14 @@ namespace Application.UseCases.Validators.Order
     {
         public CreateOrderCommandValidator()
         {
-            //RuleFor(x => x.Request.CheckIn)
-            //    .NotEmpty()
-            //        .WithMessage("CheckIn is required.")
-            //    .LessThan(x => x.Request.CheckOut)
-            //        .WithMessage("CheckIn can't be greater than CheckOut");
+            // Required by the booking overlap constraint: tstzrange(CheckIn, CheckOut) must be valid.
+            RuleFor(x => x.Request.CheckOut)
+                .GreaterThan(x => x.Request.CheckIn)
+                    .WithMessage("CheckOut must be later than CheckIn.");
 
-            //RuleFor(x => x.Request.CheckOut)
-            //    .NotEmpty()
-            //        .WithMessage("CheckOut is required.")
-            //    .GreaterThanOrEqualTo(x => x.Request.CheckOut.AddHours(20))
-            //        .WithMessage("CheckOut can't be less than CheckIn");
+            RuleFor(x => x.Request.CheckIn)
+                .Must(checkIn => checkIn.UtcDateTime.Date >= DateTime.UtcNow.Date)
+                    .WithMessage("CheckIn can't be in the past.");
 
             RuleFor(x => x.Request.Number)
                 .NotEmpty()

@@ -16,10 +16,10 @@ namespace Application.UseCases.Handlers.CommandHandlers.Order
 
         public async Task<IResult> Handle(CreateOrderCommand command, CancellationToken cancellationToken)
         {
-            // Step 1: reserve the room. Serializable isolation + the overlap check in
-            // OrderRepository.Add prevent two concurrent requests from booking the same
-            // room for overlapping dates. The external payment call is deliberately NOT
-            // made inside this transaction (see step 2).
+            // Step 1: reserve the room (status PendingPayment). Double booking is prevented by the
+            // EX_Orders_NoOverlappingBookings exclusion constraint in the database, so plain
+            // Read Committed is enough. The external payment call is deliberately NOT made inside
+            // this transaction (see step 2).
             var reservation = await ReserveRoom(command, cancellationToken);
 
             if (reservation.Error is not null) return reservation.Error;
@@ -46,6 +46,18 @@ namespace Application.UseCases.Handlers.CommandHandlers.Order
                 return paymentResult;
             }
 
+            // The card is charged. If this status update fails (e.g. DB hiccup), the order stays
+            // PendingPayment and the background reconciliation confirms it with Braintree later,
+            // so the user must not get an error for a successful payment.
+            try
+            {
+                await unitOfWork.Orders.Update(order.Id, new UpdateOrderRequest(OrderStatus.Awaiting), cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Order {OrderId} was paid but could not be marked as Awaiting; reconciliation will retry.", order.Id);
+            }
+
             // Step 3: notify the guest. A failed e-mail must not turn a paid order into an error.
             try
             {
@@ -61,7 +73,7 @@ namespace Application.UseCases.Handlers.CommandHandlers.Order
 
         private async Task<Reservation> ReserveRoom(CreateOrderCommand command, CancellationToken cancellationToken)
         {
-            await unitOfWork.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+            await unitOfWork.BeginTransactionAsync();
 
             try
             {
@@ -101,7 +113,7 @@ namespace Application.UseCases.Handlers.CommandHandlers.Order
                     RoomNumber = command.Number,
                     MealsIncluded = command.Request.MealsIncluded,
                     MinibarIncluded = command.Request.MinibarIncluded,
-                    Status = OrderStatus.Awaiting
+                    Status = OrderStatus.PendingPayment
                 };
 
                 var addResult = await unitOfWork.Orders.Add(order, cancellationToken);
@@ -120,7 +132,7 @@ namespace Application.UseCases.Handlers.CommandHandlers.Order
             }
             catch (ConcurrencyConflictException)
             {
-                // A concurrent booking of the same room won the race.
+                // A concurrent booking of the same room won the race (exclusion constraint violation).
                 await unitOfWork.RollbackAsync();
                 return Reservation.Failed(new Fail("Room is already booked for the selected dates.", ErrorStatuses.ConflictError));
             }

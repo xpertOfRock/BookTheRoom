@@ -28,5 +28,28 @@ namespace Application.ExternalServices
         {
             return CreateGateway();
         }
+
+        private static readonly TransactionStatus[] SuccessfulStatuses =
+        {
+            TransactionStatus.AUTHORIZED,
+            TransactionStatus.SUBMITTED_FOR_SETTLEMENT,
+            TransactionStatus.SETTLEMENT_PENDING,
+            TransactionStatus.SETTLING,
+            TransactionStatus.SETTLED,
+            TransactionStatus.SETTLEMENT_CONFIRMED
+        };
+
+        public async Task<bool> HasSuccessfulTransactionAsync(string orderId)
+        {
+            var transactions = await CreateGateway().Transaction.SearchAsync(
+                new TransactionSearchRequest().OrderId.Is(orderId));
+
+            foreach (Transaction transaction in transactions)
+            {
+                if (SuccessfulStatuses.Contains(transaction.Status)) return true;
+            }
+
+            return false;
+        }
     }
 }

@@ -34,6 +34,20 @@ namespace Tests.IntegrationTests
             // Create schema once; tests share the same DB but insert their own data.
             await using var ctx = CreateContext();
             await ctx.Database.EnsureCreatedAsync();
+
+            // EnsureCreated builds the schema from the model and skips migrations, so add the
+            // raw-SQL exclusion constraint from AddOrderNoOverlapConstraint explicitly.
+            await ctx.Database.ExecuteSqlRawAsync("""
+                CREATE EXTENSION IF NOT EXISTS btree_gist;
+                ALTER TABLE "Orders"
+                ADD CONSTRAINT "EX_Orders_NoOverlappingBookings"
+                EXCLUDE USING gist (
+                    "HotelId" WITH =,
+                    "RoomNumber" WITH =,
+                    tstzrange("CheckIn", "CheckOut") WITH &&
+                )
+                WHERE ("Status" IN (0, 1, 4));
+                """);
         }
 
         public async Task DisposeAsync()
