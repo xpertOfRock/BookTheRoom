@@ -37,6 +37,9 @@ services:
       - EmailSettings__EmailHost=${EmailSettings__EmailHost}
       - EmailSettings__EmailUsername=${EmailSettings__EmailUsername}
       - EmailSettings__EmailPassword=${EmailSettings__EmailPassword}
+      # Maps: OpenStreetMap by default (free, no key). For Google set both variables in .env.
+      - Geocoding__Provider=${Geocoding__Provider:-OpenStreetMap}
+      - Geocoding__GoogleApiKey=${Geocoding__GoogleApiKey:-}
     depends_on:
       - booktheroomdb
       - distributedcache

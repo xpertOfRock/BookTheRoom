@@ -1,9 +1,32 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import dropin from "braintree-web-drop-in";
+import {
+  Alert,
+  AlertIcon,
+  Box,
+  Button,
+  Divider,
+  Flex,
+  FormControl,
+  FormErrorMessage,
+  FormLabel,
+  Grid,
+  Heading,
+  HStack,
+  Icon,
+  Image,
+  Input,
+  SimpleGrid,
+  Skeleton,
+  Stack,
+  Switch,
+  Text,
+  useToast,
+} from "@chakra-ui/react";
+import { FaArrowLeft, FaCalendarAlt, FaCocktail, FaLock, FaUtensils } from "react-icons/fa";
 import { getCurrentUser, isAuthorized } from "../../services/auth";
 import { getClientToken, postOrder } from "../../services/orders";
-import { useToast, Button } from "@chakra-ui/react";
 
 // Core.Enums.ErrorStatuses.UnhandledError: returned when the payment outcome is unknown.
 const UNKNOWN_PAYMENT_OUTCOME = 4;
@@ -11,6 +34,54 @@ const UNKNOWN_PAYMENT_OUTCOME = 4;
 // Must match CreateOrderCommandHandler: price * nights * (1.05 + 0.03 per extra).
 const SERVICE_FEE = 0.05;
 const EXTRA_FEE = 0.03;
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const formatDate = (d) =>
+  new Date(d).toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+
+function Section({ step, title, children }) {
+  return (
+    <Box bg="white" borderRadius="card" boxShadow="card" p={{ base: 5, md: 7 }}>
+      <HStack spacing={3} mb={5}>
+        <Flex boxSize={7} borderRadius="full" bg="brand.600" color="white" align="center" justify="center" fontWeight="bold" fontSize="sm">
+          {step}
+        </Flex>
+        <Heading size="md">{title}</Heading>
+      </HStack>
+      {children}
+    </Box>
+  );
+}
+
+function ExtraOption({ icon, title, price, isChecked, onChange }) {
+  return (
+    <Flex
+      as="label"
+      cursor="pointer"
+      align="center"
+      gap={3}
+      p={4}
+      borderWidth="2px"
+      borderRadius="xl"
+      borderColor={isChecked ? "brand.400" : "gray.100"}
+      bg={isChecked ? "brand.50" : "white"}
+      transition="all 0.15s"
+      _hover={{ borderColor: "brand.300" }}
+    >
+      <Flex boxSize={10} borderRadius="lg" bg={isChecked ? "brand.100" : "gray.50"} color="brand.600" align="center" justify="center">
+        <Icon as={icon} />
+      </Flex>
+      <Box flex="1">
+        <Text fontWeight="semibold">{title}</Text>
+        <Text fontSize="sm" color="gray.500">
+          +${price.toFixed(2)} (3%)
+        </Text>
+      </Box>
+      <Switch isChecked={isChecked} onChange={(e) => onChange(e.target.checked)} />
+    </Flex>
+  );
+}
 
 function Checkout() {
   const navigate = useNavigate();
@@ -23,113 +94,92 @@ function Checkout() {
     checkIn,
     checkOut,
     basePrice = 0,
-    roomName = "Unknown Room",
+    roomName = "Room",
+    hotelName,
+    image,
   } = location.state || {};
 
   const currentUser = isAuthorized() ? getCurrentUser() : null;
 
-  const [orderData, setOrderData] = useState({
+  const [guest, setGuest] = useState({
     firstName: currentUser?.firstName || "",
     lastName: currentUser?.lastName || "",
     email: currentUser?.email || "",
     phone: currentUser?.phoneNumber || "",
-    minibarIncluded: false,
-    mealsIncluded: false,
   });
+  const [extras, setExtras] = useState({ meals: false, minibar: false });
+  const [touched, setTouched] = useState({});
 
-  const [days, setDays] = useState(1);
-  const [subTotal, setSubTotal] = useState(basePrice);
-  const [totalPrice, setTotalPrice] = useState(basePrice);
   const [clientToken, setClientToken] = useState("");
   const [dropInInstance, setDropInInstance] = useState(null);
+  const [paymentFormError, setPaymentFormError] = useState("");
   const dropInContainer = useRef(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
   useEffect(() => {
-    if (!hotelId || !roomNumber || !checkIn || !checkOut) navigate("/");
+    if (!hotelId || !roomNumber || !checkIn || !checkOut) navigate("/", { replace: true });
   }, [hotelId, roomNumber, checkIn, checkOut, navigate]);
 
+  // Price breakdown (same formula as the backend).
+  const price = useMemo(() => {
+    const diff = Math.ceil((new Date(checkOut) - new Date(checkIn)) / 86400000);
+    const nights = diff > 0 ? diff : 1;
+    const nightsTotal = basePrice * nights;
+    const meals = extras.meals ? nightsTotal * EXTRA_FEE : 0;
+    const minibar = extras.minibar ? nightsTotal * EXTRA_FEE : 0;
+    const fee = nightsTotal * SERVICE_FEE;
+    return { nights, nightsTotal, meals, minibar, fee, total: nightsTotal + meals + minibar + fee, perExtra: nightsTotal * EXTRA_FEE };
+  }, [checkIn, checkOut, basePrice, extras]);
+
+  // Braintree Drop-in.
   useEffect(() => {
-    if (checkIn && checkOut) {
-      const inDate = new Date(checkIn);
-      const outDate = new Date(checkOut);
-      const diff = Math.ceil((outDate - inDate) / (1000 * 60 * 60 * 24));
-      const validDays = diff > 0 ? diff : 1;
-
-      // Surcharges are ADDED to the multiplier, exactly like the backend charges them
-      // (multiplying them made the displayed total differ from the amount actually charged).
-      const nightsPrice = basePrice * validDays;
-      let extras = 0;
-      if (orderData.minibarIncluded) extras += EXTRA_FEE;
-      if (orderData.mealsIncluded) extras += EXTRA_FEE;
-
-      const tempSub = nightsPrice * (1 + extras);
-      const final = nightsPrice * (1 + SERVICE_FEE + extras);
-
-      setDays(validDays);
-      setSubTotal(Number(tempSub.toFixed(2)));
-      setTotalPrice(Number(final.toFixed(2)));
-    }
-  }, [checkIn, checkOut, basePrice, orderData.minibarIncluded, orderData.mealsIncluded]);
-
-  useEffect(() => {
-    const fetchToken = async () => {
-      try {
-        const token = await getClientToken();
-        setClientToken(token);
-      } catch (error) {
-        console.error("Error fetching Braintree client token:", error);
-      }
-    };
-    fetchToken();
+    getClientToken().then((token) => {
+      if (token) setClientToken(token);
+      else setPaymentFormError("The payment form could not be loaded. Please refresh the page.");
+    });
   }, []);
 
+  // Drop-in must be created once per container; React StrictMode runs effects twice in dev.
+  const dropInCreated = useRef(false);
   useEffect(() => {
-    if (!clientToken) return;
+    if (!clientToken || !dropInContainer.current || dropInCreated.current) return;
+    dropInCreated.current = true;
     dropin.create(
-      {
-        authorization: clientToken,
-        container: dropInContainer.current,
-        card: { cardholderName: { required: true } },
-      },
-      (err, instance) => {
+      { authorization: clientToken, container: dropInContainer.current, card: { cardholderName: { required: true } } },
+      (err, created) => {
         if (err) {
           console.error("Error creating Drop-In:", err);
+          setPaymentFormError("The payment form could not be loaded. Please refresh the page.");
           return;
         }
-        setDropInInstance(instance);
+        setDropInInstance(created);
       }
     );
   }, [clientToken]);
 
-  const handleInputChange = (e) => {
-    const { name, value, type, checked } = e.target;
-    setOrderData((prev) => ({
-      ...prev,
-      [name]: type === "checkbox" ? checked : value,
-    }));
+  const errors = {
+    firstName: !guest.firstName.trim() && "Enter your first name",
+    lastName: !guest.lastName.trim() && "Enter your last name",
+    email: !EMAIL_RE.test(guest.email) && "Enter a valid e-mail — we’ll send the confirmation there",
+    phone: guest.phone.replace(/\D/g, "").length < 7 && "Enter a phone number",
   };
+  const hasErrors = Object.values(errors).some(Boolean);
 
-  const handleBookSecurely = async () => {
-    const { firstName, lastName, email, phone } = orderData;
-    if (!firstName || !lastName || !email || !phone) {
-      toast({
-        title: "Missing info",
-        description: "Some fields missing.",
-        status: "warning",
-        duration: 4000,
-        isClosable: true,
-      });
+  const field = (name) => ({
+    name,
+    value: guest[name],
+    onChange: (e) => setGuest((g) => ({ ...g, [name]: e.target.value })),
+    onBlur: () => setTouched((t) => ({ ...t, [name]: true })),
+  });
+
+  const handlePay = async () => {
+    if (hasErrors) {
+      setTouched({ firstName: true, lastName: true, email: true, phone: true });
+      toast({ title: "Check your details", description: "Some fields need attention.", status: "warning", duration: 4000 });
       return;
     }
     if (!dropInInstance) {
-      toast({
-        title: "Payment not ready",
-        description: "Fail. Try later.",
-        status: "error",
-        duration: 4000,
-        isClosable: true,
-      });
+      toast({ title: "Payment form is still loading", status: "info", duration: 3000 });
       return;
     }
 
@@ -152,20 +202,18 @@ function Checkout() {
     try {
       setIsProcessing(true);
 
-      const createOrderRequest = {
+      const response = await postOrder(hotelId, roomNumber, {
         NonceFromClient: nonce,
-        Email: orderData.email,
-        FirstName: orderData.firstName,
-        LastName: orderData.lastName,
-        Number: orderData.phone,
-        MinibarIncluded: orderData.minibarIncluded,
-        MealsIncluded: orderData.mealsIncluded,
+        Email: guest.email,
+        FirstName: guest.firstName,
+        LastName: guest.lastName,
+        Number: guest.phone,
+        MinibarIncluded: extras.minibar,
+        MealsIncluded: extras.meals,
         CheckIn: checkIn,
         CheckOut: checkOut,
         CreatedAt: new Date().toISOString(),
-      };
-
-      const response = await postOrder(hotelId, roomNumber, createOrderRequest);
+      });
 
       if (response.status === 200) {
         navigate("/checkout/success", { state: { roomName, checkIn, checkOut } });
@@ -181,10 +229,7 @@ function Checkout() {
 
       // Known failure: show the server's reason (e.g. "Room is already booked for the selected
       // dates." or a declined card). 5xx details are internal, so show a generic text instead.
-      const reason =
-        response.status < 500
-          ? response.data?.message || response.data?.detail
-          : undefined;
+      const reason = response.status < 500 ? response.data?.message || response.data?.detail : undefined;
 
       navigate("/checkout/fail", {
         state: { reason: reason || "Something went wrong on our side. Your card was not charged." },
@@ -198,183 +243,160 @@ function Checkout() {
     }
   };
 
+  if (!hotelId) return null;
+
   return (
-    <section>
-      <div className="min-h-screen flex justify-center bg-white p-6">
-        <div className="bg-white w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 rounded-lg shadow-md overflow-hidden">
-          <div
-            className="relative bg-cover bg-center"
-            style={{
-              backgroundImage:
-                'url("https://images.pexels.com/photos/2876787/pexels-photo-2876787.jpeg")',
-              minHeight: "400px",
-            }}
-          >
-            <div className="absolute inset-0 bg-indigo-900 bg-opacity-50 flex flex-col justify-end p-6">
-              <h1 className="text-3xl text-white font-bold">{roomName}</h1>
-              <p className="text-lg text-gray-200 font-semibold">
-                {basePrice} USD / night
-              </p>
-              <hr className="my-2 border-gray-300" />
-              <p className="text-gray-100 text-sm">
-                {days} {days === 1 ? "night" : "nights"}: {checkIn} → {checkOut}
-              </p>
-            </div>
-          </div>
+    <Box maxW="6xl" mx="auto" px={{ base: 4, md: 8 }} py={{ base: 6, md: 10 }}>
+      <Button variant="ghost" size="sm" leftIcon={<FaArrowLeft />} onClick={() => navigate(-1)} mb={3} ml={-3}>
+        Back to the room
+      </Button>
+      <Heading size="xl" mb={6}>
+        Confirm and pay
+      </Heading>
 
-          <div className="p-6 flex flex-col justify-between">
-            <div>
-              <h2 className="text-xl font-bold text-gray-800 mb-4">
-                Receipt Summary
-              </h2>
-              <table className="w-full mb-6 text-gray-600">
-                <tbody>
-                  <tr className="border-b">
-                    <td className="py-2">
-                      {basePrice} USD × {days} {days > 1 ? "nights" : "night"}
-                    </td>
-                    <td className="text-right py-2">
-                      {(basePrice * days).toFixed(2)} USD
-                    </td>
-                  </tr>
-                  <tr className="border-b">
-                    <td className="py-2">
-                      Extras (+3% each):
-                      <br />
-                      {orderData.minibarIncluded && <span>Minibar </span>}
-                      {orderData.mealsIncluded && <span>Meals </span>}
-                      {!orderData.minibarIncluded &&
-                        !orderData.mealsIncluded && <span>None</span>}
-                    </td>
-                    <td className="text-right py-2" />
-                  </tr>
-                  <tr className="border-b">
-                    <td className="py-2 font-semibold">Subtotal</td>
-                    <td className="text-right py-2 font-semibold">
-                      {subTotal.toFixed(2)} USD
-                    </td>
-                  </tr>
-                  <tr className="border-b">
-                    <td className="py-2">Service fee (5% of nights)</td>
-                    <td className="text-right py-2">
-                      {(totalPrice - subTotal).toFixed(2)} USD
-                    </td>
-                  </tr>
-                  <tr className="border-b">
-                    <td className="py-2 font-bold text-lg">Total</td>
-                    <td className="text-right py-2 font-bold text-lg">
-                      {totalPrice.toFixed(2)} USD
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+      <Grid templateColumns={{ base: "minmax(0, 1fr)", lg: "minmax(0, 3fr) minmax(0, 2fr)" }} gap={8} alignItems="start">
+        <Stack spacing={6} minW={0}>
+          <Section step={1} title="Guest details">
+            {currentUser && (
+              <Text fontSize="sm" color="gray.500" mb={4}>
+                Filled in from your profile. Change anything if you’re booking for someone else.
+              </Text>
+            )}
+            <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={4}>
+              <FormControl isRequired isInvalid={touched.firstName && Boolean(errors.firstName)}>
+                <FormLabel fontSize="sm">First name</FormLabel>
+                <Input {...field("firstName")} autoComplete="given-name" />
+                <FormErrorMessage>{errors.firstName}</FormErrorMessage>
+              </FormControl>
+              <FormControl isRequired isInvalid={touched.lastName && Boolean(errors.lastName)}>
+                <FormLabel fontSize="sm">Last name</FormLabel>
+                <Input {...field("lastName")} autoComplete="family-name" />
+                <FormErrorMessage>{errors.lastName}</FormErrorMessage>
+              </FormControl>
+              <FormControl isRequired isInvalid={touched.email && Boolean(errors.email)}>
+                <FormLabel fontSize="sm">E-mail</FormLabel>
+                <Input {...field("email")} type="email" autoComplete="email" />
+                <FormErrorMessage>{errors.email}</FormErrorMessage>
+              </FormControl>
+              <FormControl isRequired isInvalid={touched.phone && Boolean(errors.phone)}>
+                <FormLabel fontSize="sm">Phone</FormLabel>
+                <Input {...field("phone")} type="tel" autoComplete="tel" placeholder="+380…" />
+                <FormErrorMessage>{errors.phone}</FormErrorMessage>
+              </FormControl>
+            </SimpleGrid>
+          </Section>
 
-            <div className="mb-6">
-              <h3 className="text-md font-semibold text-gray-800 mb-2">
-                Contact Info
-              </h3>
-              <div className="grid grid-cols-1 gap-4 mb-4">
-                <div>
-                  <label className="block font-semibold mb-1">First Name</label>
-                  <input
-                    type="text"
-                    name="firstName"
-                    className="w-full border border-gray-300 p-2 rounded"
-                    value={orderData.firstName}
-                    onChange={handleInputChange}
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold mb-1">Last Name</label>
-                  <input
-                    type="text"
-                    name="lastName"
-                    className="w-full border border-gray-300 p-2 rounded"
-                    value={orderData.lastName}
-                    onChange={handleInputChange}
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold mb-1">Email</label>
-                  <input
-                    type="email"
-                    name="email"
-                    className="w-full border border-gray-300 p-2 rounded"
-                    value={orderData.email}
-                    onChange={handleInputChange}
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold mb-1">
-                    Phone Number
-                  </label>
-                  <input
-                    type="tel"
-                    name="phone"
-                    className="w-full border border-gray-300 p-2 rounded"
-                    value={orderData.phone}
-                    onChange={handleInputChange}
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center mb-2">
-                <input
-                  type="checkbox"
-                  id="minibar"
-                  name="minibarIncluded"
-                  className="mr-2"
-                  checked={orderData.minibarIncluded}
-                  onChange={handleInputChange}
-                />
-                <label htmlFor="minibar" className="font-semibold">
-                  Minibar Included (+3%)
-                </label>
-              </div>
-              <div className="flex items-center mb-4">
-                <input
-                  type="checkbox"
-                  id="meals"
-                  name="mealsIncluded"
-                  className="mr-2"
-                  checked={orderData.mealsIncluded}
-                  onChange={handleInputChange}
-                />
-                <label htmlFor="meals" className="font-semibold">
-                  Meals Included (+3%)
-                </label>
-              </div>
-
-              <h3 className="text-md font-semibold text-gray-800 mb-2">
-                Payment Information
-              </h3>
-              <div
-                ref={dropInContainer}
-                className="bg-gray-100 p-4 rounded-md"
-                style={{ minHeight: "200px" }}
+          <Section step={2} title="Extras">
+            <Stack spacing={3}>
+              <ExtraOption
+                icon={FaUtensils}
+                title="Meals included"
+                price={price.perExtra}
+                isChecked={extras.meals}
+                onChange={(v) => setExtras((x) => ({ ...x, meals: v }))}
               />
-            </div>
+              <ExtraOption
+                icon={FaCocktail}
+                title="Minibar included"
+                price={price.perExtra}
+                isChecked={extras.minibar}
+                onChange={(v) => setExtras((x) => ({ ...x, minibar: v }))}
+              />
+            </Stack>
+          </Section>
+
+          <Section step={3} title="Payment">
+            {paymentFormError ? (
+              <Alert status="error" borderRadius="md">
+                <AlertIcon />
+                {paymentFormError}
+              </Alert>
+            ) : (
+              <>
+                {!dropInInstance && <Skeleton h="180px" borderRadius="lg" />}
+                <Box ref={dropInContainer} />
+              </>
+            )}
+            <HStack mt={3} spacing={2} color="gray.500" fontSize="sm">
+              <Icon as={FaLock} />
+              <Text>Card details go straight to Braintree; we never see or store them.</Text>
+            </HStack>
+          </Section>
+        </Stack>
+
+        {/* Summary */}
+        <Box position={{ lg: "sticky" }} top="88px" bg="white" borderRadius="card" boxShadow="card" overflow="hidden">
+          {image && <Image src={image} alt={roomName} h="160px" w="full" objectFit="cover" />}
+          <Box p={6}>
+            <Heading size="md">{roomName}</Heading>
+            <Text color="gray.500" fontSize="sm" mt={1}>
+              {hotelName ? `${hotelName} · ` : ""}Room №{roomNumber}
+            </Text>
+
+            <HStack mt={4} spacing={3} align="flex-start" fontSize="sm">
+              <Icon as={FaCalendarAlt} color="brand.500" mt={0.5} />
+              <Box>
+                <Text>
+                  {formatDate(checkIn)} → {formatDate(checkOut)}
+                </Text>
+                <Text color="gray.500">
+                  {price.nights} night{price.nights === 1 ? "" : "s"}
+                </Text>
+              </Box>
+            </HStack>
+
+            <Divider my={5} />
+
+            <Stack spacing={2} fontSize="sm">
+              <Flex justify="space-between">
+                <Text color="gray.600">
+                  ${basePrice} × {price.nights} night{price.nights === 1 ? "" : "s"}
+                </Text>
+                <Text>${price.nightsTotal.toFixed(2)}</Text>
+              </Flex>
+              {extras.meals && (
+                <Flex justify="space-between">
+                  <Text color="gray.600">Meals</Text>
+                  <Text>${price.meals.toFixed(2)}</Text>
+                </Flex>
+              )}
+              {extras.minibar && (
+                <Flex justify="space-between">
+                  <Text color="gray.600">Minibar</Text>
+                  <Text>${price.minibar.toFixed(2)}</Text>
+                </Flex>
+              )}
+              <Flex justify="space-between">
+                <Text color="gray.600">Service fee (5%)</Text>
+                <Text>${price.fee.toFixed(2)}</Text>
+              </Flex>
+              <Divider />
+              <Flex justify="space-between" fontWeight="bold" fontSize="lg">
+                <Text>Total</Text>
+                <Text color="brand.700">${price.total.toFixed(2)}</Text>
+              </Flex>
+            </Stack>
 
             <Button
-              colorScheme="purple"
-              isFullWidth
+              mt={6}
+              w="full"
               size="lg"
+              colorScheme="accent"
+              leftIcon={<FaLock />}
+              onClick={handlePay}
               isLoading={isProcessing}
-              loadingText="Processing"
-              isDisabled={isProcessing}
-              onClick={handleBookSecurely}
+              loadingText="Processing payment…"
+              isDisabled={isProcessing || Boolean(paymentFormError)}
             >
-              Confirm
+              Pay ${price.total.toFixed(2)}
             </Button>
-
-            <p className="text-xs text-gray-500 text-center mt-2">
-              Your credit card information is encrypted
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
+            <Text mt={2} fontSize="xs" color="gray.400" textAlign="center">
+              By paying you agree that the room is booked for the dates above.
+            </Text>
+          </Box>
+        </Box>
+      </Grid>
+    </Box>
   );
 }
 

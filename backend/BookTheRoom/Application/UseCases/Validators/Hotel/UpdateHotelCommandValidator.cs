@@ -22,9 +22,7 @@ namespace Application.UseCases.Validators.Hotel
                 .InclusiveBetween(1, 5)
                     .WithMessage("The rating must be between 1 and 5.");
 
-            RuleFor(c => c.Request.Images)
-                .Must(images => images == null || images.Count <= 20)
-                    .WithMessage("The number of images must not exceed 10.");
+            this.AddCoordinatesRules(c => c.Request.Latitude, c => c.Request.Longitude);
 
             RuleFor(x => x.Request.Images)
                 .Must(images => images == null || images.Count <= 20)

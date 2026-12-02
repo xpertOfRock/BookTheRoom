@@ -20,8 +20,17 @@ export const postComment = async ({description, propertyId, propertyType, userSc
     return response.data;
   } catch (error) {
     console.error(
-      "Error adding a new comment to the current hotel:",
+      "Error adding a new comment:",
       error.response ? error.response.data : error.message
+    );
+    // Rethrow with a readable reason: swallowing the error made a failed review disappear silently.
+    const data = error.response?.data;
+    throw new Error(
+      (typeof data === "string" && data) ||
+        data?.message ||
+        data?.ValidationErrors ||
+        (error.response?.status === 401 ? "Your session has expired. Please log in again." : "") ||
+        "Couldn't post your review. Please try again."
     );
   }
 };

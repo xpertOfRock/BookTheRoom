@@ -1,14 +1,10 @@
 import './App.css';
-import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
+import { BrowserRouter as Router, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { Box, Flex } from '@chakra-ui/react';
 
-import CreateHotelForm from './components/hotel/CreateHotelForm';
-import UpdateHotelForm from './components/hotel/UpdateHotelForm';
 import Hotels from './pages/Hotels/Hotels';
 import HotelDetails from './pages/HotelDetails/HotelDetails';
 import RoomDetails from './pages/RoomDetails/RoomDetails';
-import CreateRoomForm from './components/rooms/CreateRoomForm';
-import UpdateRoomForm from './components/rooms/UpdateRoomForm';
 import Navbar from './components/Navbar'; 
 import Home from './components/Home'; 
 import Apartments from './pages/Apartments/Apartments';
@@ -27,7 +23,23 @@ import Chat from './pages/Chat/Chat';
 import UpdateApartmentForm from './components/apartment/UpdateApartmentForm';
 import Pending from './components/checkout/Pending';
 import NotFound from './pages/NotFound/NotFound';
+import ForgotPassword from './pages/ForgotPassword/ForgotPassword';
 import ScrollToTop from './components/ui/ScrollToTop';
+import AdminLayout from './pages/Admin/AdminLayout';
+import AdminOverview from './pages/Admin/AdminOverview';
+import AdminHotels from './pages/Admin/AdminHotels';
+import AdminHotelRooms from './pages/Admin/AdminHotelRooms';
+
+// Old admin form URLs now open the matching place of the admin panel.
+function LegacyHotelEdit() {
+  const { id } = useParams();
+  return <Navigate to={`/admin/hotels?edit=${id}`} replace />;
+}
+
+function LegacyRooms({ create }) {
+  const { id } = useParams();
+  return <Navigate to={`/admin/hotels/${id}/rooms${create ? '?new=1' : ''}`} replace />;
+}
 
 function App() {
   return (
@@ -42,12 +54,17 @@ function App() {
             <Route path="/" element={<Home />} />
             <Route path="/hotels" element={<Hotels />} />
             <Route path="/hotels/:id" element={<HotelDetails />} />
-            <Route path="/admin/hotels/create" element={<CreateHotelForm />} />
-            <Route path="/admin/hotels/update/:id" element={<UpdateHotelForm />} />
-
             <Route path="/hotels/:id/room/:number" element={<RoomDetails />} />
-            <Route path="/admin/hotels/:id/rooms/create" element={<CreateRoomForm />} />
-            <Route path="/admin/hotels/:id/rooms/update/:number" element={<UpdateRoomForm />} />
+
+            <Route path="/admin" element={<AdminLayout />}>
+              <Route index element={<AdminOverview />} />
+              <Route path="hotels" element={<AdminHotels />} />
+              <Route path="hotels/:id/rooms" element={<AdminHotelRooms />} />
+              <Route path="hotels/create" element={<Navigate to="/admin/hotels?new=1" replace />} />
+              <Route path="hotels/update/:id" element={<LegacyHotelEdit />} />
+              <Route path="hotels/:id/rooms/create" element={<LegacyRooms create />} />
+              <Route path="hotels/:id/rooms/update/:number" element={<LegacyRooms />} />
+            </Route>
 
             <Route path="/apartments" element={<Apartments />} />
             <Route path="/apartments/:id" element={<ApartmentDetails />} />
@@ -66,6 +83,7 @@ function App() {
             <Route path="/support" element={<Support />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Box>

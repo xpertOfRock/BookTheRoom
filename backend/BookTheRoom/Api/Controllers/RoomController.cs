@@ -1,4 +1,6 @@
 ﻿using Api.Contracts.Room;
+using Core.Enums;
+using Core.TasksResults;
 using Application.UseCases.Commands.Room;
 using Application.UseCases.Queries.Room;
 
@@ -38,6 +40,31 @@ namespace Api.Controllers
                 r.Category
                 )
             ).ToList();
+            return Ok(new GetRoomsResponse(roomsDTO));
+        }
+
+        // Admin panel: ALL rooms (the public list needs dates and hides booked rooms).
+        // The literal "admin" segment takes precedence over the "{hotelId}/{number}" template.
+        [HttpGet("admin")]
+        [Authorize(Roles = UserRole.Admin)]
+        [EnableRateLimiting("SlidingGet")]
+        public async Task<IActionResult> GetAllForAdmin([FromQuery] int? hotelId)
+        {
+            var rooms = await _sender.Send(new GetRoomsQuery());
+
+            var roomsDTO = rooms
+                .Where(r => hotelId is null || r.HotelId == hotelId)
+                .OrderBy(r => r.HotelId)
+                .ThenBy(r => r.Number)
+                .Select(r => new RoomsDTO(
+                    r.HotelId,
+                    r.Name,
+                    r.Number,
+                    r.Price,
+                    r.Images != null && r.Images.Any() ? r.Images.First() : "No Image",
+                    r.Category))
+                .ToList();
+
             return Ok(new GetRoomsResponse(roomsDTO));
         }
 
@@ -158,6 +185,9 @@ namespace Api.Controllers
         public async Task<IActionResult> Delete(int hotelId, int number)
         {
             var result = await _sender.Send(new DeleteRoomCommand(hotelId, number));
+
+            // 409 when the hotel/room still has active bookings.
+            if (result is Fail { Status: ErrorStatuses.ConflictError }) return Conflict(result);
 
             return result.IsSuccess ? Ok(result) : BadRequest(result);
         }

@@ -1,58 +1,73 @@
-import { Box, Flex, Text, Heading, Spacer, useColorModeValue } from "@chakra-ui/react";
-import { StarIcon } from "@chakra-ui/icons";
+import { useState } from "react";
+import { Avatar, Badge, Box, Button, Flex, HStack, Icon, Text, Tooltip } from "@chakra-ui/react";
+import { FaStar } from "react-icons/fa";
+import { scoreColor, scoreLabel, timeAgo } from "./scoreLabels";
 
+const LONG_REVIEW = 280;
+
+/** One review: author, relative date, 1–10 score with a word label and expandable text. */
 function Comment({ username, description, createdAt, isCurrentUser, userScore }) {
-  const meBg = useColorModeValue("purple.100", "purple.700");
-  const notMeBg = useColorModeValue("white", "gray.700");
-
-  const bg = isCurrentUser ? meBg : notMeBg;
-
-  const borderColor = useColorModeValue("indigo.300", "indigo.600");
-  const textColor = useColorModeValue("gray.800", "gray.200");
-  const dateColor = useColorModeValue("gray.500", "gray.400");
-  const scoreColor = "yellow.400";
-
-  const formatDate = (dateStr) => {
-    const d = new Date(dateStr);
-    const day = String(d.getDate()).padStart(2, "0");
-    const month = String(d.getMonth() + 1).padStart(2, "0");
-    const year = d.getFullYear();
-    const hours = String(d.getHours()).padStart(2, "0");
-    const minutes = String(d.getMinutes()).padStart(2, "0");
-    return `${day}.${month}.${year} ${hours}:${minutes}`;
-  };
+  const [expanded, setExpanded] = useState(false);
+  const isLong = (description?.length ?? 0) > LONG_REVIEW;
+  const hasScore = userScore !== undefined && userScore !== null && userScore > 0;
 
   return (
     <Box
       p={4}
-      bg={bg}
-      borderRadius="md"
-      borderWidth={isCurrentUser ? 0 : 2}
-      borderColor={borderColor}
-      boxShadow="md"
+      borderRadius="xl"
+      borderWidth="1px"
+      borderColor={isCurrentUser ? "brand.200" : "gray.100"}
+      bg={isCurrentUser ? "brand.50" : "white"}
     >
-      <Flex align="center" mb={2}>
-        <Heading size="md" color={textColor} fontWeight="bold">
-          {username}
-        </Heading>
-
-        {userScore !== undefined && userScore !== null && userScore > 0 && (
-          <Flex align="center" ml={3} color={scoreColor} fontWeight="semibold" fontSize="md" userSelect="none">
-            <StarIcon mr={1} />
-            {userScore.toFixed(1)}
-          </Flex>
+      <Flex align="center" gap={3} mb={2}>
+        <Avatar size="sm" name={username} />
+        <Box flex="1" minW={0}>
+          <HStack spacing={2}>
+            <Text fontWeight="semibold" noOfLines={1}>
+              {username}
+            </Text>
+            {isCurrentUser && (
+              <Badge colorScheme="brand" borderRadius="full" px={2} textTransform="none">
+                You
+              </Badge>
+            )}
+          </HStack>
+          <Tooltip label={new Date(createdAt).toLocaleString("en-US")} hasArrow openDelay={400}>
+            <Text fontSize="xs" color="gray.500" w="fit-content">
+              {timeAgo(createdAt)}
+            </Text>
+          </Tooltip>
+        </Box>
+        {hasScore && (
+          <HStack
+            spacing={1}
+            px={2}
+            py={1}
+            borderRadius="lg"
+            bg={`${scoreColor(userScore)}.50`}
+            color={`${scoreColor(userScore)}.700`}
+            flexShrink={0}
+            aria-label={`Score ${userScore} of 10`}
+          >
+            <Icon as={FaStar} boxSize={3} color="accent.400" />
+            <Text fontWeight="bold" fontSize="sm">
+              {userScore}/10
+            </Text>
+            <Text fontSize="xs" display={{ base: "none", sm: "block" }}>
+              · {scoreLabel(userScore)}
+            </Text>
+          </HStack>
         )}
-
-        <Spacer />
-
-        <Text fontSize="sm" color={dateColor} whiteSpace="nowrap" userSelect="none">
-          {formatDate(createdAt)}
-        </Text>
       </Flex>
 
-      <Text color={textColor} whiteSpace="pre-wrap">
+      <Text color="gray.700" whiteSpace="pre-wrap" wordBreak="break-word" noOfLines={isLong && !expanded ? 4 : undefined}>
         {description}
       </Text>
+      {isLong && (
+        <Button variant="link" size="sm" mt={1} onClick={() => setExpanded((v) => !v)}>
+          {expanded ? "Show less" : "Read more"}
+        </Button>
+      )}
     </Box>
   );
 }

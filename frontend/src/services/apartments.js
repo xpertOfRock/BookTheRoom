@@ -114,3 +114,30 @@ export const deleteApartment = async(id) => {
       console.error(error);
   }
 };
+// Create / update returning { ok, data } or { ok: false, message } so the form can show
+// the server's reason (validation errors used to be swallowed by postApartment/putApartment).
+const apartmentError = (error) => {
+  const data = error.response?.data;
+  if (!error.response) return "The server is not responding. Check your connection.";
+  if (error.response.status === 401) return "Your session has expired. Please log in again.";
+  if (typeof data === "string" && data) return data;
+  if (data?.errors && typeof data.errors === "object" && !Array.isArray(data.errors)) {
+    return Object.values(data.errors).flat().join(" ");
+  }
+  return data?.message || data?.ValidationErrors || data?.detail || "Something went wrong.";
+};
+
+export const saveApartment = async (id, formData) => {
+  try {
+    const config = {
+      headers: { "Content-Type": "multipart/form-data", Authorization: `Bearer ${getCurrentToken()}` },
+    };
+    const response = id
+      ? await axios.put(`${API_URL}/${id}`, formData, config)
+      : await axios.post(API_URL, formData, config);
+    return { ok: true, data: response.data };
+  } catch (error) {
+    console.error(error);
+    return { ok: false, message: apartmentError(error) };
+  }
+};

@@ -1,6 +1,8 @@
 ﻿using Application.ExternalServices;
 using Infrastructure.Caching;
+using Infrastructure.ExternalServices.Geocoding;
 using Infrastructure.Identity;
+using Infrastructure.Services;
 using Infrastructure.Data.BackgroundServices;
 using Infrastructure.Data.BackgroundServices.Services;
 using Infrastructure.Data.Repositories;
@@ -26,6 +28,13 @@ namespace Infrastructure.DependencyInjection
 
             services.AddSingleton<ICacheService, DistributedCacheService>();
             services.AddScoped<IAuthService, AuthService>();
+            services.AddSingleton(TimeProvider.System);
+            services.AddSingleton<IOtpService, OtpService>();
+
+            // Maps: both providers are registered, AddressService picks one from Geocoding:Provider.
+            services.AddHttpClient<NominatimGeocodingProvider>(c => c.Timeout = TimeSpan.FromSeconds(10));
+            services.AddHttpClient<GoogleGeocodingProvider>(c => c.Timeout = TimeSpan.FromSeconds(10));
+            services.AddScoped<IAddressService, AddressService>();
 
             services.AddScoped<IOrderStatusUpdaterService, OrderStatusUpdaterService>();
             services.AddHostedService<OrderStatusUpdaterBackgroundService>();

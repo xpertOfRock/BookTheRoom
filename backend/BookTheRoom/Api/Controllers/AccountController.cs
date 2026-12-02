@@ -113,14 +113,61 @@ namespace Api.Controllers
             return Ok(new { token = result.Value!.Token, refreshToken = result.Value.RefreshToken });
         }
 
+        // Password reset: e-mail -> one-time code -> reset token -> new password.
+
+        [HttpPost("password/forgot")]
+        [EnableRateLimiting("SlidingModify")]
+        public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request, CancellationToken cancellationToken)
+        {
+            var result = await authService.RequestPasswordResetAsync(request.Email, cancellationToken);
+
+            if (!result.IsSuccess) return ToErrorResponse(result);
+
+            // Same answer whether the account exists or not.
+            return Ok(new
+            {
+                message = "If an account with this e-mail exists, we've sent a 6-digit code to it.",
+                resendAfterSeconds = result.Value!.ResendAfterSeconds
+            });
+        }
+
+        [HttpPost("password/verify-code")]
+        [EnableRateLimiting("SlidingModify")]
+        public async Task<IActionResult> VerifyResetCode([FromBody] VerifyResetCodeRequest request, CancellationToken cancellationToken)
+        {
+            var result = await authService.VerifyPasswordResetCodeAsync(request.Email, request.Code, cancellationToken);
+
+            if (!result.IsSuccess) return ToErrorResponse(result);
+
+            return Ok(new { resetToken = result.Value });
+        }
+
+        [HttpPost("password/reset")]
+        [EnableRateLimiting("SlidingModify")]
+        public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request, CancellationToken cancellationToken)
+        {
+            var result = await authService.ResetPasswordAsync(request.Email, request.ResetToken, request.NewPassword, cancellationToken);
+
+            if (!result.IsSuccess) return ToErrorResponse(result);
+
+            return Ok(new { message = "Your password has been changed. You can log in now." });
+        }
+
         private IActionResult ToErrorResponse<T>(AuthResult<T> result)
         {
-            var body = new { message = result.Error, errors = result.Errors };
+            var body = new
+            {
+                message = result.Error,
+                errors = result.Errors,
+                retryAfterSeconds = result.RetryAfterSeconds,
+                attemptsLeft = result.AttemptsLeft
+            };
 
             return result.ErrorType switch
             {
                 AuthErrorType.NotFound => NotFound(body),
                 AuthErrorType.Unauthorized => Unauthorized(body),
+                AuthErrorType.TooManyRequests => StatusCode(StatusCodes.Status429TooManyRequests, body),
                 _ => BadRequest(body)
             };
         }

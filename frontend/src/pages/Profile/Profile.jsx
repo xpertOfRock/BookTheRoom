@@ -81,7 +81,7 @@ function Profile() {
   const [comments, commentsLoading] = usePagedList(getUserComments, commentFilter);
   const [apartments, apartmentsLoading] = usePagedList(fetchUserApartments, aptFilter);
 
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to="/login" replace state={{ from: "/profile" }} />;
 
   const handleSave = async (formData) => {
     const data = new FormData();

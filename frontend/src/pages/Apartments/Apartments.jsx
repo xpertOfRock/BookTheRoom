@@ -31,6 +31,8 @@ function Apartments() {
 
   const [apartments, setApartments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const debouncedSearch = useDebounce(search);
   // Price inputs also change on every keystroke.
@@ -39,16 +41,22 @@ function Apartments() {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setLoadError(false);
 
+    // fetchApartments returns undefined when the request failed (it logs the error itself).
     fetchApartments({ search: debouncedSearch, sortItem, sortOrder, itemsCount, ...debouncedFilter })
-      .then((response) => !cancelled && setApartments(response || []))
-      .catch(() => !cancelled && setApartments([]))
+      .then((response) => {
+        if (cancelled) return;
+        setApartments(response || []);
+        setLoadError(response === undefined);
+      })
+      .catch(() => !cancelled && setLoadError(true))
       .finally(() => !cancelled && setLoading(false));
 
     return () => {
       cancelled = true;
     };
-  }, [debouncedSearch, sortItem, sortOrder, itemsCount, debouncedFilter]);
+  }, [debouncedSearch, sortItem, sortOrder, itemsCount, debouncedFilter, reloadKey]);
 
   const activeFilters = [
     ...filterBy.countries.map((c) => ({
@@ -99,6 +107,8 @@ function Apartments() {
       activeFilters={activeFilters}
       onResetFilters={resetFilters}
       loading={loading}
+      loadError={loadError}
+      onRetry={() => setReloadKey((k) => k + 1)}
       itemCount={visibleApartments.length}
       emptyTitle="No apartments match your search"
     >

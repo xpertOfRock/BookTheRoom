@@ -307,6 +307,38 @@ namespace Tests.IntegrationTests
         }
 
         [Fact]
+        public async Task CountActiveBookings_CountsOnlyRoomHoldingStatuses()
+        {
+            var (hotel, room) = await SeedHotelAndRoomAsync();
+            var start = DateTime.UtcNow.Date.AddDays(120);
+
+            await using (var ctx = _fixture.CreateContext())
+            {
+                Order Make(int nightOffset, OrderStatus status, int roomNumber)
+                {
+                    var o = BuildOrder(hotel.Id, roomNumber, start.AddDays(nightOffset * 3), start.AddDays(nightOffset * 3 + 2));
+                    o.Status = status;
+                    return o;
+                }
+
+                ctx.Orders.AddRange(
+                    Make(0, OrderStatus.Awaiting, room.Number),
+                    Make(1, OrderStatus.PendingPayment, room.Number),
+                    Make(2, OrderStatus.Closed, room.Number),
+                    Make(3, OrderStatus.Completed, room.Number),
+                    Make(4, OrderStatus.Active, 202)); // another room of the same hotel
+                await ctx.SaveChangesAsync();
+            }
+
+            await using var readCtx = _fixture.CreateContext();
+            var repo = new OrderRepository(readCtx);
+
+            Assert.Equal(3, await repo.CountActiveBookings(hotel.Id));
+            Assert.Equal(2, await repo.CountActiveBookings(hotel.Id, room.Number));
+            Assert.Equal(0, await repo.CountActiveBookings(hotel.Id, 999));
+        }
+
+        [Fact]
         public async Task GetStalePendingPayments_ReturnsOnlyOldPendingOrders()
         {
             var (hotel, room) = await SeedHotelAndRoomAsync();

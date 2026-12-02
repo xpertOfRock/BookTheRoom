@@ -38,6 +38,35 @@ namespace Tests.ControllersTests
             Images = new List<string> { "https://example.com/img.jpg" }
         };
 
+        [Fact]
+        public async Task GetAllForAdmin_FiltersByHotel_AndSortsByNumber()
+        {
+            var otherHotelRoom = MakeRoom(5);
+            otherHotelRoom.HotelId = 2;
+            _sender.Setup(s => s.Send(It.IsAny<GetRoomsQuery>(), It.IsAny<CancellationToken>()))
+                   .ReturnsAsync(new List<Core.Entities.Room> { MakeRoom(102), otherHotelRoom, MakeRoom(101) });
+
+            var result = await _controller.GetAllForAdmin(hotelId: 1);
+
+            var ok = Assert.IsType<OkObjectResult>(result);
+            var rooms = Assert.IsType<GetRoomsResponse>(ok.Value).Rooms;
+            Assert.Equal(new[] { 101, 102 }, rooms.Select(r => r.Number));
+        }
+
+        [Fact]
+        public async Task GetAllForAdmin_WithoutHotel_ReturnsEveryRoom()
+        {
+            var otherHotelRoom = MakeRoom(5);
+            otherHotelRoom.HotelId = 2;
+            _sender.Setup(s => s.Send(It.IsAny<GetRoomsQuery>(), It.IsAny<CancellationToken>()))
+                   .ReturnsAsync(new List<Core.Entities.Room> { MakeRoom(101), otherHotelRoom });
+
+            var result = await _controller.GetAllForAdmin(hotelId: null);
+
+            var rooms = Assert.IsType<GetRoomsResponse>(Assert.IsType<OkObjectResult>(result).Value).Rooms;
+            Assert.Equal(2, rooms.Count);
+        }
+
         private IFormFile MakeFile(string name = "img.jpg")
         {
             var stream = new MemoryStream();

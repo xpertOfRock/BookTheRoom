@@ -2,10 +2,17 @@
 
 namespace Application.UseCases.Handlers.CommandHandlers.Hotel
 {
-    public class CreateHotelCommandHandler(IUnitOfWork unitOfWork) : ICommandHandler<CreateHotelCommand, IResult>
+    public class CreateHotelCommandHandler(IUnitOfWork unitOfWork, IAddressService addressService)
+        : ICommandHandler<CreateHotelCommand, IResult>
     {
         public async Task<IResult> Handle(CreateHotelCommand command, CancellationToken cancellationToken)
         {
+            // External call, so it runs before the transaction is opened.
+            var address = await HotelAddressResolver.ResolveAsync(
+                addressService, command.Address, command.Latitude, command.Longitude, cancellationToken);
+
+            if (!address.IsValid) return new Fail(address.Error!, ErrorStatuses.ValidationError);
+
             await unitOfWork.BeginTransactionAsync();
 
             try
@@ -18,7 +25,9 @@ namespace Application.UseCases.Handlers.CommandHandlers.Hotel
                         Description = command.Description,
                         Rating = command.Rating,
                         HasPool = command.HasPool,
-                        Address = command.Address,
+                        Address = address.Address!,
+                        Latitude = command.Latitude,
+                        Longitude = command.Longitude,
                         Images = command.Images,
                         Comments = new List<Core.Entities.Comment>()
                     }

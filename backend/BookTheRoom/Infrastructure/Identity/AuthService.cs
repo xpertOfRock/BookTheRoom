@@ -18,8 +18,10 @@ namespace Infrastructure.Identity
         IOptions<JwtSettings> jwtOptions,
         IEmailService emailService,
         IPhotoService photoService,
+        IOtpService otpService,
         ILogger<AuthService> logger) : IAuthService
     {
+        private const string InvalidResetMessage = "The reset link has expired. Please request a new code.";
         private const string TokenProvider = "BookTheRoomWeb";
         private const string RefreshTokenName = "RefreshToken";
         private const string RefreshTokenExpiryName = "RefreshTokenExpiryTime";
@@ -203,6 +205,116 @@ namespace Infrastructure.Identity
 
             return AuthResult<UserDTO>.Success(ToDto(user));
         }
+
+        public async Task<AuthResult<PasswordResetRequested>> RequestPasswordResetAsync(string email, CancellationToken token = default)
+        {
+            if (string.IsNullOrWhiteSpace(email))
+            {
+                return AuthResult<PasswordResetRequested>.Failure("Enter your e-mail.");
+            }
+
+            // A code is issued for ANY address (and the cooldown applies to any address), but it is
+            // only e-mailed if the account exists. So the response never reveals who is registered.
+            var issue = await otpService.IssueAsync(PasswordResetKey(email), token);
+
+            if (!issue.IsIssued)
+            {
+                return AuthResult<PasswordResetRequested>
+                    .Failure($"Please wait {issue.RetryAfterSeconds} s before requesting a new code.", AuthErrorType.TooManyRequests)
+                    .WithRetryAfter(issue.RetryAfterSeconds);
+            }
+
+            var user = await userManager.FindByEmailAsync(email.Trim());
+
+            if (user?.Email is not null)
+            {
+                try
+                {
+                    emailService.SendEmail(
+                        user.Email,
+                        "Your BookTheRoom password reset code",
+                        $"Your code: {issue.Code}\n\n" +
+                        $"It is valid for {(int)Services.OtpService.Lifetime.TotalMinutes} minutes. " +
+                        "If you didn't request a password reset, just ignore this e-mail: your password stays the same.");
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex, "Failed to send password reset code.");
+                    return AuthResult<PasswordResetRequested>.Failure("We couldn't send the e-mail right now. Please try again later.");
+                }
+            }
+
+            return AuthResult<PasswordResetRequested>.Success(new PasswordResetRequested((int)Services.OtpService.ResendCooldown.TotalSeconds));
+        }
+
+        public async Task<AuthResult<string>> VerifyPasswordResetCodeAsync(string email, string code, CancellationToken token = default)
+        {
+            var result = await otpService.VerifyAsync(PasswordResetKey(email), code, token);
+
+            switch (result.Status)
+            {
+                case OtpVerifyStatus.Invalid:
+                    return AuthResult<string>
+                        .Failure($"Wrong code. {result.AttemptsLeft} attempt{(result.AttemptsLeft == 1 ? "" : "s")} left.")
+                        .WithAttemptsLeft(result.AttemptsLeft);
+                case OtpVerifyStatus.TooManyAttempts:
+                    return AuthResult<string>.Failure("Too many wrong attempts. Please request a new code.").WithAttemptsLeft(0);
+                case OtpVerifyStatus.Expired:
+                    return AuthResult<string>.Failure("The code has expired. Please request a new one.").WithAttemptsLeft(0);
+            }
+
+            var user = await userManager.FindByEmailAsync(email.Trim());
+            if (user is null)
+            {
+                return AuthResult<string>.Failure(InvalidResetMessage);
+            }
+
+            // The code is consumed; the next step is authorized by Identity's own reset token
+            // (bound to the user's security stamp, so it stops working once the password changes).
+            return AuthResult<string>.Success(await userManager.GeneratePasswordResetTokenAsync(user));
+        }
+
+        public async Task<AuthResult<bool>> ResetPasswordAsync(string email, string resetToken, string newPassword, CancellationToken token = default)
+        {
+            var user = string.IsNullOrWhiteSpace(email) ? null : await userManager.FindByEmailAsync(email.Trim());
+            if (user is null || string.IsNullOrEmpty(resetToken))
+            {
+                return AuthResult<bool>.Failure(InvalidResetMessage);
+            }
+
+            var result = await userManager.ResetPasswordAsync(user, resetToken, newPassword);
+
+            if (!result.Succeeded)
+            {
+                if (result.Errors.Any(e => e.Code == "InvalidToken"))
+                {
+                    return AuthResult<bool>.Failure(InvalidResetMessage);
+                }
+
+                var errors = result.Errors.Select(e => e.Description).ToList();
+                return AuthResult<bool>.Failure(string.Join(" ", errors), AuthErrorType.Validation, errors);
+            }
+
+            // Sign out everywhere: whoever had the old password must not keep a refresh token.
+            await userManager.RemoveAuthenticationTokenAsync(user, TokenProvider, RefreshTokenName);
+            await userManager.RemoveAuthenticationTokenAsync(user, TokenProvider, RefreshTokenExpiryName);
+
+            try
+            {
+                emailService.SendEmail(
+                    user.Email!,
+                    "Your BookTheRoom password was changed",
+                    "Your password has just been changed. If it wasn't you, reset it again right away and contact our support.");
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Failed to send password changed notification.");
+            }
+
+            return AuthResult<bool>.Success(true);
+        }
+
+        private static string PasswordResetKey(string email) => $"password-reset:{email.Trim().ToUpperInvariant()}";
 
         private async Task DeleteUploadedImage(string? imageUrl)
         {

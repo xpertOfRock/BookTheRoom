@@ -28,22 +28,30 @@ function Hotels() {
 
   const [hotels, setHotels] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const debouncedSearch = useDebounce(search);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    setLoadError(false);
 
+    // fetchHotels returns undefined when the request failed (it logs the error itself).
     fetchHotels({ search: debouncedSearch, sortItem, sortOrder, itemsCount, ...filterBy })
-      .then((response) => !cancelled && setHotels(response || []))
-      .catch(() => !cancelled && setHotels([]))
+      .then((response) => {
+        if (cancelled) return;
+        setHotels(response || []);
+        setLoadError(response === undefined);
+      })
+      .catch(() => !cancelled && setLoadError(true))
       .finally(() => !cancelled && setLoading(false));
 
     // Ignore responses of outdated requests (fast typing / filter clicks).
     return () => {
       cancelled = true;
     };
-  }, [debouncedSearch, sortItem, sortOrder, itemsCount, filterBy]);
+  }, [debouncedSearch, sortItem, sortOrder, itemsCount, filterBy, reloadKey]);
 
   const activeFilters = [
     ...filterBy.countries.map((c) => ({
@@ -83,6 +91,8 @@ function Hotels() {
       activeFilters={activeFilters}
       onResetFilters={resetFilters}
       loading={loading}
+      loadError={loadError}
+      onRetry={() => setReloadKey((k) => k + 1)}
       itemCount={visibleHotels.length}
       emptyTitle="No hotels match your search"
     >

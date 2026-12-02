@@ -149,6 +149,8 @@
                 .SetProperty(h => h.Address.City, request.Address.City)
                 .SetProperty(h => h.Address.Street, request.Address.Street)
                 .SetProperty(h => h.Address.PostalCode, request.Address.PostalCode)
+                .SetProperty(h => h.Latitude, request.Latitude)
+                .SetProperty(h => h.Longitude, request.Longitude)
                 .SetProperty(h => h.HasPool, request.HasPool),
                 token);
 

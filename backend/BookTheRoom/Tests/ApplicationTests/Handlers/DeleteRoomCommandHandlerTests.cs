@@ -11,11 +11,27 @@ namespace Tests.ApplicationTests.Handlers
     {
         private readonly Mock<IUnitOfWork> _unitOfWork = new();
         private readonly Mock<IRoomRepository> _rooms = new();
+        private readonly Mock<IOrderRepository> _orders = new();
+
+        [Fact]
+        public async Task Handle_WhenRoomHasActiveBookings_RefusesWithConflict()
+        {
+            _orders.Setup(o => o.CountActiveBookings(1, 101, It.IsAny<CancellationToken>())).ReturnsAsync(1);
+
+            var result = await _handler.Handle(new DeleteRoomCommand(1, 101), CancellationToken.None);
+
+            var fail = Assert.IsType<Fail>(result);
+            Assert.Equal(Core.Enums.ErrorStatuses.ConflictError, fail.Status);
+            Assert.Contains("1 active booking", fail.Message);
+            _rooms.Verify(r => r.Delete(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+            _unitOfWork.Verify(u => u.CommitAsync(), Times.Never);
+        }
         private readonly DeleteRoomCommandHandler _handler;
 
         public DeleteRoomCommandHandlerTests()
         {
             _unitOfWork.Setup(u => u.Rooms).Returns(_rooms.Object);
+            _unitOfWork.Setup(u => u.Orders).Returns(_orders.Object); // no active bookings by default
             _unitOfWork.Setup(u => u.BeginTransactionAsync(It.IsAny<System.Data.IsolationLevel>()))
                        .Returns(Task.CompletedTask);
             _unitOfWork.Setup(u => u.CommitAsync()).Returns(Task.CompletedTask);

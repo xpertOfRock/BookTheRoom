@@ -1,4 +1,6 @@
 ﻿using Api.Contracts.Hotel;
+using Core.Enums;
+using Core.TasksResults;
 using Application.UseCases.Commands.Hotel;
 using Application.UseCases.Queries.Hotel;
 
@@ -82,8 +84,11 @@ namespace Api.Controllers
                     ? hotel.Images
                     : new List<string> { "" },
 
-                hotel.Comments ?? new List<Comment>()
-                );            
+                hotel.Comments ?? new List<Comment>(),
+
+                hotel.Latitude,
+                hotel.Longitude
+                );
 
             return Ok(hotelDTO);
         }
@@ -118,13 +123,15 @@ namespace Api.Controllers
                 form.Pool,
                 new Address
                 (
-                    form.Country,
-                    form.State,
-                    form.City,
-                    form.Street,
-                    form.PostalCode
+                    form.Country ?? "",
+                    form.State ?? "",
+                    form.City ?? "",
+                    form.Street ?? "",
+                    form.PostalCode ?? ""
                 ),
-                images
+                images,
+                form.Latitude,
+                form.Longitude
             );
 
             var result = await _sender.Send(new CreateHotelCommand(request));
@@ -172,15 +179,17 @@ namespace Api.Controllers
                 form.Pool,
                 new Address
                 (
-                    form.Country,
-                    form.State,
-                    form.City,
-                    form.Street,
-                    form.PostalCode
+                    form.Country ?? "",
+                    form.State ?? "",
+                    form.City ?? "",
+                    form.Street ?? "",
+                    form.PostalCode ?? ""
                 ),
                 images.Any() 
                     ? images 
-                    : null
+                    : null,
+                form.Latitude,
+                form.Longitude
             );            
 
             var result = await _sender.Send(new UpdateHotelCommand(id, request));
@@ -203,6 +212,9 @@ namespace Api.Controllers
         public async Task<IActionResult> Delete(int id)
         {
             var result = await _sender.Send(new DeleteHotelCommand(id));
+
+            // 409 when the hotel/room still has active bookings.
+            if (result is Fail { Status: ErrorStatuses.ConflictError }) return Conflict(result);
 
             return result.IsSuccess ? Ok(result) : BadRequest(result);
         }

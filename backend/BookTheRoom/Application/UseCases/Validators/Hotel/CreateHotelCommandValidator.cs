@@ -23,10 +23,14 @@ namespace Application.UseCases.Validators.Hotel
                 .InclusiveBetween(1, 5)
                 .WithMessage("The rating must be between 1 and 5.");
 
+            // With coordinates, missing address fields are filled from the map by the handler (and validated there).
             RuleFor(c => c.Address)
                 .NotNull()
                     .WithMessage("The address is required.")
-                .SetValidator(new AddressValidator());
+                .SetValidator(new AddressValidator())
+                .When(c => c.Latitude is null || c.Longitude is null);
+
+            this.AddCoordinatesRules(c => c.Latitude, c => c.Longitude);
 
             RuleFor(x => x.Images)
                 .NotNull()

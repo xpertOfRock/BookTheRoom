@@ -37,6 +37,15 @@
                 .ToListAsync(token);
         }
 
+        public Task<int> CountActiveBookings(int hotelId, int? roomNumber = null, CancellationToken token = default)
+        {
+            return context.Orders.CountAsync(
+                o => o.HotelId == hotelId &&
+                     (roomNumber == null || o.RoomNumber == roomNumber) &&
+                     OrderStatuses.HoldingRoom.Contains(o.Status),
+                token);
+        }
+
         public async Task<List<Order>> GetStalePendingPayments(DateTimeOffset createdBefore, CancellationToken token = default)
         {
             return await context.Orders

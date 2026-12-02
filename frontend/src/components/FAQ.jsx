@@ -1,58 +1,170 @@
+import { useState } from "react";
+import { Link as RouterLink } from "react-router-dom";
 import {
-  Box,
-  Heading,
   Accordion,
-  AccordionItem,
   AccordionButton,
-  AccordionPanel,
   AccordionIcon,
+  AccordionItem,
+  AccordionPanel,
+  Box,
+  Button,
   Container,
+  Flex,
+  Heading,
+  Input,
+  InputGroup,
+  InputLeftElement,
+  Stack,
+  Text,
+  Wrap,
+  WrapItem,
 } from "@chakra-ui/react";
+import { FaSearch } from "react-icons/fa";
+import EmptyState from "./ui/EmptyState";
 
-const faqs = [
+// Answers describe how the site actually works (card payments via Braintree, chat with hosts, OTP reset).
+const FAQS = [
   {
-    question: "How do I book a room?",
+    topic: "Booking",
+    question: "How do I book a hotel room?",
     answer:
-      "Simply browse available apartments or hotels, select dates, and confirm your booking with secure payment.",
+      "Open a hotel, choose your dates in “Available rooms”, pick a room and press “Book this room”. On the next step enter your details, add meals or minibar if you like, and pay by card.",
   },
   {
-    question: "Can I cancel my booking?",
+    topic: "Booking",
+    question: "How do apartments work?",
     answer:
-      "Yes, cancellations are possible depending on the property's cancellation policy. Visit support page for detail information.",
+      "Apartments are listed by private hosts. Use “Message the host” on the apartment page to agree on dates and details directly in the chat.",
   },
   {
-    question: "What payment methods are accepted?",
-    answer: "We accept all major credit cards, PayPal, and other secure payment options.",
+    topic: "Booking",
+    question: "Where can I see my bookings?",
+    answer: "In your profile, on the “Bookings” tab. Each booking shows its dates, status and price.",
   },
   {
+    topic: "Payments",
+    question: "Which payment methods are accepted?",
+    answer:
+      "Bank cards (Visa, Mastercard and other major cards). Payments are processed by Braintree; we never see or store your card details.",
+  },
+  {
+    topic: "Payments",
+    question: "The page said “We’re confirming your payment”. What does it mean?",
+    answer:
+      "The bank didn’t answer in time, so the payment status is unknown for a moment. Don’t pay again: within about 15–20 minutes the booking is either confirmed or released, and you get an e-mail either way.",
+  },
+  {
+    topic: "Payments",
+    question: "Can I cancel and get a refund?",
+    answer:
+      "Refunds are available if you cancel at least 3 days before the check-in date. Contact support with your order number to start a refund.",
+  },
+  {
+    topic: "Account",
+    question: "I forgot my password.",
+    answer:
+      "On the log in page press “Forgot password?”, enter your e-mail and type the 6-digit code we send you. Then choose a new password.",
+  },
+  {
+    topic: "Account",
+    question: "How do I list my own apartment?",
+    answer: "Log in and press “List your apartment”. Listing is free; guests will contact you through the chat.",
+  },
+  {
+    topic: "Account",
     question: "Is my personal data secure?",
     answer:
-      "Absolutely. We use industry-standard encryption to protect your information.",
+      "Yes. Connections are encrypted, passwords are stored only as hashes and card data never reaches our servers.",
   },
 ];
 
-function FAQ() {
-  return (
-    <Container maxW="container.md" py={10}>
-      <Heading as="h2" size="xl" mb={6} color="purple.700" textAlign="center">
-        Frequently Asked Questions
-      </Heading>
+const TOPICS = ["All", ...new Set(FAQS.map((f) => f.topic))];
 
-      <Accordion allowMultiple>
-        {faqs.map(({ question, answer }, idx) => (
-          <AccordionItem key={idx} borderColor="purple.300" borderWidth="1px" mb={3} borderRadius="md">
-            <AccordionButton _expanded={{ bg: "purple.600", color: "white" }} borderRadius="md" py={4}>
-              <Box flex="1" textAlign="left" fontWeight="semibold" fontSize="lg">
-                {question}
-              </Box>
-              <AccordionIcon />
-            </AccordionButton>
-            <AccordionPanel pb={4} fontSize="md" color="gray.700">
-              {answer}
-            </AccordionPanel>
-          </AccordionItem>
+function FAQ() {
+  const [query, setQuery] = useState("");
+  const [topic, setTopic] = useState("All");
+
+  const q = query.trim().toLowerCase();
+  const visible = FAQS.filter(
+    (f) => (topic === "All" || f.topic === topic) && (!q || `${f.question} ${f.answer}`.toLowerCase().includes(q))
+  );
+
+  return (
+    <Container maxW="3xl" py={{ base: 8, md: 14 }}>
+      <Stack spacing={2} textAlign="center" mb={8}>
+        <Text color="accent.500" fontWeight="bold" textTransform="uppercase" fontSize="sm" letterSpacing="wider">
+          Help center
+        </Text>
+        <Heading size="xl">Frequently asked questions</Heading>
+      </Stack>
+
+      <InputGroup size="lg" mb={4}>
+        <InputLeftElement pointerEvents="none" color="gray.400">
+          <FaSearch />
+        </InputLeftElement>
+        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search questions" bg="white" boxShadow="card" border="none" />
+      </InputGroup>
+
+      <Wrap spacing={2} mb={6}>
+        {TOPICS.map((t) => (
+          <WrapItem key={t}>
+            <Button size="sm" borderRadius="full" variant={topic === t ? "solid" : "outline"} onClick={() => setTopic(t)}>
+              {t}
+            </Button>
+          </WrapItem>
         ))}
-      </Accordion>
+      </Wrap>
+
+      {visible.length === 0 ? (
+        <EmptyState
+          title="No questions match"
+          description="Try other words or ask our support team."
+          actionLabel="Clear search"
+          onAction={() => {
+            setQuery("");
+            setTopic("All");
+          }}
+        />
+      ) : (
+        <Accordion allowToggle defaultIndex={q ? [0] : undefined} key={`${topic}-${q}`}>
+          <Stack spacing={3}>
+            {visible.map((f) => (
+              <AccordionItem key={f.question} border="none" bg="white" borderRadius="xl" boxShadow="card" overflow="hidden">
+                <AccordionButton py={4} px={5} _expanded={{ color: "brand.700" }}>
+                  <Box flex="1" textAlign="left" fontWeight="semibold">
+                    {f.question}
+                  </Box>
+                  <AccordionIcon />
+                </AccordionButton>
+                <AccordionPanel pb={5} px={5} color="gray.600">
+                  {f.answer}
+                </AccordionPanel>
+              </AccordionItem>
+            ))}
+          </Stack>
+        </Accordion>
+      )}
+
+      <Flex
+        mt={10}
+        p={6}
+        borderRadius="2xl"
+        bg="brand.50"
+        direction={{ base: "column", sm: "row" }}
+        align="center"
+        justify="space-between"
+        gap={4}
+      >
+        <Box>
+          <Text fontWeight="bold">Didn’t find an answer?</Text>
+          <Text color="gray.600" fontSize="sm">
+            Our support team will help you.
+          </Text>
+        </Box>
+        <Button as={RouterLink} to="/support">
+          Contact support
+        </Button>
+      </Flex>
     </Container>
   );
 }

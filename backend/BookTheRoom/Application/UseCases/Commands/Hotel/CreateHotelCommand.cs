@@ -11,6 +11,10 @@ namespace Application.UseCases.Commands.Hotel
 
         public Address Address { get; set; }
         public List<string>? Images { get; set; }
+
+        public double? Latitude { get; set; }
+        public double? Longitude { get; set; }
+
         public CreateHotelCommand(CreateHotelRequest request)
         {
             Name = request.Name;
@@ -19,7 +23,8 @@ namespace Application.UseCases.Commands.Hotel
             HasPool = request.Pool;
             Address = request.Address;
             Images = request.Images;
+            Latitude = request.Latitude;
+            Longitude = request.Longitude;
         }
     }
 }
-

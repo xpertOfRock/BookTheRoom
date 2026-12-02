@@ -15,6 +15,17 @@ namespace Application.UseCases.Handlers.CommandHandlers.Room
                 // Throws EntityNotFoundException if the room does not exist.
                 var room = (await unitOfWork.Rooms.GetById(command.HotelId, command.Number, cancellationToken))!;
 
+                // Guests with upcoming or current stays in this room would lose their booking.
+                var activeBookings = await unitOfWork.Orders.CountActiveBookings(command.HotelId, command.Number, cancellationToken);
+                if (activeBookings > 0)
+                {
+                    await unitOfWork.RollbackAsync();
+                    return new Fail(
+                        $"Room №{command.Number} has {activeBookings} active booking{(activeBookings == 1 ? "" : "s")} " +
+                        "(upcoming, current or awaiting payment). It can be deleted after they are completed or cancelled.",
+                        ErrorStatuses.ConflictError);
+                }
+
                 var result = await unitOfWork.Rooms.Delete(command.HotelId, command.Number, cancellationToken);
 
                 if (!result.IsSuccess)

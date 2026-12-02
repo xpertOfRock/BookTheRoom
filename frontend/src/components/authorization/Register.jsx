@@ -1,177 +1,165 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { register } from '../../services/auth';
-import InputMask from 'react-input-mask';
+import { useState } from "react";
+import { Link as RouterLink, useNavigate } from "react-router-dom";
+import InputMask from "react-input-mask";
 import {
-  Box,
+  Alert,
+  AlertIcon,
   Button,
+  FormControl,
+  FormErrorMessage,
+  FormLabel,
   Input,
-  Grid,
-  VStack,
-  Heading,
+  Link,
+  SimpleGrid,
+  Stack,
   Text,
-  Center,
-  Image,
-  useColorModeValue,
-} from '@chakra-ui/react';
+} from "@chakra-ui/react";
+import { register, USER_UPDATED_EVENT } from "../../services/auth";
+import AuthLayout from "./AuthLayout";
+import PasswordInput, { PasswordStrengthMeter } from "../ui/PasswordInput";
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_PASSWORD = 5; // backend Identity policy (RequiredLength = 5)
+
+const validate = (d) => ({
+  firstName: !d.firstName.trim() && "Enter your first name",
+  lastName: !d.lastName.trim() && "Enter your last name",
+  email: !EMAIL_RE.test(d.email.trim()) && "Enter a valid e-mail",
+  username:
+    (d.username.trim().length < 3 && "At least 3 characters") ||
+    (/\s/.test(d.username) && "No spaces, please"),
+  phoneNumber: d.phoneNumber.replace(/\D/g, "").length < 12 && "Enter the full phone number",
+  birthdate:
+    (!d.birthdate && "Enter your birth date") ||
+    (new Date(d.birthdate) > new Date() && "Birth date can’t be in the future"),
+  password: d.password.length < MIN_PASSWORD && `At least ${MIN_PASSWORD} characters`,
+  confirm: d.confirm !== d.password && "Passwords don’t match",
+});
 
 function Register() {
-  const [userData, setUserData] = useState({
-    firstName: '',
-    lastName: '',
-    email: '',
-    username: '',
-    phoneNumber: '',
-    birthdate: '',
-    password: '',
-  });
-  const [error, setError] = useState('');
   const navigate = useNavigate();
+  const [data, setData] = useState({
+    firstName: "",
+    lastName: "",
+    email: "",
+    username: "",
+    phoneNumber: "",
+    birthdate: "",
+    password: "",
+    confirm: "",
+  });
+  const [touched, setTouched] = useState({});
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleChange = e => {
-    const { name, value } = e.target;
-    setUserData(prev => ({ ...prev, [name]: value }));
-  };
+  const errors = validate(data);
+  const hasErrors = Object.values(errors).some(Boolean);
 
-  const handleRegister = async () => {
+  const field = (name) => ({
+    name,
+    value: data[name],
+    onChange: (e) => setData((d) => ({ ...d, [name]: e.target.value })),
+    onBlur: () => setTouched((t) => ({ ...t, [name]: true })),
+  });
+  const invalid = (name) => Boolean(touched[name] && errors[name]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (hasErrors) {
+      setTouched(Object.fromEntries(Object.keys(data).map((k) => [k, true])));
+      return;
+    }
+
+    setLoading(true);
+    setError("");
     try {
-      await register(userData);
-      navigate('/');
-      window.location.reload();
+      const { confirm, ...payload } = data;
+      await register({ ...payload, email: payload.email.trim(), username: payload.username.trim() });
+      window.dispatchEvent(new Event(USER_UPDATED_EVENT));
+      navigate("/", { replace: true });
     } catch (err) {
-      setError(err.response?.data?.message || 'Registration failed. Please try again.');
+      // auth.register throws an Error with the server's message (e.g. "Email is already registered.").
+      setError(err.message || "Registration failed. Please try again.");
+    } finally {
+      setLoading(false);
     }
   };
 
-  const pageBg = useColorModeValue('gray.50', 'gray.800');
-  const formBg = 'white';
-  const inputBg = useColorModeValue('gray.100', 'gray.700');
-  const inputHoverBg = useColorModeValue('purple.50', 'purple.600');
-  const inputColor = useColorModeValue('gray.900', 'white');
-
   return (
-    <Center minH="100vh" bg={pageBg} p={4}>
-      <Box
-        maxW={{ base: '90%', md: '800px' }}
-        w="full"
-        bg={formBg}
-        borderRadius="25px"
-        boxShadow="xl"
-        overflow="hidden"
-      >
-        <Grid templateColumns={{ base: '1fr', md: '1fr 1fr' }}>
-          <Box p={{ base: 6, md: 10 }}>
-            <Heading mb={4} fontSize="2xl" color="purple.600">
-              Create Your Account
-            </Heading>
-            {error && (
-              <Text mb={4} color="red.400" fontWeight="semibold">
-                {error}
-              </Text>
-            )}
-            <VStack spacing={4} align="stretch">
-              <Input
-                placeholder="First Name"
-                name="firstName"
-                value={userData.firstName}
-                onChange={handleChange}
-                bg={inputBg}
-                color={inputColor}
-                borderRadius="md"
-                _hover={{ bg: inputHoverBg }}
-              />
-              <Input
-                placeholder="Last Name"
-                name="lastName"
-                value={userData.lastName}
-                onChange={handleChange}
-                bg={inputBg}
-                color={inputColor}
-                borderRadius="md"
-                _hover={{ bg: inputHoverBg }}
-              />
-              <Input
-                placeholder="Email"
-                name="email"
-                type="email"
-                value={userData.email}
-                onChange={handleChange}
-                bg={inputBg}
-                color={inputColor}
-                borderRadius="md"
-                _hover={{ bg: inputHoverBg }}
-              />
-              <Input
-                placeholder="Username"
-                name="username"
-                value={userData.username}
-                onChange={handleChange}
-                bg={inputBg}
-                color={inputColor}
-                borderRadius="md"
-                _hover={{ bg: inputHoverBg }}
-              />
-              <InputMask mask="+38 (999) 999-99-99" value={userData.phoneNumber} onChange={handleChange}>
-                {inputProps => (
-                  <Input
-                    {...inputProps}
-                    placeholder="Phone Number"
-                    name="phoneNumber"
-                    bg={inputBg}
-                    color={inputColor}
-                    borderRadius="md"
-                    _hover={{ bg: inputHoverBg }}
-                  />
-                )}
-              </InputMask>
-              <Input
-                placeholder="Birthdate"
-                name="birthdate"
-                type="date"
-                value={userData.birthdate}
-                onChange={handleChange}
-                bg={inputBg}
-                color={inputColor}
-                borderRadius="md"
-                _hover={{ bg: inputHoverBg }}
-              />
-              <Input
-                placeholder="Password"
-                name="password"
-                type="password"
-                maxLength={20}
-                value={userData.password}
-                onChange={handleChange}
-                bg={inputBg}
-                color={inputColor}
-                borderRadius="md"
-                _hover={{ bg: inputHoverBg }}
-              />
-              <Button
-                w="full"
-                mt={2}
-                bgGradient="linear(to-r, purple.400, purple.500)"
-                color="white"
-                _hover={{ bgGradient: 'linear(to-r, purple.500, purple.400)' }}
-                borderRadius="md"
-                onClick={handleRegister}
-              >
-                Register
-              </Button>
-            </VStack>
-          </Box>
-          <Box display={{ base: 'none', md: 'block' }}>
-            <Image
-              src="https://mdbcdn.b-cdn.net/img/Photos/new-templates/bootstrap-registration/draw1.webp"
-              alt="Registration Illustration"
-              objectFit="cover"
-              h="100%"
-              w="100%"
-            />
-          </Box>
-        </Grid>
-      </Box>
-    </Center>
+    <AuthLayout title="Create your account" subtitle="It takes a minute. You can book right after.">
+      <Stack as="form" spacing={4} onSubmit={handleSubmit} noValidate>
+        <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={4}>
+          <FormControl isRequired isInvalid={invalid("firstName")}>
+            <FormLabel fontSize="sm">First name</FormLabel>
+            <Input {...field("firstName")} autoComplete="given-name" autoFocus />
+            <FormErrorMessage>{errors.firstName}</FormErrorMessage>
+          </FormControl>
+          <FormControl isRequired isInvalid={invalid("lastName")}>
+            <FormLabel fontSize="sm">Last name</FormLabel>
+            <Input {...field("lastName")} autoComplete="family-name" />
+            <FormErrorMessage>{errors.lastName}</FormErrorMessage>
+          </FormControl>
+        </SimpleGrid>
+
+        <FormControl isRequired isInvalid={invalid("email")}>
+          <FormLabel fontSize="sm">E-mail</FormLabel>
+          <Input {...field("email")} type="email" autoComplete="email" />
+          <FormErrorMessage>{errors.email}</FormErrorMessage>
+        </FormControl>
+
+        <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={4}>
+          <FormControl isRequired isInvalid={invalid("username")}>
+            <FormLabel fontSize="sm">Username</FormLabel>
+            <Input {...field("username")} autoComplete="username" />
+            <FormErrorMessage>{errors.username}</FormErrorMessage>
+          </FormControl>
+          <FormControl isRequired isInvalid={invalid("birthdate")}>
+            <FormLabel fontSize="sm">Birth date</FormLabel>
+            <Input {...field("birthdate")} type="date" max={new Date().toISOString().split("T")[0]} />
+            <FormErrorMessage>{errors.birthdate}</FormErrorMessage>
+          </FormControl>
+        </SimpleGrid>
+
+        <FormControl isRequired isInvalid={invalid("phoneNumber")}>
+          <FormLabel fontSize="sm">Phone</FormLabel>
+          <InputMask mask="+38 (999) 999-99-99" {...field("phoneNumber")}>
+            {(inputProps) => <Input {...inputProps} type="tel" autoComplete="tel" />}
+          </InputMask>
+          <FormErrorMessage>{errors.phoneNumber}</FormErrorMessage>
+        </FormControl>
+
+        <FormControl isRequired isInvalid={invalid("password")}>
+          <FormLabel fontSize="sm">Password</FormLabel>
+          <PasswordInput {...field("password")} autoComplete="new-password" />
+          <PasswordStrengthMeter password={data.password} />
+          <FormErrorMessage>{errors.password}</FormErrorMessage>
+        </FormControl>
+
+        <FormControl isRequired isInvalid={invalid("confirm")}>
+          <FormLabel fontSize="sm">Repeat password</FormLabel>
+          <PasswordInput {...field("confirm")} autoComplete="new-password" />
+          <FormErrorMessage>{errors.confirm}</FormErrorMessage>
+        </FormControl>
+
+        {error && (
+          <Alert status="error" borderRadius="md">
+            <AlertIcon />
+            {error}
+          </Alert>
+        )}
+
+        <Button type="submit" size="lg" isLoading={loading} loadingText="Creating account" mt={2}>
+          Create account
+        </Button>
+
+        <Text textAlign="center" color="gray.500" fontSize="sm">
+          Already have an account?{" "}
+          <Link as={RouterLink} to="/login" color="brand.600" fontWeight="semibold">
+            Log in
+          </Link>
+        </Text>
+      </Stack>
+    </AuthLayout>
   );
 }
 

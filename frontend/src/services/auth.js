@@ -44,6 +44,26 @@ const cookieOptions = {
   sameSite: 'Strict',
 };
 
+// Password reset with a one-time code. Each call returns { ok, data } instead of throwing,
+// so the page can show the server's message, retryAfterSeconds and attemptsLeft.
+const postResetStep = async (path, body) => {
+  try {
+    const response = await axios.post(`${API_URL}/password/${path}`, body);
+    return { ok: true, data: response.data };
+  } catch (error) {
+    return {
+      ok: false,
+      status: error.response?.status,
+      data: error.response?.data ?? { message: 'The server is not responding. Please try again.' },
+    };
+  }
+};
+
+export const requestPasswordReset = (email) => postResetStep('forgot', { email });
+export const verifyPasswordResetCode = (email, code) => postResetStep('verify-code', { email, code });
+export const resetPassword = (email, resetToken, newPassword) =>
+  postResetStep('reset', { email, resetToken, newPassword });
+
 export const isAuthorized = () => {
   const user = Cookies.get('user');
   return Boolean(user);

@@ -26,7 +26,7 @@ import {
 import { HamburgerIcon } from "@chakra-ui/icons";
 import { Link as RouterLink, NavLink, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { FaHotel, FaUser, FaSignOutAlt, FaPlus, FaChevronDown } from "react-icons/fa";
+import { FaHotel, FaUser, FaSignOutAlt, FaPlus, FaChevronDown, FaTools } from "react-icons/fa";
 import { getCurrentToken, getCurrentUser, logout, refreshToken, USER_UPDATED_EVENT } from "../services/auth";
 
 const NAV_LINKS = [
@@ -159,6 +159,11 @@ function Navbar() {
                 <MenuItem icon={<FaPlus />} as={RouterLink} to="/apartments/create">
                   List an apartment
                 </MenuItem>
+                {user.role === "admin" && (
+                  <MenuItem icon={<FaTools />} as={RouterLink} to="/admin" fontWeight="semibold" color="brand.600">
+                    Admin panel
+                  </MenuItem>
+                )}
                 <MenuDivider />
                 <MenuItem icon={<FaSignOutAlt />} color="red.500" onClick={handleLogout}>
                   Log out
@@ -226,6 +231,11 @@ function Navbar() {
                 <Button as={RouterLink} to="/profile" leftIcon={<FaUser />} onClick={drawer.onClose}>
                   My profile & bookings
                 </Button>
+                {user.role === "admin" && (
+                  <Button as={RouterLink} to="/admin" leftIcon={<FaTools />} colorScheme="accent" onClick={drawer.onClose}>
+                    Admin panel
+                  </Button>
+                )}
                 <Button variant="outline" color="white" leftIcon={<FaSignOutAlt />} onClick={handleLogout}>
                   Log out
                 </Button>

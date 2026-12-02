@@ -28,7 +28,7 @@ import {
   Wrap,
   WrapItem,
 } from "@chakra-ui/react";
-import { FaSearch, FaSlidersH, FaSortAmountDown, FaSortAmountUp, FaTimes } from "react-icons/fa";
+import { FaExclamationTriangle, FaSearch, FaSlidersH, FaSortAmountDown, FaSortAmountUp, FaTimes } from "react-icons/fa";
 import EmptyState from "./EmptyState";
 import { PropertyCardSkeleton } from "./PropertyCard";
 
@@ -55,6 +55,8 @@ function ListingLayout({
   activeFilters = [],
   onResetFilters,
   loading,
+  loadError,
+  onRetry,
   itemCount,
   emptyTitle = "Nothing found",
   emptyDescription = "Try a different search or remove some filters.",
@@ -177,10 +179,13 @@ function ListingLayout({
               </Tooltip>
 
               {onPageSizeChange && (
+                // 90px clipped "12" to "1:"; on phones the control is hidden to save space.
                 <Select
                   value={pageSize}
                   onChange={(e) => onPageSizeChange(parseInt(e.target.value, 10))}
-                  w="90px"
+                  w="96px"
+                  flexShrink={0}
+                  display={{ base: "none", sm: "block" }}
                   bg="gray.50"
                   border="none"
                   aria-label="Items per page"
@@ -235,6 +240,15 @@ function ListingLayout({
                   <PropertyCardSkeleton key={i} />
                 ))}
               </SimpleGrid>
+            ) : loadError ? (
+              // A failed request must not look like "nothing matches your search".
+              <EmptyState
+                icon={FaExclamationTriangle}
+                title="We couldn’t load the list"
+                description="The server is not responding. Check your connection and try again."
+                actionLabel="Try again"
+                onAction={onRetry}
+              />
             ) : itemCount > 0 ? (
               <SimpleGrid columns={{ base: 1, sm: 2, xl: 3 }} spacing={6}>
                 {children}

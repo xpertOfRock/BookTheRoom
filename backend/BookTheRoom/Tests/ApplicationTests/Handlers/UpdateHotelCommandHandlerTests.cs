@@ -30,11 +30,12 @@ namespace Tests.ApplicationTests.Handlers
             _hotels.Setup(r => r.GetById(It.IsAny<int>(), It.IsAny<CancellationToken>()))
                    .ReturnsAsync(new Core.Entities.Hotel { Id = 1, Images = OldImages });
 
-            _handler = new UpdateHotelCommandHandler(_unitOfWork.Object, _cache.Object, _photoService.Object);
+            _handler = new UpdateHotelCommandHandler(_unitOfWork.Object, _cache.Object, _photoService.Object, _addressService.Object);
         }
 
         private readonly Mock<ICacheService> _cache = new();
         private readonly Mock<IPhotoService> _photoService = new();
+        private readonly Mock<IAddressService> _addressService = new();
         private static readonly List<string> OldImages = new() { "https://res.cloudinary.com/x/old.jpg" };
 
         [Fact]

@@ -3,11 +3,23 @@ using Application.UseCases.Commands.Hotel;
 
 namespace Application.UseCases.Handlers.CommandHandlers.Hotel
 {
-    public class UpdateHotelCommandHandler(IUnitOfWork unitOfWork, ICacheService cache, IPhotoService photoService)
+    public class UpdateHotelCommandHandler(
+        IUnitOfWork unitOfWork,
+        ICacheService cache,
+        IPhotoService photoService,
+        IAddressService addressService)
         : ICommandHandler<UpdateHotelCommand, IResult>
     {
         public async Task<IResult> Handle(UpdateHotelCommand command, CancellationToken cancellationToken)
         {
+            // External call, so it runs before the transaction is opened.
+            var address = await HotelAddressResolver.ResolveAsync(
+                addressService, command.Request.Address, command.Request.Latitude, command.Request.Longitude, cancellationToken);
+
+            if (!address.IsValid) return new Fail(address.Error!, ErrorStatuses.ValidationError);
+
+            var request = command.Request with { Address = address.Address! };
+
             await unitOfWork.BeginTransactionAsync();
 
             try
@@ -15,7 +27,7 @@ namespace Application.UseCases.Handlers.CommandHandlers.Hotel
                 // Throws EntityNotFoundException if the hotel does not exist.
                 var hotel = (await unitOfWork.Hotels.GetById(command.Id, cancellationToken))!;
 
-                var result = await unitOfWork.Hotels.Update(command.Id, command.Request, cancellationToken);
+                var result = await unitOfWork.Hotels.Update(command.Id, request, cancellationToken);
 
                 if (!result.IsSuccess)
                 {

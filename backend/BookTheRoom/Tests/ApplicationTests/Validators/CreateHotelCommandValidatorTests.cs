@@ -102,5 +102,47 @@ namespace Tests.ApplicationTests.Validators
 
             Assert.False(result.IsValid);
         }
+
+        // ---- Coordinates ----
+
+        private static CreateHotelCommand WithPoint(Address address, double? lat, double? lng) =>
+            new(new CreateHotelRequest("Grand Hotel", "A pleasant place to stay.", 4, true, address,
+                new List<string> { "https://example.com/image1.jpg" }, lat, lng));
+
+        [Fact]
+        public void Validate_WithCoordinatesAndEmptyAddress_Passes_BecauseTheHandlerFillsIt()
+        {
+            var result = _validator.Validate(WithPoint(new Address("", "", "", "", ""), 49.84, 24.03));
+
+            Assert.True(result.IsValid);
+        }
+
+        [Fact]
+        public void Validate_WithoutCoordinates_StillRequiresTheAddress()
+        {
+            var result = _validator.Validate(WithPoint(new Address("", "", "", "", ""), null, null));
+
+            Assert.False(result.IsValid);
+        }
+
+        [Theory]
+        [InlineData(90.5, 0)]
+        [InlineData(-91, 0)]
+        [InlineData(0, 180.1)]
+        [InlineData(0, -181)]
+        public void Validate_WithOutOfRangeCoordinates_Fails(double lat, double lng)
+        {
+            var result = _validator.Validate(WithPoint(ValidAddress(), lat, lng));
+
+            Assert.False(result.IsValid);
+        }
+
+        [Fact]
+        public void Validate_WithOnlyLatitude_Fails()
+        {
+            var result = _validator.Validate(WithPoint(ValidAddress(), 49.84, null));
+
+            Assert.Contains(result.Errors, e => e.ErrorMessage.Contains("together"));
+        }
     }
 }

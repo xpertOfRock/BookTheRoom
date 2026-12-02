@@ -1,17 +1,16 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import Slider from "react-slick";
 import Lightbox from "yet-another-react-lightbox";
 import "yet-another-react-lightbox/styles.css";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faChevronLeft, faChevronRight } from "@fortawesome/free-solid-svg-icons";
+import { faChevronLeft } from "@fortawesome/free-solid-svg-icons";
 import { fetchHotel } from "../../services/hotels";
 import { fetchRooms } from "../../services/rooms";
 import { postComment } from "../../services/comments";
 import { getCurrentUserId } from "../../services/auth";
 import RoomsSection from "../../components/hotel/subcomponents/HotelDetails/RoomsSection";
 import CommentSection from "../../components/shared/CommentsSection";
-import ImagesSection from "../../components/shared/ImagesSection";
+import PhotoGallery from "../../components/ui/PhotoGallery";
 import {
   Box,
   Button,
@@ -26,13 +25,13 @@ import {
 } from "@chakra-ui/react";
 import EmptyState from "../../components/ui/EmptyState";
 import { StarRating } from "../../components/ui/PropertyCard";
-import "slick-carousel/slick/slick.css";
-import "slick-carousel/slick/slick-theme.css";
+import HotelMap from "../../components/map/HotelMap";
+import { hasPoint } from "../../components/map/leafletMap";
+import { FaMapMarkerAlt } from "react-icons/fa";
 
 function HotelDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const sliderRef = useRef(null);
   const [hotel, setHotel] = useState(null);
   const [loading, setLoading] = useState(true);
   const [rooms, setRooms] = useState([]);
@@ -93,7 +92,6 @@ function HotelDetails() {
 
   const hasRatedComments = Array.isArray(hotel?.comments) && hotel.comments.some(c => c.userId === currentUserId && c.userScore > 0);
 
-  const sliderSettings = { dots: true, infinite: true, speed: 500, slidesToShow: 1, slidesToScroll: 1, arrows: false };
 
   const handleImageClick = index => { setPhotoIndex(index); setIsLightboxOpen(true); };
   const addComment = async payload => { await postComment(payload); setHotel(await fetchHotel(id)); };
@@ -102,7 +100,7 @@ function HotelDetails() {
     return (
       <Box maxW="7xl" mx="auto" px={{ base: 4, md: 8 }} py={8}>
         <Skeleton h="36px" w="40%" mb={6} />
-        <Grid templateColumns={{ base: "1fr", xl: "1fr 1fr" }} gap={8}>
+        <Grid templateColumns={{ base: "minmax(0, 1fr)", xl: "repeat(2, minmax(0, 1fr))" }} gap={8}>
           <Skeleton h="432px" borderRadius="card" />
           <SkeletonText noOfLines={8} spacing={4} />
         </Grid>
@@ -124,6 +122,7 @@ function HotelDetails() {
 
   const { images = [], name, userScore, address, description } = hotel;
   const slides = images.map(src => ({ src }));
+  const hasMap = hasPoint(hotel.latitude, hotel.longitude);
 
   return (
     <Box maxW="7xl" mx="auto" px={{ base: 4, md: 8 }} py={8}>
@@ -142,7 +141,22 @@ function HotelDetails() {
           <Heading size="2xl" noOfLines={2}>{name}</Heading>
           <HStack mt={2} spacing={4} color="gray.500" wrap="wrap">
             {hotel.rating > 0 && <StarRating value={hotel.rating} size={4} />}
-            <Text>{address}</Text>
+            {hasMap ? (
+              <Button
+                variant="link"
+                color="gray.500"
+                fontWeight="normal"
+                whiteSpace="normal"
+                textAlign="left"
+                leftIcon={<FaMapMarkerAlt />}
+                onClick={() => document.getElementById("location")?.scrollIntoView({ behavior: "smooth" })}
+                title="Show on the map"
+              >
+                {address}
+              </Button>
+            ) : (
+              <Text>{address}</Text>
+            )}
           </HStack>
         </Box>
         <Button
@@ -155,18 +169,8 @@ function HotelDetails() {
         </Button>
       </Flex>
 
-      <Grid templateColumns={{ base: "1fr", xl: "1fr 1fr" }} gap={8} mb={10}>
-        <Box position="relative" role="group" h="432px" rounded="lg" overflow="hidden" boxShadow="lg">
-          <Slider {...sliderSettings} ref={sliderRef}>
-            {images.map((img, idx) => (
-              <Box key={idx} h="432px" overflow="hidden">
-                <img src={img} alt={`Slide ${idx+1}`} className="object-cover w-full h-full cursor-pointer" onClick={() => handleImageClick(idx)} />
-              </Box>
-            ))}
-          </Slider>
-          <Button position="absolute" left={2} top="50%" transform="translateY(-50%)" size="sm" bg="blackAlpha.600" color="white" _hover={{ bg: "blackAlpha.800" }} onClick={() => sliderRef.current.slickPrev()} aria-label="Prev" rounded="full"><FontAwesomeIcon icon={faChevronLeft} /></Button>
-          <Button position="absolute" right={2} top="50%" transform="translateY(-50%)" size="sm" bg="blackAlpha.600" color="white" _hover={{ bg: "blackAlpha.800" }} onClick={() => sliderRef.current.slickNext()} aria-label="Next" rounded="full"><FontAwesomeIcon icon={faChevronRight} /></Button>
-        </Box>
+      <Grid templateColumns={{ base: "minmax(0, 1fr)", xl: "repeat(2, minmax(0, 1fr))" }} gap={8} mb={10}>
+        <PhotoGallery images={images} alt={name} onOpen={handleImageClick} />
         <Box bg="white" borderRadius="card" boxShadow="card" p={{ base: 6, md: 8 }}>
           <VStack align="start" spacing={5}>
             <HStack spacing={3}>
@@ -182,7 +186,7 @@ function HotelDetails() {
                 {userScore > 0 ? userScore.toFixed(1) : "—"}
               </Flex>
               <Box>
-                <Text fontWeight="semibold">{userScore > 0 ? "Guest score" : "No guest reviews yet"}</Text>
+                <Text fontWeight="semibold">{userScore > 0 ? "Guest score out of 10" : "No guest reviews yet"}</Text>
                 <Text fontSize="sm" color="gray.500">
                   {hotel.comments?.length ?? 0} review{hotel.comments?.length === 1 ? "" : "s"}
                 </Text>
@@ -196,8 +200,7 @@ function HotelDetails() {
         </Box>
       </Grid>
 
-      <ImagesSection images={images} onImageClick={handleImageClick} />
-      <Grid templateColumns={{ base: "1fr", lg: "2fr 1fr" }} gap={8} mt={6}>
+      <Grid templateColumns={{ base: "minmax(0, 1fr)", lg: "minmax(0, 2fr) minmax(0, 1fr)" }} gap={8} mt={6}>
         <Box id="rooms" scrollMarginTop="80px">
           <RoomsSection
             loading={roomsLoading}
@@ -211,15 +214,21 @@ function HotelDetails() {
             checkOut={redirectCheckOut} 
           />
           </Box>
-        <Box>
+        <VStack align="stretch" spacing={6} minW={0}>
+          {hasMap && (
+            <Box id="location" scrollMarginTop="80px">
+              <Heading size="md" mb={3}>Location</Heading>
+              <HotelMap latitude={hotel.latitude} longitude={hotel.longitude} name={name} address={address} />
+            </Box>
+          )}
           <CommentSection
-            property={hotel} 
-            hasRatedComments={hasRatedComments} 
-            currentUserId={currentUserId} 
-            onAddComment={addComment} 
-            propertyType={1} 
+            property={hotel}
+            hasRatedComments={hasRatedComments}
+            currentUserId={currentUserId}
+            onAddComment={addComment}
+            propertyType={1}
           />
-          </Box>
+        </VStack>
       </Grid>
       <Lightbox open={isLightboxOpen} close={() => setIsLightboxOpen(false)} slides={slides} index={photoIndex} />
     </Box>

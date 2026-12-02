@@ -20,6 +20,7 @@ namespace Api.Exceptions.ExceptionHandler
                 EntityNotFoundException => StatusCodes.Status404NotFound,
                 ValidationException => StatusCodes.Status400BadRequest,
                 ConcurrencyConflictException => StatusCodes.Status409Conflict,
+                GeocodingUnavailableException => StatusCodes.Status503ServiceUnavailable,
                 _ => StatusCodes.Status500InternalServerError
             };
 
@@ -63,7 +64,8 @@ namespace Api.Exceptions.ExceptionHandler
         {
             for (var current = exception; current is not null; current = current.InnerException)
             {
-                if (current is EntityNotFoundException or ValidationException or ConcurrencyConflictException)
+                if (current is EntityNotFoundException or ValidationException or ConcurrencyConflictException
+                    or GeocodingUnavailableException)
                     return current;
             }
 

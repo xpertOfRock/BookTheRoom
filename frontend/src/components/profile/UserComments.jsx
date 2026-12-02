@@ -22,11 +22,13 @@ function ReviewCard({ comment, formatDate }) {
           <Text>·</Text>
           <Text>{formatDate(comment.createdAt)}</Text>
         </HStack>
+        {/* Review scores use a 1–10 scale (10 stars in the review form). */}
         {comment.userScore > 0 && (
-          <HStack spacing={0.5} aria-label={`${comment.userScore} of 5`}>
-            {Array.from({ length: 5 }, (_, i) => (
-              <Icon key={i} as={FaStar} boxSize={3.5} color={i < comment.userScore ? "accent.400" : "gray.200"} />
-            ))}
+          <HStack spacing={1} px={2} py={0.5} borderRadius="md" bg="accent.50" aria-label={`${comment.userScore} of 10`}>
+            <Icon as={FaStar} boxSize={3.5} color="accent.400" />
+            <Text fontSize="sm" fontWeight="bold" color="accent.700">
+              {comment.userScore}/10
+            </Text>
           </HStack>
         )}
       </Flex>

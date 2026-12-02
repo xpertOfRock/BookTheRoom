@@ -13,6 +13,22 @@ namespace Tests.ApplicationTests.Handlers
     {
         private readonly Mock<IUnitOfWork> _unitOfWork = new();
         private readonly Mock<IHotelRepository> _hotels = new();
+        private readonly Mock<IOrderRepository> _orders = new();
+
+        [Fact]
+        public async Task Handle_WhenHotelHasActiveBookings_RefusesWithConflict_AndKeepsEverything()
+        {
+            _orders.Setup(o => o.CountActiveBookings(42, null, It.IsAny<CancellationToken>())).ReturnsAsync(2);
+
+            var result = await _handler.Handle(new DeleteHotelCommand(42), CancellationToken.None);
+
+            var fail = Assert.IsType<Fail>(result);
+            Assert.Equal(Core.Enums.ErrorStatuses.ConflictError, fail.Status);
+            Assert.Contains("2 active bookings", fail.Message);
+            _hotels.Verify(r => r.Delete(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+            _photoService.Verify(p => p.DeletePhotosAsync(It.IsAny<IEnumerable<string>?>()), Times.Never);
+            _unitOfWork.Verify(u => u.CommitAsync(), Times.Never);
+        }
         private readonly Mock<ICacheService> _cache = new();
         private readonly Mock<IPhotoService> _photoService = new();
         private readonly DeleteHotelCommandHandler _handler;
@@ -22,6 +38,7 @@ namespace Tests.ApplicationTests.Handlers
         public DeleteHotelCommandHandlerTests()
         {
             _unitOfWork.Setup(u => u.Hotels).Returns(_hotels.Object);
+            _unitOfWork.Setup(u => u.Orders).Returns(_orders.Object); // no active bookings by default
             _unitOfWork.Setup(u => u.BeginTransactionAsync(It.IsAny<System.Data.IsolationLevel>()))
                        .Returns(Task.CompletedTask);
             _unitOfWork.Setup(u => u.CommitAsync()).Returns(Task.CompletedTask);

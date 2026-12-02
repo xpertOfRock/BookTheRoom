@@ -1,134 +1,113 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { login } from '../../services/auth';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faHotel, faEnvelope, faLock } from '@fortawesome/free-solid-svg-icons';
+import { useState } from "react";
+import { Link as RouterLink, useLocation, useNavigate } from "react-router-dom";
 import {
-  Box,
+  Alert,
+  AlertIcon,
   Button,
+  Flex,
+  FormControl,
+  FormLabel,
   Input,
   InputGroup,
   InputLeftElement,
-  Grid,
-  VStack,
-  Heading,
+  Link,
+  Stack,
   Text,
-  Center,
-  useColorModeValue,
-} from '@chakra-ui/react';
+} from "@chakra-ui/react";
+import { FaUser } from "react-icons/fa";
+import { login, USER_UPDATED_EVENT } from "../../services/auth";
+import AuthLayout from "./AuthLayout";
+import PasswordInput from "../ui/PasswordInput";
 
 function Login() {
-  const [emailOrUsername, setEmailOrUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
   const navigate = useNavigate();
+  const { state } = useLocation();
 
-  const handleLogin = async () => {
+  const [emailOrUsername, setEmailOrUsername] = useState(state?.email ?? "");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!emailOrUsername.trim() || !password) {
+      setError("Enter your e-mail or username and password.");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
     try {
-      await login(emailOrUsername, password);
-      navigate('/');
-      window.location.reload();
-    } catch {
-      setError('Login failed. Please check your credentials.');
+      await login(emailOrUsername.trim(), password);
+      // Update the navbar without reloading the whole page.
+      window.dispatchEvent(new Event(USER_UPDATED_EVENT));
+      navigate(state?.from ?? "/", { replace: true });
+    } catch (err) {
+      setError(err.message || "Login failed. Please check your credentials.");
+    } finally {
+      setLoading(false);
     }
   };
 
-  const pageBg = useColorModeValue('gray.50', 'gray.800');
-  const formBg = 'white';
-  const inputBg = useColorModeValue('gray.100', 'gray.700');
-  const inputHoverBg = useColorModeValue('purple.50', 'purple.600');
-  const inputColor = useColorModeValue('gray.900', 'white');
-  const buttonBg = 'purple.500';
-  const buttonHoverBg = 'purple.600';
-  const textColor = 'white';
-
   return (
-    <Center minH="100vh" bg={pageBg} p={4}>
-      <Box
-        maxW={{ base: '90%', md: '800px' }}
-        w="full"
-        bg={formBg}
-        borderRadius="lg"
-        boxShadow="xl"
-        overflow="hidden"
-      >
-        <Grid templateColumns={{ base: '1fr', md: '1fr 1fr' }}>
-          <Box p={{ base: 6, md: 10 }}>
-            <Center mb={4}>
-              <FontAwesomeIcon icon={faHotel} style={{ color: 'purple', fontSize: '1.5rem' }} />
-              <Heading ml={2} size="lg" color="purple.600">
-                BookTheRoom
-              </Heading>
-            </Center>
-            {error && (
-              <Text mb={4} color="red.400" fontWeight="semibold" textAlign="center">
-                {error}
-              </Text>
-            )}
-            <VStack spacing={4} align="stretch">
-              <Box>
-                <Text mb={1} fontSize="sm" color="gray.600">
-                  Email or Username
-                </Text>
-                <InputGroup>
-                  <InputLeftElement pointerEvents="none">
-                    <FontAwesomeIcon icon={faEnvelope} style={{ color: 'gray' }} />
-                  </InputLeftElement>
-                  <Input
-                    placeholder="Enter email or username"
-                    value={emailOrUsername}
-                    onChange={e => setEmailOrUsername(e.target.value)}
-                    bg={inputBg}
-                    color={inputColor}
-                    borderRadius="md"
-                    _hover={{ bg: inputHoverBg }}
-                  />
-                </InputGroup>
-              </Box>
-              <Box>
-                <Text mb={1} fontSize="sm" color="gray.600">
-                  Password
-                </Text>
-                <InputGroup>
-                  <InputLeftElement pointerEvents="none">
-                    <FontAwesomeIcon icon={faLock} style={{ color: 'gray' }} />
-                  </InputLeftElement>
-                  <Input
-                    placeholder="Enter password"
-                    type="password"
-                    value={password}
-                    onChange={e => setPassword(e.target.value)}
-                    bg={inputBg}
-                    color={inputColor}
-                    borderRadius="md"
-                    _hover={{ bg: inputHoverBg }}
-                  />
-                </InputGroup>
-              </Box>
-              <Button
-                w="full"
-                mt={2}
-                bg={buttonBg}
-                color={textColor}
-                _hover={{ bg: buttonHoverBg }}
-                borderRadius="md"
-                onClick={handleLogin}
-              >
-                Sign in
-              </Button>
-            </VStack>
-          </Box>
-          <Box display={{ base: 'none', md: 'block' }} bgGradient="linear(to-br, purple.500, purple.600)" p={10}>
-            <Text fontSize="xl" fontWeight="bold" color={textColor} mb={4}>
-              Welcome to BookTheRoom
-            </Text>
-            <Text color={textColor} fontSize="sm">
-              Reserve rooms in hotels and private apartments with ease. Manage bookings, view availability, and enjoy personalized deals all in one place.
-            </Text>
-          </Box>
-        </Grid>
-      </Box>
-    </Center>
+    <AuthLayout title="Welcome back" subtitle="Log in to manage your bookings and chats.">
+      {state?.notice && (
+        <Alert status="success" borderRadius="md" mb={5}>
+          <AlertIcon />
+          {state.notice}
+        </Alert>
+      )}
+
+      <Stack as="form" spacing={5} onSubmit={handleSubmit} noValidate>
+        <FormControl>
+          <FormLabel fontSize="sm">E-mail or username</FormLabel>
+          <InputGroup>
+            <InputLeftElement pointerEvents="none" color="gray.400">
+              <FaUser />
+            </InputLeftElement>
+            <Input
+              value={emailOrUsername}
+              onChange={(e) => setEmailOrUsername(e.target.value)}
+              autoComplete="username"
+              autoFocus={!state?.email}
+            />
+          </InputGroup>
+        </FormControl>
+
+        <FormControl>
+          <Flex justify="space-between" align="baseline">
+            <FormLabel fontSize="sm">Password</FormLabel>
+            <Link as={RouterLink} to="/forgot-password" state={{ email: emailOrUsername.includes("@") ? emailOrUsername : "" }} fontSize="sm" color="brand.600">
+              Forgot password?
+            </Link>
+          </Flex>
+          <PasswordInput
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+            autoFocus={Boolean(state?.email)}
+          />
+        </FormControl>
+
+        {error && (
+          <Alert status="error" borderRadius="md">
+            <AlertIcon />
+            {error}
+          </Alert>
+        )}
+
+        <Button type="submit" size="lg" isLoading={loading} loadingText="Logging in">
+          Log in
+        </Button>
+
+        <Text textAlign="center" color="gray.500" fontSize="sm">
+          New to BookTheRoom?{" "}
+          <Link as={RouterLink} to="/register" color="brand.600" fontWeight="semibold">
+            Create an account
+          </Link>
+        </Text>
+      </Stack>
+    </AuthLayout>
   );
 }
 

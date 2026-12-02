@@ -12,6 +12,11 @@ using Microsoft.IdentityModel.Tokens;
 using Prometheus;
 using System.Text;
 
+// Numbers in forms and query strings (coordinates, prices) always use "." as the decimal separator,
+// whatever the culture of the machine the API runs on.
+System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = System.Globalization.CultureInfo.InvariantCulture;
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
@@ -116,6 +121,10 @@ builder.Services.Configure<BraintreeSettings>(builder.Configuration.GetSection("
 builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("EmailSettings"));
 
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
+
+// Address <-> coordinates. Defaults to OpenStreetMap (free, no key); set Geocoding__Provider=Google
+// and Geocoding__GoogleApiKey in .env to use Google Maps instead.
+builder.Services.Configure<GeocodingSettings>(builder.Configuration.GetSection("Geocoding"));
 
 builder.Services.AddEndpointsApiExplorer();
 

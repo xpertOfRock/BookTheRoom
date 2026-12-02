@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Badge,
   Box,
@@ -45,6 +46,8 @@ function PropertyCard({
   tag,
 }) {
   const showScore = userScore !== undefined && userScore !== null && userScore > 0;
+  // A broken image URL shows the placeholder instead of an empty box.
+  const [imageFailed, setImageFailed] = useState(false);
 
   return (
     <LinkBox
@@ -64,7 +67,7 @@ function PropertyCard({
       _focusWithin={{ boxShadow: "outline" }}
     >
       <Box position="relative" h="200px" overflow="hidden" bg="brand.50">
-        {hasImage(image) ? (
+        {hasImage(image) && !imageFailed ? (
           <Image
             src={image}
             alt={title}
@@ -74,6 +77,7 @@ function PropertyCard({
             objectFit="cover"
             transition="transform 0.4s ease"
             _groupHover={{ transform: "scale(1.06)" }}
+            onError={() => setImageFailed(true)}
           />
         ) : (
           <Flex h="full" align="center" justify="center" direction="column" color="brand.300" gap={2}>

@@ -26,11 +26,15 @@ namespace Application.DTOs.Auth
         string? ImageFileName
     );
 
+    // ResendAfterSeconds tells the UI when the "Send again" button can be enabled.
+    public record PasswordResetRequested(int ResendAfterSeconds);
+
     public enum AuthErrorType
     {
         Validation,
         NotFound,
-        Unauthorized
+        Unauthorized,
+        TooManyRequests
     }
 
     // Result of an auth operation: either a value or an error the controller maps to an HTTP status.
@@ -41,6 +45,10 @@ namespace Application.DTOs.Auth
         public string? Error { get; }
         public AuthErrorType ErrorType { get; }
         public IReadOnlyList<string> Errors { get; }
+
+        // Extra data for some failures (e.g. seconds until a new code can be requested, attempts left).
+        public int? RetryAfterSeconds { get; private init; }
+        public int? AttemptsLeft { get; private init; }
 
         private AuthResult(bool isSuccess, T? value, string? error, AuthErrorType errorType, IReadOnlyList<string>? errors)
         {
@@ -55,5 +63,9 @@ namespace Application.DTOs.Auth
 
         public static AuthResult<T> Failure(string error, AuthErrorType type = AuthErrorType.Validation, IReadOnlyList<string>? errors = null)
             => new(false, default, error, type, errors);
+
+        public AuthResult<T> WithRetryAfter(int seconds) => new(IsSuccess, Value, Error, ErrorType, Errors) { RetryAfterSeconds = seconds, AttemptsLeft = AttemptsLeft };
+
+        public AuthResult<T> WithAttemptsLeft(int attempts) => new(IsSuccess, Value, Error, ErrorType, Errors) { RetryAfterSeconds = RetryAfterSeconds, AttemptsLeft = attempts };
     }
 }

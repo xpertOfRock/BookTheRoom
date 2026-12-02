@@ -1,151 +1,155 @@
-import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState } from "react";
 import {
+  Alert,
+  AlertIcon,
   Box,
   Button,
+  Flex,
   FormControl,
+  FormHelperText,
   FormLabel,
-  Textarea,
-  Text,
   HStack,
-  IconButton,
-  useColorModeValue,
+  Icon,
+  Text,
+  Textarea,
+  useToast,
 } from "@chakra-ui/react";
-import { isAuthorized } from "../../services/auth";
+import { FaStar } from "react-icons/fa";
+import { scoreLabel } from "./scoreLabels";
 
-function CreateCommentForm({ propertyId, hasRatedComments, onAddComment, propertyType }) {
+const MAX_LENGTH = 2000;
+
+/** 1–10 star picker with hover preview and a word label ("8 · Very good"). */
+function ScorePicker({ value, onChange }) {
+  const [hover, setHover] = useState(0);
+  const shown = hover || value;
+
+  return (
+    <Box>
+      <Flex wrap="wrap" gap={0.5} onMouseLeave={() => setHover(0)} role="radiogroup" aria-label="Your score from 1 to 10">
+        {Array.from({ length: 10 }, (_, i) => {
+          const score = i + 1;
+          return (
+            <Box
+              as="button"
+              type="button"
+              key={score}
+              role="radio"
+              aria-checked={value === score}
+              aria-label={`${score} of 10`}
+              p={0.5}
+              onMouseEnter={() => setHover(score)}
+              onFocus={() => setHover(score)}
+              onBlur={() => setHover(0)}
+              onClick={() => onChange(value === score ? 0 : score)}
+              transition="transform 0.1s"
+              _hover={{ transform: "scale(1.15)" }}
+            >
+              <Icon as={FaStar} boxSize={{ base: 5, md: 6 }} color={score <= shown ? "accent.400" : "gray.200"} />
+            </Box>
+          );
+        })}
+      </Flex>
+      <Text fontSize="sm" mt={1} color={shown ? "gray.700" : "gray.400"} minH="20px">
+        {shown ? `${shown} · ${scoreLabel(shown)}` : "Optional: tap a star to rate"}
+        {value > 0 && !hover && (
+          <Button variant="link" size="xs" ml={3} onClick={() => onChange(0)}>
+            clear
+          </Button>
+        )}
+      </Text>
+    </Box>
+  );
+}
+
+function CreateCommentForm({ propertyId, hasRatedComments, onAddComment, propertyType, propertyLabel = "place", onCancel }) {
+  const toast = useToast();
   const [description, setDescription] = useState("");
   const [rating, setRating] = useState(0);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const navigate = useNavigate();
-  const textColor = useColorModeValue("gray.800", "gray.200");
-
-  const handleRatingClick = (value) => {
-    if (!hasRatedComments) {
-      setRating(value);
-    }
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
-
     if (!description.trim()) {
-      setError("Comment cannot be empty.");
+      setError("Write a few words about your stay.");
       return;
     }
 
     setError("");
     setLoading(true);
-
     try {
       await onAddComment({
-        description,
+        description: description.trim(),
         propertyId,
         propertyType,
-        userScore: rating,
+        userScore: hasRatedComments ? 0 : rating,
       });
       setDescription("");
-      setRating(-1);
+      setRating(0);
+      toast({ title: "Thanks for your review!", status: "success", duration: 3000 });
+      onCancel?.();
     } catch (err) {
-      console.error("Error posting comment:", err);
-      setError("Failed to post comment. Please try again.");
+      setError(err?.message || "Couldn't post your review. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <Box
-      as="form"
-      onSubmit={handleSubmit}
-      mt={2}
-      bg={useColorModeValue("indigo.100", "indigo.900")}
-      p={4}
-      borderRadius="lg"
-      boxShadow="md"
-      borderWidth={2}
-      borderColor={useColorModeValue("indigo.300", "indigo.600")}
-      color={textColor}
-    >
-      <FormControl mb={4}>
-        <FormLabel>Your Comment:</FormLabel>
-        <Textarea
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="Write your comment here..."
-          rows={4}
-          focusBorderColor="purple.400"
-          resize="vertical"
-        />
-      </FormControl>
-
+    <Box as="form" onSubmit={handleSubmit} p={4} borderRadius="xl" bg="gray.50" borderWidth="1px" borderColor="gray.100">
       {!hasRatedComments ? (
         <FormControl mb={4}>
-          <FormLabel>Your Rating:</FormLabel>
-          <HStack spacing={1}>
-            {[...Array(10)].map((_, i) => {
-              const value = i + 1;
-              return (
-                <IconButton
-                  key={value}
-                  aria-label={`Rate ${value} star${value > 1 ? "s" : ""}`}
-                  icon={
-                    <Text
-                      fontSize="2xl"
-                      color={value <= rating ? "yellow.400" : "gray.300"}
-                      _hover={{ color: "yellow.500" }}
-                      cursor="pointer"
-                    >
-                      ★
-                    </Text>
-                  }
-                  onClick={() => handleRatingClick(value)}
-                  variant="ghost"
-                  size="sm"
-                />
-              );
-            })}
-          </HStack>
+          <FormLabel fontSize="sm" mb={1}>
+            Your score
+          </FormLabel>
+          <ScorePicker value={rating} onChange={setRating} />
         </FormControl>
       ) : (
-        <Text color="gray.500" fontSize="sm" mb={4}>
-          You have already rated this hotel
+        <Text fontSize="sm" color="gray.500" mb={4}>
+          You’ve already rated this {propertyLabel}. You can still write another review.
         </Text>
       )}
+
+      <FormControl isInvalid={Boolean(error)}>
+        <FormLabel fontSize="sm" mb={1}>
+          Your review
+        </FormLabel>
+        <Textarea
+          value={description}
+          onChange={(e) => {
+            setDescription(e.target.value);
+            if (error) setError("");
+          }}
+          placeholder={`What did you like about this ${propertyLabel}? What could be better?`}
+          rows={4}
+          maxLength={MAX_LENGTH}
+          bg="white"
+          resize="vertical"
+          autoFocus
+        />
+        <FormHelperText textAlign="right">
+          {description.length} / {MAX_LENGTH}
+        </FormHelperText>
+      </FormControl>
 
       {error && (
-        <Text color="red.500" mb={4}>
+        <Alert status="error" borderRadius="md" mt={3} fontSize="sm">
+          <AlertIcon />
           {error}
-        </Text>
+        </Alert>
       )}
 
-      <Box textAlign="right">
-        {isAuthorized() ? (
-          <Button
-            type="submit"
-            colorScheme="purple"
-            isLoading={loading}
-            loadingText="Posting..."
-          >
-            Comment
+      <HStack justify="flex-end" mt={3} spacing={2}>
+        {onCancel && (
+          <Button variant="ghost" onClick={onCancel} isDisabled={loading}>
+            Cancel
           </Button>
-        ) : (
-          <Text color={textColor}>
-            You need to be logged in to leave a comment.{" "}
-            <Text
-              as="span"
-              color="purple.500"
-              cursor="pointer"
-              textDecoration="underline"
-              onClick={() => navigate("/login")}
-            >
-              Log in here
-            </Text>
-          </Text>
         )}
-      </Box>
+        <Button type="submit" isLoading={loading} loadingText="Posting…" isDisabled={!description.trim()}>
+          Post review
+        </Button>
+      </HStack>
     </Box>
   );
 }

@@ -22,6 +22,10 @@ services:
       - HTTPS=true
       - SSL_CRT_FILE=/certs/localhost.pem
       - SSL_KEY_FILE=/certs/localhost-key.pem
+      # File change events don't reach the container through a Windows bind mount:
+      # poll so that edits in ../../frontend are recompiled (otherwise the old bundle stays).
+      - WATCHPACK_POLLING=true
+      - CHOKIDAR_USEPOLLING=true
     ports:
       - "3000:3000"
     volumes:

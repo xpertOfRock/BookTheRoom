@@ -13,6 +13,8 @@ namespace Api.DTOs
         int Rating,      
         float? UserScore,
         List<string>? Images,
-        List<Comment>? Comments
+        List<Comment>? Comments,
+        double? Latitude = null,
+        double? Longitude = null
     );
 }
