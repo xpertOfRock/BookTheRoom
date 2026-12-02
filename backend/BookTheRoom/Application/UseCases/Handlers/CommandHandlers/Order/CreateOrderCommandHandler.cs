@@ -1,4 +1,5 @@
 ﻿using Application.Exceptions;
+using Application.Messaging;
 using Application.UseCases.Commands.Order;
 using Braintree;
 using Microsoft.Extensions.Logging;
@@ -8,7 +9,7 @@ namespace Application.UseCases.Handlers.CommandHandlers.Order
     public class CreateOrderCommandHandler(
         IUnitOfWork unitOfWork,
         IPaymentService paymentService,
-        IEmailService emailService,
+        IOrderTransitionService transitions,
         ILogger<CreateOrderCommandHandler> logger)
         : ICommandHandler<CreateOrderCommand, IResult>
     {
@@ -65,26 +66,22 @@ namespace Application.UseCases.Handlers.CommandHandlers.Order
                 return paymentResult;
             }
 
-            // The card is charged. If this status update fails (e.g. DB hiccup), the order stays
-            // PendingPayment and the background reconciliation confirms it with Braintree later,
-            // so the user must not get an error for a successful payment.
+            // The card is charged. The status and the "order.confirmed" event are committed together, and the
+            // e-mail is sent by the consumer of that event, so it can't be lost if the process dies here.
+            // If this update fails, the order stays PendingPayment and the background reconciliation confirms
+            // it with Braintree later, so the user must not get an error for a successful payment.
+            // CancellationToken.None: a closed browser tab must not stop us from recording the payment.
             try
             {
-                await unitOfWork.Orders.Update(order.Id, new UpdateOrderRequest(OrderStatus.Awaiting), cancellationToken);
+                var confirmed = await transitions.TryTransitionAsync(
+                    order.Id, OrderStatus.PendingPayment, OrderStatus.Awaiting, OrderChangeReason.PaymentSucceeded, CancellationToken.None);
+
+                if (!confirmed)
+                    logger.LogError("Order {OrderId} was paid, but it was no longer PendingPayment.", order.Id);
             }
             catch (Exception ex)
             {
                 logger.LogError(ex, "Order {OrderId} was paid but could not be marked as Awaiting; reconciliation will retry.", order.Id);
-            }
-
-            // Step 3: notify the guest. A failed e-mail must not turn a paid order into an error.
-            try
-            {
-                PostMessage(command.Request.Email, order, reservation.Hotel!, reservation.Days);
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Failed to send confirmation e-mail for order {OrderId}", order.Id);
             }
 
             return new Success(order.Id.ToString());
@@ -143,11 +140,16 @@ namespace Application.UseCases.Handlers.CommandHandlers.Order
                     return Reservation.Failed(addResult);
                 }
 
+                // The first save generates order.Id, which the event needs; both are in one transaction.
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+
+                unitOfWork.Outbox.Add(OrderEvent.From(order, order.Status, OrderChangeReason.Reserved));
+
                 await unitOfWork.SaveChangesAsync(cancellationToken);
 
                 await unitOfWork.CommitAsync();
 
-                return new Reservation(order, hotel, days, null);
+                return new Reservation(order, null);
             }
             catch (ConcurrencyConflictException)
             {
@@ -169,7 +171,8 @@ namespace Application.UseCases.Handlers.CommandHandlers.Order
         {
             try
             {
-                await unitOfWork.Orders.Update(orderId, new UpdateOrderRequest(OrderStatus.Closed));
+                await transitions.TryTransitionAsync(
+                    orderId, OrderStatus.PendingPayment, OrderStatus.Closed, OrderChangeReason.PaymentDeclined, CancellationToken.None);
             }
             catch (Exception ex)
             {
@@ -190,24 +193,6 @@ namespace Application.UseCases.Handlers.CommandHandlers.Order
             Braintree.Exceptions.InvalidChallengeException or
             Braintree.Exceptions.PaymentMethodNonceRequestInvalidException or
             Braintree.Exceptions.TestOperationPerformedInProductionException;
-
-        private void PostMessage(string emailToSend, Core.Entities.Order order, Core.Entities.Hotel hotel, int days)
-        {
-            string subject = $"Order No. {order.Id}";
-
-            string body = "Thanks for choosing Book The Room!\n\n" +
-
-                         $"Your hotel: {hotel.Name} ( Address: {hotel.Address.ToString()} )\n" +
-                         $"You have successfully booked the room with immediate payment!\n" +
-                         $"Room No. : {order.RoomNumber}\n" +
-                         $"Duration: {days} days\n" +
-                         $"Check in date: {order.CheckIn.ToString("dd.MM.yyyy HH:mm")}\n" +
-                         $"Check out date: {order.CheckOut.ToString("dd.MM.yyyy HH:mm")}\n" +
-                         $"Overall price : {Math.Round(order.OverallPrice, 2)}\n\n" +
-                         $"Have a nice day!";
-
-            emailService.SendEmail(emailToSend, subject, body);
-        }
 
         private async Task<IResult> ProcessPayment(string orderId, decimal price, string nonceFromClient)
         {
@@ -234,9 +219,9 @@ namespace Application.UseCases.Handlers.CommandHandlers.Order
             return result;
         }
 
-        private sealed record Reservation(Core.Entities.Order? Order, Core.Entities.Hotel? Hotel, int Days, IResult? Error)
+        private sealed record Reservation(Core.Entities.Order? Order, IResult? Error)
         {
-            public static Reservation Failed(IResult error) => new(null, null, 0, error);
+            public static Reservation Failed(IResult error) => new(null, error);
         }
     }
 }

@@ -1,35 +1,28 @@
 using System.Globalization;
 using Application.Settings;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace Infrastructure.ExternalServices.Geocoding
 {
     /// <summary>
-    /// IAddressService on top of the configured map provider (Geocoding:Provider = "OpenStreetMap" | "Google").
+    /// IAddressService on top of the map provider.
     /// Answers are cached, because map providers are rate-limited and addresses practically never change.
     /// </summary>
     public class AddressService(
-        IServiceProvider services,
+        IGeocodingProvider provider,
         IOptions<GeocodingSettings> options,
         ICacheService cache) : IAddressService
     {
         public const int MaxQueryLength = 200;
-
-        private IGeocodingProvider Provider =>
-            string.Equals(options.Value.Provider, GeocodingSettings.Google, StringComparison.OrdinalIgnoreCase)
-                ? services.GetRequiredService<GoogleGeocodingProvider>()
-                : services.GetRequiredService<NominatimGeocodingProvider>();
 
         public async Task<GeocodedAddress?> GetAddressAsync(double latitude, double longitude, CancellationToken token = default)
         {
             if (!IsValid(latitude, longitude))
                 throw new ArgumentOutOfRangeException(nameof(latitude), "Latitude must be in [-90, 90] and longitude in [-180, 180].");
 
-            var provider = Provider;
             // ~1 m precision: nearby clicks on the map share one cache entry.
             var key = string.Create(CultureInfo.InvariantCulture,
-                $"geo:{provider.Name}:{options.Value.Language}:rev:{latitude:F5},{longitude:F5}");
+                $"geo:{options.Value.Language}:rev:{latitude:F5},{longitude:F5}");
 
             var cached = await cache.GetAsync<CachedResult>(key, token);
             if (cached is not null) return cached.Items.FirstOrDefault();
@@ -46,8 +39,7 @@ namespace Infrastructure.ExternalServices.Geocoding
             if (query.Length > MaxQueryLength) query = query[..MaxQueryLength];
             limit = Math.Clamp(limit, 1, 10);
 
-            var provider = Provider;
-            var key = $"geo:{provider.Name}:{options.Value.Language}:search:{limit}:{query.ToLowerInvariant()}";
+            var key = $"geo:{options.Value.Language}:search:{limit}:{query.ToLowerInvariant()}";
 
             var cached = await cache.GetAsync<CachedResult>(key, token);
             if (cached is not null) return cached.Items;

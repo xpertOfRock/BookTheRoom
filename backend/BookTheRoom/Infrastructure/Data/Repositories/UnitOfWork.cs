@@ -23,6 +23,7 @@ namespace Infrastructure.Data.Repositories
             Orders = new OrderRepository(_context);
             Comments = new CommentRepository(_context, userManager);
             Chats = new ChatRepository(_context);
+            Outbox = new OutboxRepository(_context);
         }
 
         public IHotelRepository Hotels { get; private set; }
@@ -31,6 +32,7 @@ namespace Infrastructure.Data.Repositories
         public IApartmentRepository Apartments { get; private set; }
         public ICommentRepository Comments { get; private set; }
         public IChatRepository Chats { get; private set; }
+        public IOutboxRepository Outbox { get; private set; }
 
         public async Task SaveChangesAsync(CancellationToken token = default)
         {
@@ -72,6 +74,10 @@ namespace Infrastructure.Data.Repositories
             if (transaction is null) return;
 
             await transaction.RollbackAsync();
+
+            // Entities of the cancelled transaction must not be written by the next SaveChanges on the
+            // same context (e.g. the event of a status change that never happened).
+            _context.ChangeTracker.Clear();
         }
 
         // Conflicts caused by concurrent requests:
@@ -91,6 +97,8 @@ namespace Infrastructure.Data.Repositories
 
             return false;
         }
+        public void DiscardChanges() => _context.ChangeTracker.Clear();
+
         public void Dispose()
         {
             _context.Dispose();

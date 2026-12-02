@@ -7,11 +7,22 @@ services:
   distributedcache:
     image: redis
 
+  rabbitmq:
+    image: rabbitmq:4.1-management
+
   api:
     image: ${DOCKER_REGISTRY-}api
     build:
       context: .
       dockerfile: Api/Dockerfile
+
+  channeldb:
+    image: postgres:18
+
+  partnerchannel:
+    build:
+      context: .
+      dockerfile: PartnerChannel/Dockerfile
 
   frontend:
     container_name: client
@@ -35,4 +46,6 @@ services:
       - api
 
 volumes:
+  rabbitmq_booktheroom:
+  postgres_partnerchannel:
   postgres_booktheroom:

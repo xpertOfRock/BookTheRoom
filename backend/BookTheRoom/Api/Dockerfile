@@ -16,6 +16,8 @@ COPY ["Api/Api.csproj", "Api/"]
 COPY ["Application/Application.csproj", "Application/"]
 COPY ["Core/Core.csproj", "Core/"]
 COPY ["Infrastructure/Infrastructure.csproj", "Infrastructure/"]
+COPY ["Shared.Messaging/Shared.Messaging.csproj", "Shared.Messaging/"]
+COPY ["Shared.Messaging.RabbitMq/Shared.Messaging.RabbitMq.csproj", "Shared.Messaging.RabbitMq/"]
 RUN dotnet restore "./Api/Api.csproj"
 COPY . .
 WORKDIR "/src/Api"

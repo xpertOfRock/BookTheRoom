@@ -1,26 +1,24 @@
-﻿using Application.UseCases.Commands.Order;
+using Application.Exceptions;
+using Application.Messaging;
+using Application.UseCases.Commands.Order;
 
 namespace Application.UseCases.Handlers.CommandHandlers.Order
 {
-    public class UpdateOrderCommandHandler(IUnitOfWork unitOfWork) : ICommandHandler<UpdateOrderCommand, Unit>
+    public class UpdateOrderCommandHandler(IUnitOfWork unitOfWork, IOrderTransitionService transitions)
+        : ICommandHandler<UpdateOrderCommand, Unit>
     {
         public async Task<Unit> Handle(UpdateOrderCommand request, CancellationToken cancellationToken)
         {
-            await unitOfWork.BeginTransactionAsync();
-            try
-            {               
-                await unitOfWork.Orders.Update(request.Id, request.Request);
+            var order = await unitOfWork.Orders.GetById(request.Id, cancellationToken);
 
-                await unitOfWork.SaveChangesAsync();
+            if (order.Status == request.Request.Status) return Unit.Value;
 
-                await unitOfWork.CommitAsync();
-            }
-            catch (Exception ex)
-            {
-                await unitOfWork.RollbackAsync();
-                throw new InvalidOperationException("An error occurred while processing the order.", ex);
-            }
-            return Unit.Value;
+            var changed = await transitions.TryTransitionAsync(
+                order.Id, order.Status, request.Request.Status, OrderChangeReason.Manual, cancellationToken);
+
+            return changed
+                ? Unit.Value
+                : throw new ConcurrencyConflictException("The order was changed by somebody else. Reload it and try again.");
         }
     }
 }

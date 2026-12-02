@@ -122,8 +122,7 @@ builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("Emai
 
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
 
-// Address <-> coordinates. Defaults to OpenStreetMap (free, no key); set Geocoding__Provider=Google
-// and Geocoding__GoogleApiKey in .env to use Google Maps instead.
+// Address <-> coordinates via OpenStreetMap: free, no key.
 builder.Services.Configure<GeocodingSettings>(builder.Configuration.GetSection("Geocoding"));
 
 builder.Services.AddEndpointsApiExplorer();

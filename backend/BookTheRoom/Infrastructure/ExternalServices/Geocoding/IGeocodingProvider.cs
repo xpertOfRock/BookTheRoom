@@ -1,13 +1,11 @@
 namespace Infrastructure.ExternalServices.Geocoding
 {
     /// <summary>
-    /// One map provider (Google, OpenStreetMap). Implementations return null / empty when nothing is found
+    /// A map provider. Implementations return null / empty when nothing is found
     /// and throw GeocodingUnavailableException when the provider itself fails.
     /// </summary>
     public interface IGeocodingProvider
     {
-        string Name { get; }
-
         Task<GeocodedAddress?> ReverseAsync(double latitude, double longitude, CancellationToken token);
 
         Task<IReadOnlyList<GeocodedAddress>> SearchAsync(string query, int limit, CancellationToken token);

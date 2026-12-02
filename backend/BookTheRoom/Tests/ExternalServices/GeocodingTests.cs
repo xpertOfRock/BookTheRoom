@@ -4,7 +4,6 @@ using Application.Exceptions;
 using Application.Interfaces;
 using Application.Settings;
 using Infrastructure.ExternalServices.Geocoding;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Tests.ExternalServices
@@ -43,14 +42,11 @@ namespace Tests.ExternalServices
         private static HttpResponseMessage Json(string json, HttpStatusCode status = HttpStatusCode.OK) =>
             new(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
 
-        private static IOptions<GeocodingSettings> Settings(string provider = GeocodingSettings.OpenStreetMap, string? key = null) =>
-            Options.Create(new GeocodingSettings { Provider = provider, GoogleApiKey = key, NominatimUrl = "https://nominatim.test" });
+        private static readonly IOptions<GeocodingSettings> Settings =
+            Options.Create(new GeocodingSettings { NominatimUrl = "https://nominatim.test" });
 
-        private static NominatimGeocodingProvider Nominatim(StubHandler handler, IOptions<GeocodingSettings>? options = null) =>
-            new(new HttpClient(handler), options ?? Settings(), NullLogger<NominatimGeocodingProvider>.Instance);
-
-        private static GoogleGeocodingProvider Google(StubHandler handler, string? key = "test-key") =>
-            new(new HttpClient(handler), Settings(GeocodingSettings.Google, key), NullLogger<GoogleGeocodingProvider>.Instance);
+        private static NominatimGeocodingProvider Nominatim(StubHandler handler) =>
+            new(new HttpClient(handler), Settings, NullLogger<NominatimGeocodingProvider>.Instance);
 
         private const string NominatimSunset = """
             {"lat":"34.0957","lon":"-118.3760","display_name":"8440, Sunset Boulevard, West Hollywood, California, 90069, United States",
@@ -135,82 +131,18 @@ namespace Tests.ExternalServices
             Assert.Contains("q=8440%20Sunset", handler.Requests.Single().RequestUri!.AbsoluteUri);
         }
 
-        // ---- Google Maps ----
+        // ---- AddressService (validation + caching) ----
 
-        private const string GoogleSunset = """
-            {"status":"OK","results":[{"formatted_address":"8440 Sunset Blvd, West Hollywood, CA 90069, USA",
-              "geometry":{"location":{"lat":34.0956,"lng":-118.3761}},
-              "address_components":[
-                {"long_name":"8440","short_name":"8440","types":["street_number"]},
-                {"long_name":"Sunset Boulevard","short_name":"Sunset Blvd","types":["route"]},
-                {"long_name":"West Hollywood","short_name":"West Hollywood","types":["locality","political"]},
-                {"long_name":"California","short_name":"CA","types":["administrative_area_level_1","political"]},
-                {"long_name":"United States","short_name":"US","types":["country","political"]},
-                {"long_name":"90069","short_name":"90069","types":["postal_code"]}]}]}
-            """;
-
-        [Fact]
-        public async Task Google_Reverse_MapsAddressComponents()
-        {
-            var handler = new StubHandler(_ => Json(GoogleSunset));
-
-            var a = await Google(handler).ReverseAsync(34.0956, -118.3761, CancellationToken.None);
-
-            Assert.Equal("United States", a!.Country);
-            Assert.Equal("California", a.State);
-            Assert.Equal("West Hollywood", a.City);
-            Assert.Equal("8440 Sunset Boulevard", a.Street);
-            Assert.Equal("90069", a.PostalCode);
-            Assert.Contains("latlng=34.0956,-118.3761", handler.Requests.Single().RequestUri!.Query);
-        }
-
-        [Fact]
-        public async Task Google_ZeroResults_ReturnsNull()
-        {
-            var handler = new StubHandler(_ => Json("""{"status":"ZERO_RESULTS","results":[]}"""));
-
-            Assert.Null(await Google(handler).ReverseAsync(0, -30, CancellationToken.None));
-        }
-
-        [Fact]
-        public async Task Google_RequestDenied_ThrowsGeocodingUnavailable()
-        {
-            var handler = new StubHandler(_ => Json("""{"status":"REQUEST_DENIED","error_message":"bad key","results":[]}"""));
-
-            await Assert.ThrowsAsync<GeocodingUnavailableException>(
-                () => Google(handler).ReverseAsync(1, 1, CancellationToken.None));
-        }
-
-        [Fact]
-        public async Task Google_WithoutKey_ThrowsWithoutCallingGoogle()
-        {
-            var handler = new StubHandler(_ => Json(GoogleSunset));
-
-            await Assert.ThrowsAsync<GeocodingUnavailableException>(
-                () => Google(handler, key: null).ReverseAsync(1, 1, CancellationToken.None));
-            Assert.Empty(handler.Requests);
-        }
-
-        // ---- AddressService (provider choice + caching) ----
-
-        private static (AddressService Service, StubHandler Osm, StubHandler GoogleHandler) BuildService(string provider)
+        private static (AddressService Service, StubHandler Osm) BuildService()
         {
             var osm = new StubHandler(_ => Json(NominatimSunset));
-            var google = new StubHandler(_ => Json(GoogleSunset));
-            var options = Settings(provider, "test-key");
-
-            var services = new ServiceCollection()
-                .AddSingleton(Nominatim(osm, options))
-                .AddSingleton(new GoogleGeocodingProvider(new HttpClient(google), options, NullLogger<GoogleGeocodingProvider>.Instance))
-                .BuildServiceProvider();
-
-            return (new AddressService(services, options, new InMemoryCache()), osm, google);
+            return (new AddressService(Nominatim(osm), Settings, new InMemoryCache()), osm);
         }
 
         [Fact]
-        public async Task AddressService_UsesOpenStreetMapByDefault_AndCachesAnswers()
+        public async Task AddressService_CachesAnswers()
         {
-            var (service, osm, google) = BuildService(GeocodingSettings.OpenStreetMap);
+            var (service, osm) = BuildService();
 
             var first = await service.GetAddressAsync(34.0957, -118.376);
             var second = await service.GetAddressAsync(34.0957, -118.376);
@@ -218,18 +150,6 @@ namespace Tests.ExternalServices
             Assert.Equal("West Hollywood", first!.City);
             Assert.Equal(first, second);
             Assert.Single(osm.Requests);
-            Assert.Empty(google.Requests);
-        }
-
-        [Fact]
-        public async Task AddressService_UsesGoogle_WhenConfigured()
-        {
-            var (service, osm, google) = BuildService("google");
-
-            await service.GetAddressAsync(34.0956, -118.3761);
-
-            Assert.Single(google.Requests);
-            Assert.Empty(osm.Requests);
         }
 
         [Theory]
@@ -238,7 +158,7 @@ namespace Tests.ExternalServices
         [InlineData(double.NaN, 0)]
         public async Task AddressService_RejectsInvalidCoordinates(double lat, double lng)
         {
-            var (service, osm, _) = BuildService(GeocodingSettings.OpenStreetMap);
+            var (service, osm) = BuildService();
 
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => service.GetAddressAsync(lat, lng));
             Assert.Empty(osm.Requests);
@@ -247,7 +167,7 @@ namespace Tests.ExternalServices
         [Fact]
         public async Task AddressService_Search_IgnoresTooShortQueries()
         {
-            var (service, osm, _) = BuildService(GeocodingSettings.OpenStreetMap);
+            var (service, osm) = BuildService();
 
             Assert.Empty(await service.SearchAsync("ab"));
             Assert.Empty(osm.Requests);

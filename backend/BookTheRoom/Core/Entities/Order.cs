@@ -20,6 +20,9 @@ namespace Core.Entities
         public DateTimeOffset CheckOut { get; set; }
         public DateTimeOffset CreatedAt { get; set; }
 
+        // Reservation number in the partner channel; null for bookings made on this site.
+        public Guid? ChannelReservationId { get; set; }
+
 
         public OrderStatus Status { get; set; }      
     }

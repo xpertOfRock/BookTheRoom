@@ -1,7 +1,7 @@
 import axios from "axios";
 import { getCurrentToken } from "./auth";
 
-// Address <-> coordinates (the backend talks to OpenStreetMap or Google, so no map key lives in the browser).
+// Address <-> coordinates (the backend talks to OpenStreetMap and caches the answers).
 const API = "https://localhost:6061/api/address";
 
 const call = async (request) => {

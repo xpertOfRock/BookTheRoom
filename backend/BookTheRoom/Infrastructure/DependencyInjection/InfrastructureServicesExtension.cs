@@ -2,6 +2,8 @@
 using Infrastructure.Caching;
 using Infrastructure.ExternalServices.Geocoding;
 using Infrastructure.Identity;
+using Application.Messaging;
+using Shared.Messaging.RabbitMq;
 using Infrastructure.Services;
 using Infrastructure.Data.BackgroundServices;
 using Infrastructure.Data.BackgroundServices.Services;
@@ -31,13 +33,17 @@ namespace Infrastructure.DependencyInjection
             services.AddSingleton(TimeProvider.System);
             services.AddSingleton<IOtpService, OtpService>();
 
-            // Maps: both providers are registered, AddressService picks one from Geocoding:Provider.
-            services.AddHttpClient<NominatimGeocodingProvider>(c => c.Timeout = TimeSpan.FromSeconds(10));
-            services.AddHttpClient<GoogleGeocodingProvider>(c => c.Timeout = TimeSpan.FromSeconds(10));
+            services.AddHttpClient<IGeocodingProvider, NominatimGeocodingProvider>(c => c.Timeout = TimeSpan.FromSeconds(10));
             services.AddScoped<IAddressService, AddressService>();
 
             services.AddScoped<IOrderStatusUpdaterService, OrderStatusUpdaterService>();
             services.AddHostedService<OrderStatusUpdaterBackgroundService>();
+
+            // Events: outbox table -> RabbitMQ -> consumers with an inbox.
+            services.AddMessaging<ApplicationDbContext>();
+            services.AddMessageConsumer<ApplicationDbContext, OrderNotificationHandler>(RabbitMqTopology.Notifications);
+            services.AddMessageConsumer<ApplicationDbContext, ChannelRequestHandler>(RabbitMqTopology.ChannelRequests);
+            services.AddScoped<IInventoryReader, InventoryReader>();
 
             return services;
         }

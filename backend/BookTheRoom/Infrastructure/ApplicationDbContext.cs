@@ -1,5 +1,6 @@
 ﻿using Infrastructure.Data.EntityConfigurations;
 using Infrastructure.Identity;
+using Shared.Messaging.RabbitMq;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 
 
@@ -17,6 +18,8 @@ namespace Infrastructure
         public DbSet<Comment> Comments { get; set; }
         public DbSet<Apartment> Apartments { get; set; }
         public DbSet<Service> Services { get; set; }
+        public DbSet<OutboxMessage> OutboxMessages { get; set; }
+        public DbSet<InboxMessage> InboxMessages { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -28,6 +31,7 @@ namespace Infrastructure
             modelBuilder.ApplyConfiguration(new CommentConfiguration());
             modelBuilder.ApplyConfiguration(new HotelConfiguration());
             modelBuilder.ApplyConfiguration(new OrderConfiguration());
+            modelBuilder.AddMessagingTables();
             modelBuilder.ApplyConfiguration(new RoomConfiguration());
             modelBuilder.ApplyConfiguration(new ServiceConfiguration());
         }

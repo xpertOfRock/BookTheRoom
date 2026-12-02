@@ -41,6 +41,9 @@ namespace Infrastructure.Data.EntityConfigurations
                 .IsRequired();
 
             builder.HasIndex(o => o.UserId);
+
+            // One reservation of the channel can never become two orders.
+            builder.HasIndex(o => o.ChannelReservationId).IsUnique();
         }
     }
 }

@@ -7,4 +7,5 @@ global using Core.Interfaces;
 global using Core.ValueObjects;
 global using Core.TasksResults;
 global using MediatR;
+global using Shared.Messaging;
 global using FluentValidation;

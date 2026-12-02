@@ -1,5 +1,6 @@
 using Application.Exceptions;
 using Application.Interfaces;
+using Application.Messaging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Application.UseCases.Commands.Order;
 using Application.UseCases.Handlers.CommandHandlers.Order;
@@ -23,7 +24,8 @@ namespace Tests.ApplicationTests.Handlers
         private readonly Mock<IRoomRepository> _rooms = new();
         private readonly Mock<IOrderRepository> _orders = new();
         private readonly Mock<IPaymentService> _paymentService = new();
-        private readonly Mock<IEmailService> _emailService = new();
+        private readonly Mock<IOrderTransitionService> _transitions = new();
+        private readonly Mock<IOutboxRepository> _outbox = new();
         private readonly Mock<IBraintreeGateway> _gateway = new();
         private readonly Mock<ITransactionGateway> _transactionGateway = new();
         private readonly CreateOrderCommandHandler _handler;
@@ -65,13 +67,19 @@ namespace Tests.ApplicationTests.Handlers
 
             _gateway.Setup(g => g.Transaction).Returns(_transactionGateway.Object);
             _paymentService.Setup(p => p.CreateGateway()).Returns(_gateway.Object);
-            _emailService.Setup(e => e.SendEmail(It.IsAny<string>(), It.IsAny<string>(),
-                                                  It.IsAny<string>()));
+            _unitOfWork.Setup(u => u.Outbox).Returns(_outbox.Object);
+            _transitions.Setup(t => t.TryTransitionAsync(It.IsAny<int>(), It.IsAny<OrderStatus>(), It.IsAny<OrderStatus>(),
+                            It.IsAny<OrderChangeReason>(), It.IsAny<CancellationToken>()))
+                        .ReturnsAsync(true);
 
             _handler = new CreateOrderCommandHandler(
-                _unitOfWork.Object, _paymentService.Object, _emailService.Object,
+                _unitOfWork.Object, _paymentService.Object, _transitions.Object,
                 NullLogger<CreateOrderCommandHandler>.Instance);
         }
+
+        private void VerifyTransition(OrderStatus to, OrderChangeReason reason) =>
+            _transitions.Verify(t => t.TryTransitionAsync(It.IsAny<int>(), OrderStatus.PendingPayment, to, reason,
+                It.IsAny<CancellationToken>()), Times.Once);
 
         private static CreateOrderCommand BuildCommand(int days = 3)
         {
@@ -180,10 +188,7 @@ namespace Tests.ApplicationTests.Handlers
 
             Assert.False(result.IsSuccess);
             _unitOfWork.Verify(u => u.CommitAsync(), Times.Once);
-            _orders.Verify(o => o.Update(It.IsAny<int>(),
-                It.Is<UpdateOrderRequest>(r => r.Status == OrderStatus.Closed),
-                It.IsAny<CancellationToken>()), Times.Once);
-            _emailService.Verify(e => e.SendEmail(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+            VerifyTransition(OrderStatus.Closed, OrderChangeReason.PaymentDeclined);
         }
 
         [Fact]
@@ -200,8 +205,7 @@ namespace Tests.ApplicationTests.Handlers
             var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
 
             Assert.False(result.IsSuccess);
-            _orders.Verify(o => o.Update(It.IsAny<int>(), It.IsAny<UpdateOrderRequest>(), It.IsAny<CancellationToken>()), Times.Never);
-            _emailService.Verify(e => e.SendEmail(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+            _transitions.VerifyNoOtherCalls();
         }
 
         [Fact]
@@ -219,9 +223,7 @@ namespace Tests.ApplicationTests.Handlers
 
             var fail = Assert.IsType<Fail>(result);
             Assert.NotEqual(ErrorStatuses.UnhandledError, fail.Status);
-            _orders.Verify(o => o.Update(It.IsAny<int>(),
-                It.Is<UpdateOrderRequest>(r => r.Status == OrderStatus.Closed),
-                It.IsAny<CancellationToken>()), Times.Once);
+            VerifyTransition(OrderStatus.Closed, OrderChangeReason.PaymentDeclined);
         }
 
         [Fact]
@@ -230,8 +232,9 @@ namespace Tests.ApplicationTests.Handlers
             SetupHotelAndRoom();
             _orders.Setup(o => o.Add(It.IsAny<Core.Entities.Order>(), It.IsAny<CancellationToken>()))
                    .ReturnsAsync(new Success("ok"));
-            _orders.Setup(o => o.Update(It.IsAny<int>(), It.IsAny<UpdateOrderRequest>(), It.IsAny<CancellationToken>()))
-                   .ThrowsAsync(new Exception("db hiccup"));
+            _transitions.Setup(t => t.TryTransitionAsync(It.IsAny<int>(), It.IsAny<OrderStatus>(), It.IsAny<OrderStatus>(),
+                            It.IsAny<OrderChangeReason>(), It.IsAny<CancellationToken>()))
+                        .ThrowsAsync(new Exception("db hiccup"));
             SetupPaymentFailure();
 
             var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
@@ -291,9 +294,8 @@ namespace Tests.ApplicationTests.Handlers
 
             Assert.True(result.IsSuccess);
             Assert.Equal(OrderStatus.PendingPayment, captured!.Status);
-            _orders.Verify(o => o.Update(It.IsAny<int>(),
-                It.Is<UpdateOrderRequest>(r => r.Status == OrderStatus.Awaiting),
-                It.IsAny<CancellationToken>()), Times.Once);
+            VerifyTransition(OrderStatus.Awaiting, OrderChangeReason.PaymentSucceeded);
+            _outbox.Verify(o => o.Add(It.Is<OrderEvent>(e => e.Reason == OrderChangeReason.Reserved)), Times.Once);
         }
 
         [Fact]
@@ -303,10 +305,9 @@ namespace Tests.ApplicationTests.Handlers
             SetupHotelAndRoom();
             _orders.Setup(o => o.Add(It.IsAny<Core.Entities.Order>(), It.IsAny<CancellationToken>()))
                    .ReturnsAsync(new Success("ok"));
-            _orders.Setup(o => o.Update(It.IsAny<int>(),
-                       It.Is<UpdateOrderRequest>(r => r.Status == OrderStatus.Awaiting),
-                       It.IsAny<CancellationToken>()))
-                   .ThrowsAsync(new Exception("db hiccup"));
+            _transitions.Setup(t => t.TryTransitionAsync(It.IsAny<int>(), It.IsAny<OrderStatus>(), It.IsAny<OrderStatus>(),
+                            It.IsAny<OrderChangeReason>(), It.IsAny<CancellationToken>()))
+                        .ThrowsAsync(new Exception("db hiccup"));
             SetupPaymentSuccess();
 
             var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
@@ -325,21 +326,6 @@ namespace Tests.ApplicationTests.Handlers
             await _handler.Handle(BuildCommand(), CancellationToken.None);
 
             _unitOfWork.Verify(u => u.BeginTransactionAsync(System.Data.IsolationLevel.Serializable), Times.Never);
-        }
-
-        [Fact]
-        public async Task Handle_WhenEmailFails_OrderStillSucceeds()
-        {
-            SetupHotelAndRoom();
-            _orders.Setup(o => o.Add(It.IsAny<Core.Entities.Order>(), It.IsAny<CancellationToken>()))
-                   .ReturnsAsync(new Success("ok"));
-            SetupPaymentSuccess();
-            _emailService.Setup(e => e.SendEmail(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
-                         .Throws(new Exception("SMTP is down"));
-
-            var result = await _handler.Handle(BuildCommand(), CancellationToken.None);
-
-            Assert.True(result.IsSuccess);
         }
 
         [Fact]

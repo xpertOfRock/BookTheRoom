@@ -24,8 +24,6 @@ namespace Infrastructure.ExternalServices.Geocoding
 
         private readonly GeocodingSettings _settings = options.Value;
 
-        public string Name => GeocodingSettings.OpenStreetMap;
-
         public async Task<GeocodedAddress?> ReverseAsync(double latitude, double longitude, CancellationToken token)
         {
             var url = $"{_settings.NominatimUrl.TrimEnd('/')}/reverse?format=jsonv2&addressdetails=1&zoom=18" +

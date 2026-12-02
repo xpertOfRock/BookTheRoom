@@ -1,4 +1,5 @@
 ﻿using Application.Behaviors;
+using Application.Messaging;
 using Microsoft.Extensions.DependencyInjection;
 using System.Reflection;
 
@@ -21,6 +22,8 @@ namespace Application.DependencyInjection
             );
 
             services.AddValidatorsFromAssembly(assembly);
+
+            services.AddScoped<IOrderTransitionService, OrderTransitionService>();
 
             return services;
         }

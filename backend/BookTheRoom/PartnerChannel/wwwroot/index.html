@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Partner channel (demo)</title>
+  <style>
+    :root { --ink: #12312f; --muted: #5b7573; --line: #d5e2e0; --accent: #0f766e; --bg: #f2f7f6; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.45 system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+    header { background: var(--accent); color: #fff; padding: 18px 24px; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
+    header h1 { font-size: 20px; margin: 0; }
+    header span { opacity: .85; font-size: 14px; }
+    main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 48px; display: grid; gap: 20px; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: start; }
+    @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } }
+    section { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 18px; min-width: 0; }
+    h2 { font-size: 17px; margin: 0 0 12px; }
+    form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    label { font-size: 13px; color: var(--muted); display: grid; gap: 4px; }
+    label.wide { grid-column: 1 / -1; }
+    input, select { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; width: 100%; background: #fff; color: inherit; }
+    button { font: inherit; border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+    button.plain { background: #fff; color: var(--accent); }
+    button:disabled { opacity: .5; cursor: default; }
+    #rooms { max-height: 560px; overflow-y: auto; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+    .row small { color: var(--muted); display: block; }
+    .price { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .badge { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 13px; background: #e6eeed; }
+    .Pending, .Cancelling { background: #fdf0cf; color: #7a5200; }
+    .Confirmed { background: #d3f1e3; color: #0b5a3b; }
+    .Rejected { background: #fbdcd9; color: #8f1d14; }
+    #message { min-height: 22px; margin: 0 0 8px; color: #8f1d14; }
+    .right { text-align: right; flex-shrink: 0; display: grid; gap: 6px; justify-items: end; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Partner channel (demo)</h1>
+    <span>Imitates an external agency selling BookTheRoom rooms from its own database</span>
+  </header>
+  <main>
+    <section>
+      <h2>Sell a room</h2>
+      <form id="search">
+        <label>Check-in <input type="date" id="checkIn" required></label>
+        <label>Check-out <input type="date" id="checkOut" required></label>
+        <label class="wide">Hotel <select id="hotel"></select></label>
+        <label class="wide">Guest name <input id="guest" maxlength="100" value="Demo Guest"></label>
+      </form>
+      <p id="message" role="status"></p>
+      <div id="rooms"></div>
+    </section>
+    <section>
+      <h2>Reservations of this channel</h2>
+      <div id="reservations"></div>
+      <div class="row"><small id="synced"></small><button class="plain" id="sync" type="button">Sync rooms now</button></div>
+    </section>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const day = (offset) => new Date(Date.now() + offset * 864e5).toISOString().slice(0, 10);
+    const HINTS = {
+      Pending: "Waiting for BookTheRoom to confirm",
+      Cancelling: "Waiting for BookTheRoom to release the room",
+    };
+    let rooms = [];
+
+    // textContent everywhere: names come from users and from another system.
+    const el = (tag, text, className) => {
+      const node = document.createElement(tag);
+      if (text !== undefined) node.textContent = text;
+      if (className) node.className = className;
+      return node;
+    };
+
+    async function call(path, options) {
+      const response = await fetch("/api" + path, options);
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(data?.error || "The request failed (" + response.status + ").");
+      return data;
+    }
+
+    function renderRooms() {
+      const selected = $("hotel").value;
+      const hotels = [...new Map(rooms.map((r) => [String(r.hotelId), r.hotelName + ", " + r.city]))];
+      $("hotel").replaceChildren(new Option("All hotels", ""), ...hotels.map(([id, name]) => new Option(name, id)));
+      $("hotel").value = hotels.some(([id]) => id === selected) ? selected : "";
+
+      const visible = rooms.filter((r) => !$("hotel").value || String(r.hotelId) === $("hotel").value);
+      $("rooms").replaceChildren(...visible.map((room) => {
+        const row = el("div", undefined, "row");
+        const info = el("div", room.name);
+        info.append(el("small", room.hotelName + ", room " + room.number));
+        const right = el("div", undefined, "right");
+        const button = el("button", "Reserve");
+        button.type = "button";
+        button.onclick = () => reserve(room, button);
+        right.append(el("span", "$" + room.price + " / night", "price"), button);
+        row.append(info, right);
+        return row;
+      }));
+      if (!visible.length) $("rooms").append(el("p", "No free rooms for these dates."));
+    }
+
+    async function loadRooms() {
+      if (!$("checkIn").value || !$("checkOut").value) return;
+      try {
+        rooms = await call("/rooms?checkIn=" + $("checkIn").value + "&checkOut=" + $("checkOut").value);
+        $("message").textContent = "";
+      } catch (error) {
+        rooms = [];
+        $("message").textContent = error.message;
+      }
+      renderRooms();
+    }
+
+    async function reserve(room, button) {
+      button.disabled = true;
+      let failure = "";
+      try {
+        await call("/reservations", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            hotelId: room.hotelId, roomNumber: room.number, guestName: $("guest").value,
+            checkIn: $("checkIn").value, checkOut: $("checkOut").value,
+          }),
+        });
+      } catch (error) {
+        failure = error.message;
+      }
+      await Promise.all([loadRooms(), loadReservations()]);
+      $("message").textContent = failure;
+    }
+
+    async function loadReservations() {
+      try {
+        const [list, sync] = await Promise.all([call("/reservations"), call("/sync")]);
+        $("synced").textContent = sync.syncedAt ? "Rooms synced " + new Date(sync.syncedAt).toLocaleTimeString() : "Rooms are not synced yet";
+        $("reservations").replaceChildren(...list.map((r) => {
+          const row = el("div", undefined, "row");
+          const info = el("div", r.guestName);
+          info.append(
+            el("small", r.hotelName + ", room " + r.roomNumber + ", " + r.checkIn + " to " + r.checkOut + ", $" + r.price),
+            el("small", r.rejectionReason || HINTS[r.status] || (r.orderId ? "BookTheRoom order No. " + r.orderId : "")));
+          const right = el("div", undefined, "right");
+          right.append(el("span", r.status, "badge " + r.status));
+          if (r.status === "Confirmed") {
+            const button = el("button", "Cancel", "plain");
+            button.type = "button";
+            button.onclick = async () => {
+              button.disabled = true;
+              try { await call("/reservations/" + r.id + "/cancel", { method: "POST" }); }
+              catch (error) { $("message").textContent = error.message; }
+              loadReservations();
+            };
+            right.append(button);
+          }
+          row.append(info, right);
+          return row;
+        }));
+        if (!list.length) $("reservations").append(el("p", "Nothing sold yet."));
+      } catch (error) {
+        $("synced").textContent = "The channel service is not responding.";
+      }
+    }
+
+    $("checkIn").value = day(7);
+    $("checkOut").value = day(9);
+    $("checkIn").onchange = $("checkOut").onchange = loadRooms;
+    $("hotel").onchange = renderRooms;
+    $("search").onsubmit = (event) => event.preventDefault();
+    $("sync").onclick = async () => { await call("/sync", { method: "POST" }).catch(() => {}); setTimeout(loadRooms, 3000); };
+    loadRooms();
+    loadReservations();
+    setInterval(loadReservations, 2000);
+  </script>
+</body>
+</html>

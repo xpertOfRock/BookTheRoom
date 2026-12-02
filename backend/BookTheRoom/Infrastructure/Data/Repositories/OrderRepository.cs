@@ -1,4 +1,7 @@
-﻿namespace Infrastructure.Data.Repositories
+﻿using Application.Exceptions;
+using Npgsql;
+
+namespace Infrastructure.Data.Repositories
 {
     public class OrderRepository(ApplicationDbContext context) : IOrderRepository
     {
@@ -52,6 +55,11 @@
                 .Where(o => o.Status == OrderStatus.PendingPayment && o.CreatedAt < createdBefore)
                 .AsNoTracking()
                 .ToListAsync(token);
+        }
+
+        public Task<Order?> GetByChannelReservation(Guid reservationId, CancellationToken token = default)
+        {
+            return context.Orders.AsNoTracking().FirstOrDefaultAsync(o => o.ChannelReservationId == reservationId, token);
         }
 
         public async Task<List<Order>?> GetActiveOrders(CancellationToken token = default)
@@ -177,13 +185,23 @@
             return completed + activated;
         }
 
-        public async Task Update(int id, UpdateOrderRequest request, CancellationToken token = default)
+        public async Task<Order?> TryChangeStatus(int orderId, OrderStatus from, OrderStatus to, CancellationToken token = default)
         {
-            await context.Orders
-                .Where(o => o.Id == id)
-                .ExecuteUpdateAsync(e => e
-                .SetProperty(o => o.Status, request.Status),
-                token);            
+            try
+            {
+                var affectedRows = await context.Orders
+                    .Where(o => o.Id == orderId && o.Status == from)
+                    .ExecuteUpdateAsync(e => e.SetProperty(o => o.Status, to), token);
+
+                if (affectedRows == 0) return null;
+            }
+            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ExclusionViolation)
+            {
+                // Reopening a closed order whose dates have been booked by somebody else meanwhile.
+                throw new ConcurrencyConflictException("The room is already booked for these dates.", ex);
+            }
+
+            return await GetById(orderId, token);
         }
     }
 }

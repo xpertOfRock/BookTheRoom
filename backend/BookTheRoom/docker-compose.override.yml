@@ -18,6 +18,50 @@ services:
     ports:
       - "6379:6379"
 
+  rabbitmq:
+    container_name: rabbitmq
+    # The broker stores its data under the node name, which is based on the host name.
+    hostname: rabbitmq
+    environment:
+      - RABBITMQ_DEFAULT_USER=booktheroom
+      - RABBITMQ_DEFAULT_PASS=booktheroom
+    restart: always
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672" # Management UI
+    volumes:
+      - rabbitmq_booktheroom:/var/lib/rabbitmq
+
+  # A second, independent system: its own service and its own database.
+  channeldb:
+    container_name: channeldb
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=PartnerChannelDb
+    restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d PartnerChannelDb"]
+      interval: 3s
+      retries: 20
+    volumes:
+      - postgres_partnerchannel:/var/lib/postgresql
+
+  partnerchannel:
+    container_name: partnerchannel
+    environment:
+      - ConnectionStrings__Database=Host=channeldb;Database=PartnerChannelDb;Username=postgres;Password=postgres
+      - RabbitMq__Password=booktheroom
+    restart: always
+    depends_on:
+      channeldb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_started
+    ports:
+      # No login on purpose (it is an imitation), therefore reachable only from this computer.
+      - "127.0.0.1:5100:8080"
+
   api:
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
@@ -37,12 +81,11 @@ services:
       - EmailSettings__EmailHost=${EmailSettings__EmailHost}
       - EmailSettings__EmailUsername=${EmailSettings__EmailUsername}
       - EmailSettings__EmailPassword=${EmailSettings__EmailPassword}
-      # Maps: OpenStreetMap by default (free, no key). For Google set both variables in .env.
-      - Geocoding__Provider=${Geocoding__Provider:-OpenStreetMap}
-      - Geocoding__GoogleApiKey=${Geocoding__GoogleApiKey:-}
+      - RabbitMq__Password=booktheroom
     depends_on:
       - booktheroomdb
       - distributedcache
+      - rabbitmq
     ports:
       - "6001:8080"
       - "6061:8081"

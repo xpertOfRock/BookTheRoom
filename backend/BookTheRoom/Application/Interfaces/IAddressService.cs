@@ -14,7 +14,7 @@ namespace Application.Interfaces
         public Address ToAddress() => new(Country, State, City, Street, PostalCode);
     }
 
-    /// <summary>Converts coordinates to an address and back (Google Maps or OpenStreetMap, see GeocodingSettings).</summary>
+    /// <summary>Converts coordinates to an address and back (OpenStreetMap).</summary>
     public interface IAddressService
     {
         /// <summary>Reverse geocoding: the address at the given point, or null if nothing is there (e.g. the ocean).</summary>
