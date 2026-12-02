@@ -16,10 +16,18 @@ services:
       context: .
       dockerfile: Api/Dockerfile
 
-  channeldb:
+  partner1-db:
     image: postgres:18
 
-  partnerchannel:
+  partner1:
+    build:
+      context: .
+      dockerfile: PartnerChannel/Dockerfile
+
+  partner2-db:
+    image: postgres:18
+
+  partner2:
     build:
       context: .
       dockerfile: PartnerChannel/Dockerfile
@@ -47,5 +55,6 @@ services:
 
 volumes:
   rabbitmq_booktheroom:
-  postgres_partnerchannel:
+  postgres_partner1:
+  postgres_partner2:
   postgres_booktheroom:

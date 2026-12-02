@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 namespace Application.Messaging
 {
     /// <summary>
-    /// Decides on reservations made in the partner channel. This database is the single source of truth about
+    /// Decides on reservations made by the partners. This database is the single source of truth about
     /// occupancy: the channel's reservation is only a request until an order for it exists here.
     ///
     /// Runs inside the inbox transaction, so the order, the answer and the "message processed" mark are atomic.
@@ -58,6 +58,7 @@ namespace Application.Messaging
                 OverallPrice = room.Price * (request.CheckOut.DayNumber - request.CheckIn.DayNumber),
                 // The guest pays to the channel, so there is no payment to wait for.
                 Status = OrderStatus.Awaiting,
+                PartnerName = request.Partner,
                 ChannelReservationId = request.ReservationId
             };
 
@@ -84,7 +85,7 @@ namespace Application.Messaging
 
             unitOfWork.Outbox.Add(OrderEvent.From(order, order.Status, OrderChangeReason.ChannelBooking));
 
-            logger.LogInformation("Channel reservation {ReservationId} accepted as order {OrderId}.", request.ReservationId, order.Id);
+            logger.LogInformation("Reservation {ReservationId} of {Partner} accepted as order {OrderId}.", request.ReservationId, request.Partner, order.Id);
         }
 
         private async Task Cancel(ChannelReservationCancelled request, CancellationToken token)
@@ -92,6 +93,10 @@ namespace Application.Messaging
             // The channel allows cancelling only confirmed reservations, so the order must exist.
             var order = await unitOfWork.Orders.GetByChannelReservation(request.ReservationId, token)
                 ?? throw new InvalidOperationException($"There is no order for channel reservation {request.ReservationId}.");
+
+            // Reservation numbers are visible to all partners in the order events.
+            if (order.PartnerName != request.Partner)
+                throw new InvalidOperationException($"{request.Partner} tried to cancel a reservation of {order.PartnerName}.");
 
             // Already closed here: the channel has been (or is being) told by the event of that change.
             if (order.Status is not (OrderStatus.Awaiting or OrderStatus.Active)) return;
@@ -108,7 +113,7 @@ namespace Application.Messaging
 
         private void Reject(ChannelReservationRequested request, string reason)
         {
-            logger.LogInformation("Channel reservation {ReservationId} rejected: {Reason}", request.ReservationId, reason);
+            logger.LogInformation("Reservation {ReservationId} of {Partner} rejected: {Reason}", request.ReservationId, request.Partner, reason);
             unitOfWork.Outbox.Add(EventTypes.ChannelReservationRejected, new ChannelReservationRejected(request.ReservationId, reason));
         }
 

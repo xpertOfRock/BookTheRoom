@@ -14,7 +14,7 @@ using Shared.Messaging.RabbitMq;
 namespace Tests.IntegrationTests
 {
     /// <summary>
-    /// BookTheRoom and the partner channel with two real databases. The broker is replaced by explicit delivery,
+    /// BookTheRoom and two partners with three real databases. The broker is replaced by explicit delivery,
     /// so that the tests decide what arrives, when, how many times and in which order.
     /// </summary>
     [Collection("Database")]
@@ -38,8 +38,9 @@ namespace Tests.IntegrationTests
 
         public async Task InitializeAsync()
         {
-            await using (var channel = CreateChannel())
+            foreach (var partner in new[] { "partner1", "partner2" })
             {
+                await using var channel = CreateChannel(partner);
                 await channel.Database.EnsureDeletedAsync();
                 await channel.Database.MigrateAsync();
             }
@@ -66,9 +67,12 @@ namespace Tests.IntegrationTests
 
         // ---- Infrastructure of the tests ----
 
-        private ChannelDbContext CreateChannel()
+        private static ReservationService CreateService(ChannelDbContext context, string partner = "partner1") =>
+            new(context, TimeProvider.System, Options.Create(new PartnerSettings { Name = partner }));
+
+        private ChannelDbContext CreateChannel(string partner = "partner1")
         {
-            var connection = new NpgsqlConnectionStringBuilder(fixture.ConnectionString) { Database = "partner_channel_test" };
+            var connection = new NpgsqlConnectionStringBuilder(fixture.ConnectionString) { Database = partner + "_test" };
             return new ChannelDbContext(new DbContextOptionsBuilder<ChannelDbContext>().UseNpgsql(connection.ConnectionString).Options);
         }
 
@@ -83,9 +87,9 @@ namespace Tests.IntegrationTests
             return collector.Messages;
         }
 
-        private async Task<List<MessageEnvelope>> TakeFromChannel()
+        private async Task<List<MessageEnvelope>> TakeFromChannel(string partner = "partner1")
         {
-            await using var context = CreateChannel();
+            await using var context = CreateChannel(partner);
             var collector = new Collector();
             await new OutboxProcessor<ChannelDbContext>(context, collector).PublishBatchAsync();
             return collector.Messages;
@@ -100,11 +104,13 @@ namespace Tests.IntegrationTests
             }
         }
 
-        private async Task DeliverToChannel(params MessageEnvelope[] messages)
+        private Task DeliverToChannel(params MessageEnvelope[] messages) => DeliverToPartner("partner1", messages);
+
+        private async Task DeliverToPartner(string partner, IEnumerable<MessageEnvelope> messages)
         {
             foreach (var message in messages)
             {
-                await using var context = CreateChannel();
+                await using var context = CreateChannel(partner);
                 await new InboxProcessor<ChannelDbContext>(context).ProcessAsync("channel", message, new InboundHandler(context, TimeProvider.System));
             }
         }
@@ -112,22 +118,24 @@ namespace Tests.IntegrationTests
         /// <summary>Delivers everything that both services have sent.</summary>
         private async Task Exchange()
         {
-            await DeliverToMain((await TakeFromChannel()).ToArray());
-            await DeliverToChannel((await TakeFromMain()).ToArray());
+            await DeliverToMain((await TakeFromChannel()).Concat(await TakeFromChannel("partner2")).ToArray());
+            var events = await TakeFromMain();
+            await DeliverToPartner("partner1", events);
+            await DeliverToPartner("partner2", events);
         }
 
         private async Task Sync()
         {
             await using (var context = CreateChannel())
-                await new ReservationService(context, TimeProvider.System).RequestSyncAsync();
+                await CreateService(context).RequestSyncAsync();
             await Exchange();
         }
 
-        private async Task<Result> Sell(string guest = "Olena")
+        private async Task<Result> Sell(string partner = "partner1")
         {
-            await using var context = CreateChannel();
-            return await new ReservationService(context, TimeProvider.System)
-                .CreateAsync(new CreateReservation(_hotelId, Room, CheckIn, CheckOut, guest));
+            await using var context = CreateChannel(partner);
+            return await CreateService(context, partner)
+                .CreateAsync(new CreateReservation(_hotelId, Room, CheckIn, CheckOut, "Olena"));
         }
 
         private static DateTimeOffset Midnight(DateOnly day) => new(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
@@ -174,7 +182,7 @@ namespace Tests.IntegrationTests
         private async Task<bool> IsFreeInChannel()
         {
             await using var context = CreateChannel();
-            return await new ReservationService(context, TimeProvider.System).FreeRooms(CheckIn, CheckOut).AnyAsync();
+            return await CreateService(context).FreeRooms(CheckIn, CheckOut).AnyAsync();
         }
 
         // ---- Sales ----
@@ -300,6 +308,64 @@ namespace Tests.IntegrationTests
             Assert.Equal(ReservationStatus.Rejected, (await GetReservation(sale.Reservation!.Id)).Status);
         }
 
+        [Fact]
+        public async Task SiteAndTwoPartners_SellOneRoom_ExactlyOneWins_AndEveryoneAgrees()
+        {
+            await Sync();
+
+            var site = Enumerable.Range(0, 5).Select(async _ =>
+            {
+                try { await BookOnSite(); } catch (Application.Exceptions.ConcurrencyConflictException) { }
+            });
+            await Task.WhenAll(site.Append(Sell("partner1")).Append(Sell("partner2")));
+            await Exchange();
+
+            var order = Assert.Single(await GetHoldingOrders());
+
+            foreach (var partner in new[] { "partner1", "partner2" })
+            {
+                await using var context = CreateChannel(partner);
+                var confirmed = await context.Reservations.CountAsync(r => r.Status == ReservationStatus.Confirmed);
+                Assert.Equal(order.PartnerName == partner ? 1 : 0, confirmed);
+                Assert.False(await context.Reservations.AnyAsync(r => r.Status == ReservationStatus.Pending));
+                Assert.False(await CreateService(context, partner).FreeRooms(CheckIn, CheckOut).AnyAsync());
+            }
+        }
+
+        [Fact]
+        public async Task BothPartnersSell_FirstRequestWins_OtherIsRejected()
+        {
+            await Sync();
+            var first = (await Sell("partner1")).Reservation!;
+            var second = (await Sell("partner2")).Reservation!;
+
+            await DeliverToMain((await TakeFromChannel("partner2")).ToArray());
+            await Exchange();
+
+            Assert.Equal("partner2", Assert.Single(await GetHoldingOrders()).PartnerName);
+            Assert.Equal(ReservationStatus.Rejected, (await GetReservation(first.Id)).Status);
+            await using var context = CreateChannel("partner2");
+            Assert.Equal(ReservationStatus.Confirmed, (await context.Reservations.SingleAsync(r => r.Id == second.Id)).Status);
+        }
+
+        [Fact]
+        public async Task PartnerCantCancelReservationOfAnotherPartner()
+        {
+            await Sync();
+            var id = (await Sell("partner1")).Reservation!.Id;
+            await Exchange();
+
+            await using (var context = CreateChannel("partner2"))
+            {
+                context.AddToOutbox(EventTypes.ChannelReservationCancelled, new ReservationCancelled("partner2", id));
+                await context.SaveChangesAsync();
+            }
+
+            var forged = (await TakeFromChannel("partner2")).ToArray();
+            await Assert.ThrowsAsync<InvalidOperationException>(() => DeliverToMain(forged));
+            Assert.Single(await GetHoldingOrders());
+        }
+
         // ---- Cancellation ----
 
         [Fact]
@@ -310,7 +376,7 @@ namespace Tests.IntegrationTests
             await Exchange();
 
             await using (var context = CreateChannel())
-                Assert.Equal(Outcome.Ok, (await new ReservationService(context, TimeProvider.System).CancelAsync(id)).Outcome);
+                Assert.Equal(Outcome.Ok, (await CreateService(context).CancelAsync(id)).Outcome);
             Assert.False(await IsFreeInChannel()); // Not released until the main system agrees.
 
             await Exchange();
@@ -327,7 +393,7 @@ namespace Tests.IntegrationTests
             var id = (await Sell()).Reservation!.Id;
 
             await using var context = CreateChannel();
-            Assert.Equal(Outcome.Conflict, (await new ReservationService(context, TimeProvider.System).CancelAsync(id)).Outcome);
+            Assert.Equal(Outcome.Conflict, (await CreateService(context).CancelAsync(id)).Outcome);
         }
 
         [Fact]
@@ -364,7 +430,7 @@ namespace Tests.IntegrationTests
         {
             var orderId = await BookOnSite();
             var booked = await TakeFromMain();
-            await using (var context = CreateChannel()) await new ReservationService(context, TimeProvider.System).RequestSyncAsync();
+            await using (var context = CreateChannel()) await CreateService(context).RequestSyncAsync();
             await DeliverToMain((await TakeFromChannel()).ToArray());
             var snapshot = await TakeFromMain();
             await CloseOnSite(orderId);
@@ -387,7 +453,7 @@ namespace Tests.IntegrationTests
 
             Assert.False(await IsFreeInChannel());
             await using var context = CreateChannel();
-            Assert.True(await new ReservationService(context, TimeProvider.System).FreeRooms(CheckOut, CheckOut.AddDays(1)).AnyAsync());
+            Assert.True(await CreateService(context).FreeRooms(CheckOut, CheckOut.AddDays(1)).AnyAsync());
         }
 
         [Fact]
@@ -404,7 +470,7 @@ namespace Tests.IntegrationTests
         [Fact]
         public async Task OlderSnapshot_IsIgnored()
         {
-            await using (var context = CreateChannel()) await new ReservationService(context, TimeProvider.System).RequestSyncAsync();
+            await using (var context = CreateChannel()) await CreateService(context).RequestSyncAsync();
             await DeliverToMain((await TakeFromChannel()).ToArray());
             var old = await TakeFromMain();
             await using (var context = fixture.CreateContext()) await context.Rooms.ExecuteDeleteAsync();

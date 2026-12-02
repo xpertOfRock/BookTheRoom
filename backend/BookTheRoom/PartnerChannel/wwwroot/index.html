@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Partner channel (demo)</title>
+  <link rel="icon" href="data:,">
   <style>
     :root { --ink: #12312f; --muted: #5b7573; --line: #d5e2e0; --accent: #0f766e; --bg: #f2f7f6; }
     * { box-sizing: border-box; }
@@ -36,7 +37,7 @@
 </head>
 <body>
   <header>
-    <h1>Partner channel (demo)</h1>
+    <h1 id="title">Partner (demo)</h1>
     <span>Imitates an external agency selling BookTheRoom rooms from its own database</span>
   </header>
   <main>
@@ -166,6 +167,10 @@
       }
     }
 
+    call("/info").then((info) => {
+      $("title").textContent = document.title = info.title + " (demo)";
+      document.documentElement.style.setProperty("--accent", info.color);
+    }).catch(() => {});
     $("checkIn").value = day(7);
     $("checkOut").value = day(9);
     $("checkIn").onchange = $("checkOut").onchange = loadRooms;

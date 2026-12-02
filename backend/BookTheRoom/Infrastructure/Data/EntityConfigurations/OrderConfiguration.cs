@@ -42,6 +42,9 @@ namespace Infrastructure.Data.EntityConfigurations
 
             builder.HasIndex(o => o.UserId);
 
+            builder.Property(o => o.PartnerName)
+                .HasMaxLength(50);
+
             // One reservation of the channel can never become two orders.
             builder.HasIndex(o => o.ChannelReservationId).IsUnique();
         }

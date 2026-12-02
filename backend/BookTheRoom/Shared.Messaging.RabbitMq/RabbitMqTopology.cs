@@ -25,12 +25,10 @@ namespace Shared.Messaging.RabbitMq
         public static readonly QueueDefinition ChannelRequests = new("booktheroom.channel-requests",
             EventTypes.ChannelReservationRequested, EventTypes.ChannelReservationCancelled, EventTypes.ChannelSyncRequested);
 
-        /// <summary>Partner channel: occupancy of the rooms and answers to its reservations.</summary>
-        public static readonly QueueDefinition PartnerChannel = new("partner-channel.inbound",
+        /// <summary>A partner: occupancy of the rooms and answers to its reservations. Every partner gets a copy of each event.</summary>
+        public static QueueDefinition Partner(string name) => new(name + ".inbound",
             EventTypes.OrderReserved, EventTypes.OrderConfirmed, EventTypes.OrderCompleted, EventTypes.OrderClosed,
             EventTypes.InventorySnapshot, EventTypes.ChannelReservationRejected);
-
-        private static readonly QueueDefinition[] AllQueues = { Notifications, ChannelRequests, PartnerChannel };
 
         public static ConnectionFactory CreateFactory(RabbitMqSettings settings) => new()
         {
@@ -43,14 +41,17 @@ namespace Shared.Messaging.RabbitMq
         };
 
         /// <summary>
-        /// Idempotent. Every service declares all queues before its first message: an event published while
+        /// Idempotent. The queues of the receivers are declared before the first message: an event published while
         /// the queue of a service that has never started doesn't exist yet would be dropped by the exchange.
         /// </summary>
-        public static async Task DeclareAsync(IChannel channel, RabbitMqSettings settings, CancellationToken token)
+        public static async Task DeclareAsync(IChannel channel, RabbitMqSettings settings, CancellationToken token, QueueDefinition? own = null)
         {
             await channel.ExchangeDeclareAsync(EventsExchange, ExchangeType.Topic, durable: true, autoDelete: false, cancellationToken: token);
 
-            foreach (var queue in AllQueues)
+            var queues = settings.Partners.Select(Partner).Append(Notifications).Append(ChannelRequests);
+            if (own is not null) queues = queues.Append(own);
+
+            foreach (var queue in queues.DistinctBy(q => q.Name))
             {
                 await DeclareQueue(channel, queue.DeadName, null, token);
 

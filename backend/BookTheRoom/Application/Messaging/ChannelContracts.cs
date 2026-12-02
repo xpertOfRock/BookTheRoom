@@ -1,12 +1,12 @@
 namespace Application.Messaging
 {
-    // Messages received from the partner channel. Dates are whole days: [CheckIn, CheckOut).
+    // Messages received from the partners (external sales channels). Dates are whole days: [CheckIn, CheckOut).
     public sealed record ChannelReservationRequested(
-        Guid ReservationId, int HotelId, int RoomNumber, DateOnly CheckIn, DateOnly CheckOut, string GuestName);
+        string Partner, Guid ReservationId, int HotelId, int RoomNumber, DateOnly CheckIn, DateOnly CheckOut, string GuestName);
 
-    public sealed record ChannelReservationCancelled(Guid ReservationId);
+    public sealed record ChannelReservationCancelled(string Partner, Guid ReservationId);
 
-    // Messages sent to the partner channel. An accepted reservation is announced
+    // Messages sent to the partners. An accepted reservation is announced
     // by the ordinary "order.confirmed" event that carries its ChannelReservationId.
     public sealed record ChannelReservationRejected(Guid ReservationId, string Reason);
 

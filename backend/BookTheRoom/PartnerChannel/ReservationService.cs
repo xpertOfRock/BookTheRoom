@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using Shared.Messaging;
 using Shared.Messaging.RabbitMq;
@@ -15,8 +16,10 @@ namespace PartnerChannel
     /// Sells rooms by the local copy of the occupancy. The copy may lag behind, so a sale is only a Pending
     /// reservation until BookTheRoom confirms it; a lost race ends as Rejected, never as a double booking.
     /// </summary>
-    public class ReservationService(ChannelDbContext context, TimeProvider time)
+    public class ReservationService(ChannelDbContext context, TimeProvider time, IOptions<PartnerSettings> partner)
     {
+        private readonly string _partner = partner.Value.Name;
+
         public IQueryable<ChannelRoom> FreeRooms(DateOnly checkIn, DateOnly checkOut) => context.Rooms
             .Where(r => r.IsActive)
             .Where(r => !context.Blocks.Any(b =>
@@ -57,7 +60,7 @@ namespace PartnerChannel
 
             context.Reservations.Add(reservation);
             context.AddToOutbox(EventTypes.ChannelReservationRequested, new ReservationRequested(
-                reservation.Id, room.HotelId, room.Number, request.CheckIn, request.CheckOut, guestName));
+                _partner, reservation.Id, room.HotelId, room.Number, request.CheckIn, request.CheckOut, guestName));
 
             try
             {
@@ -90,7 +93,7 @@ namespace PartnerChannel
                     : new Result(Outcome.NotFound, "There is no such reservation.");
             }
 
-            context.AddToOutbox(EventTypes.ChannelReservationCancelled, new ReservationCancelled(id));
+            context.AddToOutbox(EventTypes.ChannelReservationCancelled, new ReservationCancelled(_partner, id));
             await context.SaveChangesAsync(token);
             await transaction.CommitAsync(token);
 
@@ -99,7 +102,7 @@ namespace PartnerChannel
 
         public async Task RequestSyncAsync(CancellationToken token = default)
         {
-            context.AddToOutbox(EventTypes.ChannelSyncRequested, new SyncRequested(time.GetUtcNow()));
+            context.AddToOutbox(EventTypes.ChannelSyncRequested, new SyncRequested(_partner, time.GetUtcNow()));
             await context.SaveChangesAsync(token);
         }
     }

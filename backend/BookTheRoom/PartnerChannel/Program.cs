@@ -1,19 +1,25 @@
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using PartnerChannel;
 using Shared.Messaging.RabbitMq;
 
 // Imitation of an external sales channel (an online travel agency) that sells rooms of BookTheRoom.
 // A separate service with its own database; it talks to BookTheRoom only by events.
+// Several partners are several instances of it with different "Partner" settings and databases.
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddDbContext<ChannelDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Database")));
 
+var partner = builder.Configuration.GetSection("Partner");
+builder.Services.Configure<PartnerSettings>(partner);
+
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ReservationService>();
 builder.Services.AddMessaging<ChannelDbContext>();
-builder.Services.AddMessageConsumer<ChannelDbContext, InboundHandler>(RabbitMqTopology.PartnerChannel);
+builder.Services.AddMessageConsumer<ChannelDbContext, InboundHandler>(
+    RabbitMqTopology.Partner((partner.Get<PartnerSettings>() ?? new PartnerSettings()).Name));
 builder.Services.AddHostedService<SyncBackgroundService>();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
@@ -26,6 +32,8 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 
 var api = app.MapGroup("/api");
+
+api.MapGet("/info", (IOptions<PartnerSettings> settings) => Results.Ok(settings.Value));
 
 api.MapGet("/rooms", async (DateOnly checkIn, DateOnly checkOut, ReservationService service, CancellationToken token) =>
     checkOut <= checkIn

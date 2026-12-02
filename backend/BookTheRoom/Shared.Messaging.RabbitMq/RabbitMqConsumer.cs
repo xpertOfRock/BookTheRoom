@@ -60,7 +60,7 @@ namespace Shared.Messaging.RabbitMq
             await using var channel = await connection.CreateChannelAsync(
                 new CreateChannelOptions(publisherConfirmationsEnabled: true, publisherConfirmationTrackingEnabled: true), stoppingToken);
 
-            await RabbitMqTopology.DeclareAsync(channel, options.Value, stoppingToken);
+            await RabbitMqTopology.DeclareAsync(channel, options.Value, stoppingToken, queue);
             await channel.BasicQosAsync(prefetchSize: 0, prefetchCount: 10, global: false, stoppingToken);
 
             var disconnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

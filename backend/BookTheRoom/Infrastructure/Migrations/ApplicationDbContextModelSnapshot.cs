@@ -291,6 +291,10 @@ namespace Infrastructure.Migrations
                     b.Property<decimal>("OverallPrice")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<string>("PartnerName")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<string>("Phone")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");

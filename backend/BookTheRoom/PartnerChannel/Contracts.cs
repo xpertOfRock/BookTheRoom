@@ -12,9 +12,9 @@ namespace PartnerChannel
     public sealed record InventoryRoom(int HotelId, string HotelName, string City, int Number, string Name, decimal Price);
 
     public sealed record ReservationRequested(
-        Guid ReservationId, int HotelId, int RoomNumber, DateOnly CheckIn, DateOnly CheckOut, string GuestName);
+        string Partner, Guid ReservationId, int HotelId, int RoomNumber, DateOnly CheckIn, DateOnly CheckOut, string GuestName);
 
-    public sealed record ReservationCancelled(Guid ReservationId);
+    public sealed record ReservationCancelled(string Partner, Guid ReservationId);
 
-    public sealed record SyncRequested(DateTimeOffset RequestedAt);
+    public sealed record SyncRequested(string Partner, DateTimeOffset RequestedAt);
 }

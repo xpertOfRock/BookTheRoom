@@ -37,7 +37,8 @@ namespace Tests.IntegrationTests
                 UserName = "test",
                 Password = "test",
                 RetryDelayMilliseconds = 200,
-                MaxDeliveries = 3
+                MaxDeliveries = 3,
+                Partners = ["partner1", "partner2"]
             };
 
             var unitOfWork = new Mock<IUnitOfWork>();
@@ -108,6 +109,19 @@ namespace Tests.IntegrationTests
                 await new OutboxProcessor<ApplicationDbContext>(context, publisher).PublishBatchAsync();
 
             await WaitUntil(() => Task.FromResult(EmailsTo(1) == 1));
+        }
+
+        [Fact]
+        public async Task EveryPartner_GetsItsOwnCopy_EvenIfItIsSwitchedOff()
+        {
+            await using var publisher = new RabbitMqPublisher(Options.Create(_settings));
+            await publisher.PublishAsync(Confirmed(6));
+
+            await using var connection = await RabbitMqTopology.CreateFactory(_settings).CreateConnectionAsync();
+            await using var channel = await connection.CreateChannelAsync();
+
+            foreach (var partner in _settings.Partners)
+                await WaitUntil(async () => await channel.MessageCountAsync(RabbitMqTopology.Partner(partner).Name) == 1);
         }
 
         [Fact]

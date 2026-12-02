@@ -32,35 +32,67 @@ services:
     volumes:
       - rabbitmq_booktheroom:/var/lib/rabbitmq
 
-  # A second, independent system: its own service and its own database.
-  channeldb:
-    container_name: channeldb
+  # External partners that sell the same rooms. Each is an independent system: its own service and its own database.
+  # To add one more, copy both services and the volume, and add its name to RabbitMq:Partners in Api/appsettings.json.
+  partner1-db:
     environment:
       - POSTGRES_USER=postgres
       - POSTGRES_PASSWORD=postgres
-      - POSTGRES_DB=PartnerChannelDb
+      - POSTGRES_DB=PartnerDb
     restart: always
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d PartnerChannelDb"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d PartnerDb"]
       interval: 3s
       retries: 20
     volumes:
-      - postgres_partnerchannel:/var/lib/postgresql
+      - postgres_partner1:/var/lib/postgresql
 
-  partnerchannel:
-    container_name: partnerchannel
+  partner1:
     environment:
-      - ConnectionStrings__Database=Host=channeldb;Database=PartnerChannelDb;Username=postgres;Password=postgres
+      - Partner__Name=partner1
+      - Partner__Title=Partner 1
+      - Partner__Color=#0f766e
+      - ConnectionStrings__Database=Host=partner1-db;Database=PartnerDb;Username=postgres;Password=postgres
       - RabbitMq__Password=booktheroom
     restart: always
     depends_on:
-      channeldb:
+      partner1-db:
         condition: service_healthy
       rabbitmq:
         condition: service_started
     ports:
       # No login on purpose (it is an imitation), therefore reachable only from this computer.
       - "127.0.0.1:5100:8080"
+
+  partner2-db:
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=PartnerDb
+    restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d PartnerDb"]
+      interval: 3s
+      retries: 20
+    volumes:
+      - postgres_partner2:/var/lib/postgresql
+
+  partner2:
+    environment:
+      - Partner__Name=partner2
+      - Partner__Title=Partner 2
+      - Partner__Color=#9a3412
+      - ConnectionStrings__Database=Host=partner2-db;Database=PartnerDb;Username=postgres;Password=postgres
+      - RabbitMq__Password=booktheroom
+    restart: always
+    depends_on:
+      partner2-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_started
+    ports:
+      # No login on purpose (it is an imitation), therefore reachable only from this computer.
+      - "127.0.0.1:5101:8080"
 
   api:
     environment:

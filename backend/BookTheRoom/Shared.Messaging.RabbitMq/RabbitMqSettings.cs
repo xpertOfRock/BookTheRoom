@@ -8,6 +8,12 @@ namespace Shared.Messaging.RabbitMq
         public string UserName { get; set; } = "guest";
         public string Password { get; set; } = "guest";
 
+        /// <summary>
+        /// Partners that sell the rooms. Needed by the service that publishes events for them (BookTheRoom):
+        /// it creates their queues, so a partner that is switched off misses nothing.
+        /// </summary>
+        public string[] Partners { get; set; } = [];
+
         /// <summary>Pause before a failed message is delivered again. Changing it requires deleting the retry queue.</summary>
         public int RetryDelayMilliseconds { get; set; } = 30_000;
 
