@@ -50,3 +50,15 @@ export const adminUpdateRoom = (hotelId, number, formData) =>
   call(() => axios.put(`${API}/room/${hotelId}/${number}`, formData, multipart()));
 export const adminDeleteRoom = (hotelId, number) =>
   call(() => axios.delete(`${API}/room/${hotelId}/${number}`, { headers: authHeaders() }));
+
+// Consistency monitor
+export const adminGetConsistency = () => call(() => axios.get(`${API}/consistency`, { headers: authHeaders() }));
+export const adminRunAudit = () => call(() => axios.post(`${API}/consistency/audit`, null, { headers: authHeaders() }));
+export const adminApplyRepair = (id, action) =>
+  call(() => axios.post(`${API}/consistency/${id}/repair/${action}`, null, { headers: authHeaders() }));
+export const adminRetryDeadMessages = (queue) =>
+  call(() => axios.post(`${API}/consistency/queues/${queue}/retry`, null, { headers: authHeaders() }));
+export const adminDeleteDeadMessages = (queue) =>
+  call(() => axios.delete(`${API}/consistency/queues/${queue}/dead`, { headers: authHeaders() }));
+export const adminBreakData = (fault, orderId) =>
+  call(() => axios.post(`${API}/consistency/faults/${fault}`, null, { params: { orderId }, headers: authHeaders() }));

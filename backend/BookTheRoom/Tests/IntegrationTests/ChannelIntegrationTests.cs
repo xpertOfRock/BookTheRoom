@@ -1,8 +1,11 @@
+using Application.Consistency;
+using Application.Interfaces;
 using Application.Messaging;
 using Core.Entities;
 using Core.Enums;
 using Core.ValueObjects;
 using Infrastructure;
+using Infrastructure.Consistency;
 using Infrastructure.Data.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -31,6 +34,15 @@ namespace Tests.IntegrationTests
             }
         }
 
+        private sealed class TestTime : TimeProvider
+        {
+            private TimeSpan _offset;
+            public void Advance(TimeSpan value) => _offset += value;
+            public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + _offset;
+        }
+
+        private readonly TestTime _time = new();
+        private readonly Mock<IPaymentService> _payments = new();
         private const int Room = 101;
         private static readonly DateOnly CheckIn = new(2035, 5, 10);
         private static readonly DateOnly CheckOut = new(2035, 5, 13);
@@ -47,6 +59,8 @@ namespace Tests.IntegrationTests
 
             await using var main = fixture.CreateContext();
             await main.OutboxMessages.ExecuteDeleteAsync();
+            await main.Discrepancies.ExecuteDeleteAsync();
+            await main.PartnerStatuses.ExecuteDeleteAsync();
             await main.Orders.ExecuteDeleteAsync();
             await main.Rooms.ExecuteDeleteAsync();
 
@@ -67,8 +81,8 @@ namespace Tests.IntegrationTests
 
         // ---- Infrastructure of the tests ----
 
-        private static ReservationService CreateService(ChannelDbContext context, string partner = "partner1") =>
-            new(context, TimeProvider.System, Options.Create(new PartnerSettings { Name = partner }));
+        private ReservationService CreateService(ChannelDbContext context, string partner = "partner1") =>
+            new(context, _time, Options.Create(new PartnerSettings { Name = partner }));
 
         private ChannelDbContext CreateChannel(string partner = "partner1")
         {
@@ -76,8 +90,9 @@ namespace Tests.IntegrationTests
             return new ChannelDbContext(new DbContextOptionsBuilder<ChannelDbContext>().UseNpgsql(connection.ConnectionString).Options);
         }
 
-        private static ChannelRequestHandler CreateRequestHandler(ApplicationDbContext context) =>
-            new(new UnitOfWork(null!, context), new InventoryReader(context), TimeProvider.System, NullLogger<ChannelRequestHandler>.Instance);
+        private ChannelRequestHandler CreateRequestHandler(ApplicationDbContext context) =>
+            new(new UnitOfWork(null!, context), new InventoryReader(context), CreateAuditor(context),
+                _time, NullLogger<ChannelRequestHandler>.Instance);
 
         private async Task<List<MessageEnvelope>> TakeFromMain()
         {
@@ -111,7 +126,8 @@ namespace Tests.IntegrationTests
             foreach (var message in messages)
             {
                 await using var context = CreateChannel(partner);
-                await new InboxProcessor<ChannelDbContext>(context).ProcessAsync("channel", message, new InboundHandler(context, TimeProvider.System));
+                await new InboxProcessor<ChannelDbContext>(context).ProcessAsync("channel", message, new InboundHandler(context, _time,
+                    Options.Create(new PartnerSettings { Name = partner })));
             }
         }
 
@@ -479,6 +495,273 @@ namespace Tests.IntegrationTests
             await DeliverToChannel(old.ToArray());
 
             Assert.False(await IsFreeInChannel());
+        }
+
+        // ---- Consistency monitor ----
+
+        private ConsistencyAuditor CreateAuditor(ApplicationDbContext context) =>
+            new(context, _payments.Object, new DiscrepancyRepair(context), _time, NullLogger<ConsistencyAuditor>.Instance);
+
+        private ConsistencyService CreateConsistency(ApplicationDbContext context) => new(
+            context, new DiscrepancyRepair(context), new OrderTransitionService(new UnitOfWork(null!, context)), _payments.Object,
+            Options.Create(new RabbitMqSettings { Partners = ["partner1", "partner2"] }), _time);
+
+        /// <summary>One round of the monitor, a minute after the previous one, including the repairs it makes.</summary>
+        private async Task Audit()
+        {
+            _time.Advance(TimeSpan.FromMinutes(1));
+            await using (var context = fixture.CreateContext()) await CreateAuditor(context).RequestAuditAsync();
+
+            var requests = await TakeFromMain();
+            await DeliverToPartner("partner1", requests);
+            await DeliverToPartner("partner2", requests);
+            await Exchange(); // Reports to the site, repairs to the partners.
+            await Exchange(); // Answers to the repairs.
+        }
+
+        private async Task AuditPayments()
+        {
+            _time.Advance(TimeSpan.FromMinutes(1));
+            await using var context = fixture.CreateContext();
+            await CreateAuditor(context).AuditPaymentsAsync();
+        }
+
+        private async Task<List<Discrepancy>> GetDiscrepancies()
+        {
+            await using var context = fixture.CreateContext();
+            return await context.Discrepancies.OrderBy(d => d.Id).ToListAsync();
+        }
+
+        private async Task<string?> Apply(Discrepancy discrepancy, DiscrepancyAction action)
+        {
+            await using var context = fixture.CreateContext();
+            return await CreateConsistency(context).ApplyAsync(discrepancy.Id, action, "xpert");
+        }
+
+        private async Task<Guid> SellAndConfirm()
+        {
+            await Sync();
+            var id = (await Sell()).Reservation!.Id;
+            await Exchange();
+            return id;
+        }
+
+        private FaultInjector CreateFaults(ApplicationDbContext context) =>
+            new(context, new OrderTransitionService(new UnitOfWork(null!, context)), _time);
+
+        private async Task Break(Func<FaultInjector, Task<bool>> fault)
+        {
+            await using var context = fixture.CreateContext();
+            Assert.True(await fault(CreateFaults(context)));
+        }
+
+        [Fact]
+        public async Task Monitor_ConsistentSystem_FindsNothing()
+        {
+            await SellAndConfirm();
+
+            for (var i = 0; i < 3; i++) await Audit();
+
+            Assert.Empty(await GetDiscrepancies());
+            await using var context = fixture.CreateContext();
+            var overview = await CreateConsistency(context).GetOverviewAsync();
+            Assert.All(overview.Partners, p => Assert.False(p.IsSilent));
+        }
+
+        [Fact]
+        public async Task Monitor_EventOnItsWay_IsNotReported()
+        {
+            await Sync();
+            await BookOnSite();
+            var late = await TakeFromMain();
+
+            await Audit();
+            Assert.Equal(DiscrepancyStatus.Suspected, (await GetDiscrepancies())[0].Status);
+
+            await DeliverToPartner("partner1", late);
+            await DeliverToPartner("partner2", late);
+            await Audit();
+
+            Assert.Empty(await GetDiscrepancies());
+        }
+
+        [Fact]
+        public async Task Monitor_SilentBooking_IsRepairedAutomatically()
+        {
+            await Sync();
+            await Break(f => f.BookSilentlyAsync());
+
+            for (var i = 0; i < 3; i++) await Audit();
+
+            var found = await GetDiscrepancies();
+            Assert.Equal(2, found.Count); // One for each partner.
+            Assert.All(found, d =>
+            {
+                Assert.Equal(DiscrepancyType.MissingBlock, d.Type);
+                Assert.Equal(DiscrepancyStatus.Resolved, d.Status);
+                Assert.Equal(DiscrepancyAction.ResendOrderState, d.LastAction);
+                Assert.Null(d.LastActionBy);
+            });
+        }
+
+        [Fact]
+        public async Task Monitor_SilentlyClosedOrder_ReleasesTheRoomEverywhere()
+        {
+            var id = await SellAndConfirm();
+            var orderId = (await GetHoldingOrders()).Single().Id;
+            await Break(f => f.CloseSilentlyAsync(orderId));
+
+            for (var i = 0; i < 3; i++) await Audit();
+
+            Assert.Equal(ReservationStatus.Cancelled, (await GetReservation(id)).Status);
+            Assert.True(await IsFreeInChannel());
+            var found = await GetDiscrepancies();
+            Assert.Contains(found, d => d.Type == DiscrepancyType.ReservationOutdated && d.PartnerName == "partner1");
+            Assert.Contains(found, d => d.Type == DiscrepancyType.StaleBlock && d.PartnerName == "partner2");
+            Assert.All(found, d => Assert.Equal(DiscrepancyStatus.Resolved, d.Status));
+        }
+
+        private async Task<Discrepancy> LoseOrder()
+        {
+            var orderId = (await GetHoldingOrders()).Single().Id;
+            await Break(f => f.LoseOrderAsync(orderId));
+            for (var i = 0; i < 3; i++) await Audit();
+
+            var lost = Assert.Single(await GetDiscrepancies(), d => d.Type == DiscrepancyType.ReservationWithoutOrder);
+            Assert.Equal(DiscrepancyStatus.Open, lost.Status); // A human decides.
+            Assert.Equal(0, lost.AutoAttempts);
+            return lost;
+        }
+
+        [Fact]
+        public async Task Monitor_LostOrder_IsRestoredByAdministrator()
+        {
+            var id = await SellAndConfirm();
+            var lost = await LoseOrder();
+
+            Assert.Null(await Apply(lost, DiscrepancyAction.AskPartnerToRepeat));
+            for (var i = 0; i < 3; i++) await Audit();
+
+            Assert.Equal(id, Assert.Single(await GetHoldingOrders()).ChannelReservationId);
+            Assert.Equal(ReservationStatus.Confirmed, (await GetReservation(id)).Status);
+            Assert.All(await GetDiscrepancies(), d => Assert.Equal(DiscrepancyStatus.Resolved, d.Status));
+            Assert.Equal("xpert", (await GetDiscrepancies()).Single(d => d.Id == lost.Id).LastActionBy);
+        }
+
+        [Fact]
+        public async Task Monitor_LostOrder_WhoseRoomIsTaken_EndsAsRejection_NotAsDoubleBooking()
+        {
+            var id = await SellAndConfirm();
+            var lost = await LoseOrder();
+            await BookOnSite();
+
+            Assert.Null(await Apply(lost, DiscrepancyAction.AskPartnerToRepeat));
+            for (var i = 0; i < 2; i++) await Audit();
+
+            Assert.Null(Assert.Single(await GetHoldingOrders()).ChannelReservationId);
+            Assert.Equal(ReservationStatus.Rejected, (await GetReservation(id)).Status);
+        }
+
+        [Fact]
+        public async Task Monitor_LostOrder_CanBeCancelledAtThePartner()
+        {
+            var id = await SellAndConfirm();
+            var lost = await LoseOrder();
+
+            Assert.Null(await Apply(lost, DiscrepancyAction.RejectReservation));
+            for (var i = 0; i < 2; i++) await Audit();
+
+            Assert.Equal(ReservationStatus.Rejected, (await GetReservation(id)).Status);
+            Assert.True(await IsFreeInChannel());
+        }
+
+        [Fact]
+        public async Task Monitor_LostRequest_IsRepeatedAutomatically()
+        {
+            await Sync();
+            var id = (await Sell()).Reservation!.Id;
+            await TakeFromChannel(); // The broker has lost the request.
+
+            for (var i = 0; i < 6; i++) await Audit();
+
+            Assert.Equal(ReservationStatus.Confirmed, (await GetReservation(id)).Status);
+            Assert.Single(await GetHoldingOrders());
+            Assert.All(await GetDiscrepancies(), d => Assert.Equal(DiscrepancyStatus.Resolved, d.Status));
+        }
+
+        [Fact]
+        public async Task Monitor_AfterRestoringTheSiteFromBackup_PartnersStillAcceptEvents()
+        {
+            await SellAndConfirm();
+            // The event numbers start from the beginning, as after restoring an old backup.
+            await using (var context = fixture.CreateContext())
+            {
+                await context.OutboxMessages.ExecuteDeleteAsync();
+                await context.InboxMessages.ExecuteDeleteAsync();
+                await context.Database.ExecuteSqlRawAsync("""ALTER SEQUENCE "OutboxMessages_Id_seq" RESTART WITH 1""");
+            }
+
+            await Audit();
+            await CloseOnSite((await GetHoldingOrders()).Single().Id);
+            await Exchange();
+
+            Assert.True(await IsFreeInChannel());
+        }
+
+        [Fact]
+        public async Task Monitor_RefusesActionsThatDoNotFit()
+        {
+            await SellAndConfirm();
+            var lost = await LoseOrder();
+
+            Assert.NotNull(await Apply(lost, DiscrepancyAction.RefundPayment));
+            Assert.Null(await Apply(lost, DiscrepancyAction.Ignore));
+            Assert.NotNull(await Apply(lost, DiscrepancyAction.RejectReservation)); // Already dealt with.
+
+            await Audit();
+            Assert.Equal(DiscrepancyStatus.Ignored, (await GetDiscrepancies()).Single(d => d.Id == lost.Id).Status);
+        }
+
+        [Fact]
+        public async Task Payments_ChargedButClosed_IsRefundedOnlyByAdministrator()
+        {
+            var orderId = await BookOnSite();
+            await CloseOnSite(orderId);
+            var isPaid = true;
+            _payments.Setup(p => p.HasSuccessfulTransactionAsync(orderId.ToString(), It.IsAny<DateTimeOffset>())).ReturnsAsync(() => isPaid);
+            _payments.Setup(p => p.RefundAsync(orderId.ToString(), It.IsAny<DateTimeOffset>())).ReturnsAsync(() => { isPaid = false; return true; });
+
+            _time.Advance(TimeSpan.FromMinutes(30));
+            await AuditPayments();
+            await AuditPayments();
+
+            var paid = Assert.Single(await GetDiscrepancies());
+            Assert.Equal((DiscrepancyType.PaidButClosed, DiscrepancyStatus.Open), (paid.Type, paid.Status));
+            _payments.Verify(p => p.RefundAsync(It.IsAny<string>(), It.IsAny<DateTimeOffset>()), Times.Never);
+
+            Assert.Null(await Apply(paid, DiscrepancyAction.RefundPayment));
+            await AuditPayments();
+
+            Assert.Equal(DiscrepancyStatus.Resolved, Assert.Single(await GetDiscrepancies()).Status);
+        }
+
+        [Fact]
+        public async Task Payments_ProviderIsDown_KnownProblemIsNotConsideredSolved()
+        {
+            var orderId = await BookOnSite();
+            _payments.Setup(p => p.HasSuccessfulTransactionAsync(It.IsAny<string>(), It.IsAny<DateTimeOffset>())).ReturnsAsync(false);
+            _time.Advance(TimeSpan.FromMinutes(30));
+            await AuditPayments();
+            await AuditPayments();
+
+            _payments.Setup(p => p.HasSuccessfulTransactionAsync(It.IsAny<string>(), It.IsAny<DateTimeOffset>())).ThrowsAsync(new Exception("Braintree down"));
+            await AuditPayments();
+            var unpaid = Assert.Single(await GetDiscrepancies());
+            Assert.Equal((DiscrepancyType.ConfirmedButUnpaid, DiscrepancyStatus.Open), (unpaid.Type, unpaid.Status));
+
+            Assert.Null(await Apply(unpaid, DiscrepancyAction.CloseOrder));
+            Assert.Empty(await GetHoldingOrders());
+            Assert.Equal(orderId, unpaid.OrderId);
         }
     }
 }

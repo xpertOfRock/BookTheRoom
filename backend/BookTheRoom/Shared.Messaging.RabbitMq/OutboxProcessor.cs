@@ -14,7 +14,7 @@ namespace Shared.Messaging.RabbitMq
         public const int BatchSize = 50;
 
         // Far longer than any redelivery, so old rows can't be needed for deduplication.
-        private static readonly TimeSpan Retention = TimeSpan.FromDays(30);
+        private static readonly TimeSpan Retention = TimeSpan.FromDays(7);
 
         public async Task DeleteOldAsync(CancellationToken token = default)
         {

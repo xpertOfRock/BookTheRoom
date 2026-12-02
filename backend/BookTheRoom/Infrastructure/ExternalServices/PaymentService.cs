@@ -45,17 +45,48 @@ namespace Application.ExternalServices
             TransactionStatus.SETTLEMENT_CONFIRMED
         };
 
-        public async Task<bool> HasSuccessfulTransactionAsync(string orderId)
+        // The payment can't be older than its order; the margin covers a difference of the clocks.
+        private static readonly TimeSpan ClockMargin = TimeSpan.FromMinutes(5);
+
+        public async Task<bool> HasSuccessfulTransactionAsync(string orderId, DateTimeOffset createdAt) =>
+            (await FindPayments(CreateGateway(), orderId, createdAt)).Count > 0;
+
+        public async Task<bool> RefundAsync(string orderId, DateTimeOffset createdAt)
         {
-            var transactions = await CreateGateway().Transaction.SearchAsync(
-                new TransactionSearchRequest().OrderId.Is(orderId));
+            var gateway = CreateGateway();
+            var returned = true;
+
+            foreach (var payment in await FindPayments(gateway, orderId, createdAt))
+            {
+                // Money that has not left the card yet is released by a void, the rest is sent back by a refund.
+                var isSettled = payment.Status == TransactionStatus.SETTLED || payment.Status == TransactionStatus.SETTLING;
+
+                var result = isSettled
+                    ? await gateway.Transaction.RefundAsync(payment.Id)
+                    : await gateway.Transaction.VoidAsync(payment.Id);
+
+                returned &= result.IsSuccess();
+            }
+
+            return returned;
+        }
+
+        private static async Task<List<Transaction>> FindPayments(IBraintreeGateway gateway, string orderId, DateTimeOffset createdAt)
+        {
+            var transactions = await gateway.Transaction.SearchAsync(new TransactionSearchRequest()
+                .OrderId.Is(orderId)
+                .CreatedAt.GreaterThanOrEqualTo((createdAt - ClockMargin).UtcDateTime));
+
+            var payments = new List<Transaction>();
 
             foreach (Transaction transaction in transactions)
             {
-                if (SuccessfulStatuses.Contains(transaction.Status)) return true;
+                if (transaction.Type == TransactionType.SALE &&
+                    SuccessfulStatuses.Contains(transaction.Status) &&
+                    transaction.RefundIds is not { Count: > 0 }) payments.Add(transaction);
             }
 
-            return false;
+            return payments;
         }
     }
 }

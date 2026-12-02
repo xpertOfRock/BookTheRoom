@@ -1,3 +1,4 @@
+using Application.Consistency;
 using Application.Exceptions;
 using Microsoft.Extensions.Logging;
 
@@ -13,6 +14,7 @@ namespace Application.Messaging
     public class ChannelRequestHandler(
         IUnitOfWork unitOfWork,
         IInventoryReader inventory,
+        IConsistencyAuditor auditor,
         TimeProvider time,
         ILogger<ChannelRequestHandler> logger) : IMessageHandler
     {
@@ -21,6 +23,7 @@ namespace Application.Messaging
             EventTypes.ChannelReservationRequested => Reserve(MessageJson.Deserialize<ChannelReservationRequested>(message.Payload), token),
             EventTypes.ChannelReservationCancelled => Cancel(MessageJson.Deserialize<ChannelReservationCancelled>(message.Payload), token),
             EventTypes.ChannelSyncRequested => SendInventory(token),
+            EventTypes.PartnerStateReported => auditor.ProcessReportAsync(MessageJson.Deserialize<PartnerState>(message.Payload), token),
             _ => throw new InvalidOperationException($"Unexpected message type '{message.Type}'.")
         };
 
@@ -31,7 +34,9 @@ namespace Application.Messaging
 
             var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
 
-            if (request.CheckIn < today || request.CheckOut <= request.CheckIn)
+            // A check-in in the past is fine: the request may have waited for us overnight, or the partner
+            // repeats it for a guest who has already moved in. The partner checks the date when it sells.
+            if (request.CheckOut <= today || request.CheckOut <= request.CheckIn)
             {
                 Reject(request, "The dates are not valid.");
                 return;

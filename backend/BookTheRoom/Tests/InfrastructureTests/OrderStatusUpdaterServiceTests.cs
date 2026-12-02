@@ -42,8 +42,8 @@ namespace Tests.InfrastructureTests
         [Fact]
         public async Task PaidOrderBecomesAwaiting_UnpaidOrderIsClosed()
         {
-            _payments.Setup(p => p.HasSuccessfulTransactionAsync("1")).ReturnsAsync(true);
-            _payments.Setup(p => p.HasSuccessfulTransactionAsync("2")).ReturnsAsync(false);
+            _payments.Setup(p => p.HasSuccessfulTransactionAsync("1", It.IsAny<DateTimeOffset>())).ReturnsAsync(true);
+            _payments.Setup(p => p.HasSuccessfulTransactionAsync("2", It.IsAny<DateTimeOffset>())).ReturnsAsync(false);
 
             await _service.UpdateOrderStatus();
 
@@ -54,8 +54,8 @@ namespace Tests.InfrastructureTests
         [Fact]
         public async Task WhenBraintreeFails_OrderStaysPending_AndOthersAreStillProcessed()
         {
-            _payments.Setup(p => p.HasSuccessfulTransactionAsync("1")).ThrowsAsync(new Exception("Braintree down"));
-            _payments.Setup(p => p.HasSuccessfulTransactionAsync("2")).ReturnsAsync(false);
+            _payments.Setup(p => p.HasSuccessfulTransactionAsync("1", It.IsAny<DateTimeOffset>())).ThrowsAsync(new Exception("Braintree down"));
+            _payments.Setup(p => p.HasSuccessfulTransactionAsync("2", It.IsAny<DateTimeOffset>())).ReturnsAsync(false);
 
             await _service.UpdateOrderStatus();
 

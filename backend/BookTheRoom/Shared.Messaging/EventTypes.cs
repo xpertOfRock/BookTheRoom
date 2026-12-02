@@ -14,9 +14,13 @@ namespace Shared.Messaging
         public const string InventorySnapshot = "inventory.snapshot";
         public const string ChannelReservationRejected = "channel.reservation.rejected";
 
-        // Published by the partner channel.
+        public const string ChannelReservationResendRequested = "channel.reservation.resend";
+        public const string PartnerAuditRequested = "partner.audit.requested";
+
+        // Published by the partners.
         public const string ChannelReservationRequested = "channel.reservation.requested";
         public const string ChannelReservationCancelled = "channel.reservation.cancelled";
         public const string ChannelSyncRequested = "channel.sync.requested";
+        public const string PartnerStateReported = "partner.state.reported";
     }
 }

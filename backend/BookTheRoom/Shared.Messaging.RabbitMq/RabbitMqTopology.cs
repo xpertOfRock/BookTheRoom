@@ -21,14 +21,16 @@ namespace Shared.Messaging.RabbitMq
         public static readonly QueueDefinition Notifications = new("booktheroom.notifications",
             EventTypes.OrderConfirmed, EventTypes.OrderClosed);
 
-        /// <summary>BookTheRoom: what the partner channel asks for.</summary>
+        /// <summary>BookTheRoom: requests and reports of the partners.</summary>
         public static readonly QueueDefinition ChannelRequests = new("booktheroom.channel-requests",
-            EventTypes.ChannelReservationRequested, EventTypes.ChannelReservationCancelled, EventTypes.ChannelSyncRequested);
+            EventTypes.ChannelReservationRequested, EventTypes.ChannelReservationCancelled, EventTypes.ChannelSyncRequested,
+            EventTypes.PartnerStateReported);
 
         /// <summary>A partner: occupancy of the rooms and answers to its reservations. Every partner gets a copy of each event.</summary>
         public static QueueDefinition Partner(string name) => new(name + ".inbound",
             EventTypes.OrderReserved, EventTypes.OrderConfirmed, EventTypes.OrderCompleted, EventTypes.OrderClosed,
-            EventTypes.InventorySnapshot, EventTypes.ChannelReservationRejected);
+            EventTypes.InventorySnapshot, EventTypes.ChannelReservationRejected,
+            EventTypes.ChannelReservationResendRequested, EventTypes.PartnerAuditRequested);
 
         public static ConnectionFactory CreateFactory(RabbitMqSettings settings) => new()
         {

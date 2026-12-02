@@ -1,12 +1,13 @@
 import { Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
 import { Badge, Box, Flex, Grid, HStack, Icon, Link, Stack, Text } from "@chakra-ui/react";
-import { FaChartPie, FaHotel, FaLock } from "react-icons/fa";
+import { FaBalanceScale, FaChartPie, FaHotel, FaLock } from "react-icons/fa";
 import { isAdmin, isAuthorized } from "../../services/auth";
 import EmptyState from "../../components/ui/EmptyState";
 
 const NAV = [
   { to: "/admin", label: "Overview", icon: FaChartPie, end: true },
   { to: "/admin/hotels", label: "Hotels & rooms", icon: FaHotel },
+  { to: "/admin/consistency", label: "Consistency", icon: FaBalanceScale },
 ];
 
 /** Admin area shell: access guard + sidebar navigation. */

@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Shared.Messaging;
+using Shared.Messaging.RabbitMq;
 
 namespace PartnerChannel
 {
@@ -8,14 +10,18 @@ namespace PartnerChannel
     /// Events may arrive late or out of order (a failed one is retried after newer ones),
     /// therefore every change of an order is applied only if its Sequence is greater than the stored one.
     /// </summary>
-    public class InboundHandler(ChannelDbContext context, TimeProvider time) : IMessageHandler
+    public class InboundHandler(ChannelDbContext context, TimeProvider time, IOptions<PartnerSettings> partner) : IMessageHandler
     {
+        private readonly string _partner = partner.Value.Name;
+
         public Task HandleAsync(MessageEnvelope message, CancellationToken token = default) => message.Type switch
         {
             EventTypes.OrderReserved or EventTypes.OrderConfirmed or EventTypes.OrderCompleted or EventTypes.OrderClosed
                 => ApplyOrder(message, MessageJson.Deserialize<OrderChanged>(message.Payload), token),
             EventTypes.ChannelReservationRejected => ApplyRejection(MessageJson.Deserialize<ReservationRejected>(message.Payload), token),
             EventTypes.InventorySnapshot => ApplySnapshot(message, MessageJson.Deserialize<InventorySnapshot>(message.Payload), token),
+            EventTypes.ChannelReservationResendRequested => Resend(MessageJson.Deserialize<ReservationResendRequested>(message.Payload), token),
+            EventTypes.PartnerAuditRequested => ReportState(token),
             _ => throw new InvalidOperationException($"Unexpected message type '{message.Type}'.")
         };
 
@@ -58,12 +64,51 @@ namespace PartnerChannel
         {
             var reservation = await LockReservation(rejection.ReservationId, token);
 
-            // Compensation: the sale is undone and the dates are free again in this channel.
-            if (reservation is not { Status: ReservationStatus.Pending }) return;
+            // Compensation: the sale is undone and the dates are free again in this channel. Also for a confirmed
+            // one: BookTheRoom rejects a reservation only when it has no order for it, whatever we believe.
+            if (reservation is null || !Reservation.HoldingRoom.Contains(reservation.Status)) return;
 
             reservation.Status = ReservationStatus.Rejected;
             reservation.RejectionReason = rejection.Reason;
             reservation.UpdatedAt = time.GetUtcNow();
+        }
+
+        private async Task Resend(ReservationResendRequested request, CancellationToken token)
+        {
+            // Every partner receives the message.
+            if (request.Partner != _partner) return;
+
+            var reservation = await context.Reservations.AsNoTracking().FirstOrDefaultAsync(r => r.Id == request.ReservationId, token);
+
+            if (reservation is null) return;
+
+            if (reservation.Status == ReservationStatus.Cancelling)
+                context.AddToOutbox(EventTypes.ChannelReservationCancelled, new ReservationCancelled(_partner, reservation.Id));
+            else if (Reservation.HoldingRoom.Contains(reservation.Status))
+                context.AddToOutbox(EventTypes.ChannelReservationRequested, new ReservationRequested(
+                    _partner, reservation.Id, reservation.HotelId, reservation.RoomNumber, reservation.CheckIn, reservation.CheckOut, reservation.GuestName));
+        }
+
+        private async Task ReportState(CancellationToken token)
+        {
+            var now = time.GetUtcNow();
+            var today = DateOnly.FromDateTime(now.UtcDateTime);
+
+            var reservations = await context.Reservations.Where(r => r.CheckOut > today)
+                .Select(r => new ReportedReservation(r.Id, r.HotelId, r.RoomNumber, r.CheckIn, r.CheckOut, r.Status, r.UpdatedAt))
+                .ToListAsync(token);
+
+            var blocks = await context.Blocks.Where(b => !b.IsReleased && b.CheckOut > today)
+                .Select(b => new ReportedBlock(b.OrderId, b.HotelId, b.RoomNumber, b.CheckIn, b.CheckOut))
+                .ToListAsync(token);
+
+            var maxSequence = Math.Max(
+                await context.SyncStates.MaxAsync(s => s.SnapshotSequence, token),
+                Math.Max(
+                    await context.Reservations.MaxAsync(r => (long?)r.Sequence, token) ?? 0,
+                    await context.Blocks.MaxAsync(b => (long?)b.Sequence, token) ?? 0));
+
+            context.AddToOutbox(EventTypes.PartnerStateReported, new StateReported(_partner, now, maxSequence, reservations, blocks));
         }
 
         private async Task ApplySnapshot(MessageEnvelope message, InventorySnapshot snapshot, CancellationToken token)

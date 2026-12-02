@@ -28,6 +28,7 @@ import ScrollToTop from './components/ui/ScrollToTop';
 import AdminLayout from './pages/Admin/AdminLayout';
 import AdminOverview from './pages/Admin/AdminOverview';
 import AdminHotels from './pages/Admin/AdminHotels';
+import AdminConsistency from './pages/Admin/AdminConsistency';
 import AdminHotelRooms from './pages/Admin/AdminHotelRooms';
 
 // Old admin form URLs now open the matching place of the admin panel.
@@ -59,6 +60,7 @@ function App() {
             <Route path="/admin" element={<AdminLayout />}>
               <Route index element={<AdminOverview />} />
               <Route path="hotels" element={<AdminHotels />} />
+              <Route path="consistency" element={<AdminConsistency />} />
               <Route path="hotels/:id/rooms" element={<AdminHotelRooms />} />
               <Route path="hotels/create" element={<Navigate to="/admin/hotels?new=1" replace />} />
               <Route path="hotels/update/:id" element={<LegacyHotelEdit />} />

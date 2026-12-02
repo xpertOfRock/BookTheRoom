@@ -32,7 +32,9 @@ namespace Application.Messaging
         PaymentNotReceived,
         Manual,
         ChannelBooking,
-        ChannelCancelled
+        ChannelCancelled,
+        // The consistency monitor repeats the current state for a partner that has missed an event.
+        Repair
     }
 
     public static class OrderEventTypes

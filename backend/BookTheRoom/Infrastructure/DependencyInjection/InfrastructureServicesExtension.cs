@@ -2,7 +2,9 @@
 using Infrastructure.Caching;
 using Infrastructure.ExternalServices.Geocoding;
 using Infrastructure.Identity;
+using Application.Consistency;
 using Application.Messaging;
+using Infrastructure.Consistency;
 using Shared.Messaging.RabbitMq;
 using Infrastructure.Services;
 using Infrastructure.Data.BackgroundServices;
@@ -44,6 +46,14 @@ namespace Infrastructure.DependencyInjection
             services.AddMessageConsumer<ApplicationDbContext, OrderNotificationHandler>(RabbitMqTopology.Notifications);
             services.AddMessageConsumer<ApplicationDbContext, ChannelRequestHandler>(RabbitMqTopology.ChannelRequests);
             services.AddScoped<IInventoryReader, InventoryReader>();
+            services.AddSingleton<QueueInspector>();
+
+            // Compares this system with the partners and the payments.
+            services.AddScoped<DiscrepancyRepair>();
+            services.AddScoped<IConsistencyAuditor, ConsistencyAuditor>();
+            services.AddScoped<IConsistencyService, ConsistencyService>();
+            services.AddScoped<FaultInjector>();
+            services.AddHostedService<ConsistencyMonitorBackgroundService>();
 
             return services;
         }

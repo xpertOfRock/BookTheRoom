@@ -16,5 +16,16 @@ namespace PartnerChannel
 
     public sealed record ReservationCancelled(string Partner, Guid ReservationId);
 
+    public sealed record ReservationResendRequested(string Partner, Guid ReservationId);
+
+    /// <summary>Everything this partner believes about bookings that are not over yet. No guest data.</summary>
+    public sealed record StateReported(
+        string Partner, DateTimeOffset ReportedAt, long MaxSequence, List<ReportedReservation> Reservations, List<ReportedBlock> Blocks);
+
+    public sealed record ReportedReservation(
+        Guid Id, int HotelId, int RoomNumber, DateOnly CheckIn, DateOnly CheckOut, ReservationStatus Status, DateTimeOffset UpdatedAt);
+
+    public sealed record ReportedBlock(int OrderId, int HotelId, int RoomNumber, DateOnly CheckIn, DateOnly CheckOut);
+
     public sealed record SyncRequested(string Partner, DateTimeOffset RequestedAt);
 }

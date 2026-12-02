@@ -33,7 +33,7 @@ namespace Infrastructure.Data.BackgroundServices.Services
             {
                 try
                 {
-                    var paid = await paymentService.HasSuccessfulTransactionAsync(order.Id.ToString());
+                    var paid = await paymentService.HasSuccessfulTransactionAsync(order.Id.ToString(), order.CreatedAt);
 
                     var (newStatus, reason) = paid
                         ? (OrderStatus.Awaiting, OrderChangeReason.PaymentReconciled)
