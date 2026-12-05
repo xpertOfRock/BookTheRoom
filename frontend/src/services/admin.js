@@ -56,6 +56,8 @@ export const adminGetConsistency = () => call(() => axios.get(`${API}/consistenc
 export const adminRunAudit = () => call(() => axios.post(`${API}/consistency/audit`, null, { headers: authHeaders() }));
 export const adminApplyRepair = (id, action) =>
   call(() => axios.post(`${API}/consistency/${id}/repair/${action}`, null, { headers: authHeaders() }));
+export const adminAnalyseDiscrepancy = (id) =>
+  call(() => axios.post(`${API}/consistency/${id}/analysis`, null, { headers: authHeaders() }));
 export const adminRetryDeadMessages = (queue) =>
   call(() => axios.post(`${API}/consistency/queues/${queue}/retry`, null, { headers: authHeaders() }));
 export const adminDeleteDeadMessages = (queue) =>

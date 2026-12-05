@@ -1,0 +1,98 @@
+[
+  {
+    "variant": "direct",
+    "parallel": 1,
+    "round": 1,
+    "p50": 3.8842,
+    "p95": 4.6289,
+    "perSecond": 251.60387405555454
+  },
+  {
+    "variant": "outbox",
+    "parallel": 1,
+    "round": 1,
+    "p50": 3.9306,
+    "p95": 4.197,
+    "perSecond": 254.57329468096086
+  },
+  {
+    "variant": "outbox",
+    "parallel": 1,
+    "round": 2,
+    "p50": 3.8873,
+    "p95": 4.2084,
+    "perSecond": 256.96363308478044
+  },
+  {
+    "variant": "direct",
+    "parallel": 1,
+    "round": 2,
+    "p50": 3.7629,
+    "p95": 4.4655,
+    "perSecond": 259.69073188361966
+  },
+  {
+    "variant": "direct",
+    "parallel": 1,
+    "round": 3,
+    "p50": 3.7401,
+    "p95": 4.57,
+    "perSecond": 256.5780540716696
+  },
+  {
+    "variant": "outbox",
+    "parallel": 1,
+    "round": 3,
+    "p50": 3.8765,
+    "p95": 4.2708,
+    "perSecond": 257.10327499180096
+  },
+  {
+    "variant": "direct",
+    "parallel": 8,
+    "round": 1,
+    "p50": 5.5751,
+    "p95": 6.6287,
+    "perSecond": 1415.284201333424
+  },
+  {
+    "variant": "outbox",
+    "parallel": 8,
+    "round": 1,
+    "p50": 5.0344,
+    "p95": 5.5412,
+    "perSecond": 1576.2746702748645
+  },
+  {
+    "variant": "outbox",
+    "parallel": 8,
+    "round": 2,
+    "p50": 5.6037,
+    "p95": 6.3382,
+    "perSecond": 1411.3363237981882
+  },
+  {
+    "variant": "direct",
+    "parallel": 8,
+    "round": 2,
+    "p50": 5.6355,
+    "p95": 6.8836,
+    "perSecond": 1394.1152721424542
+  },
+  {
+    "variant": "direct",
+    "parallel": 8,
+    "round": 3,
+    "p50": 5.6412,
+    "p95": 6.7238,
+    "perSecond": 1397.1642409411597
+  },
+  {
+    "variant": "outbox",
+    "parallel": 8,
+    "round": 3,
+    "p50": 5.1939,
+    "p95": 6.1008,
+    "perSecond": 1512.18168197549
+  }
+]

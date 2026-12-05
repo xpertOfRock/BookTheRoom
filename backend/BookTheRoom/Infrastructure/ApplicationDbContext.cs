@@ -20,6 +20,8 @@ namespace Infrastructure
         public DbSet<Service> Services { get; set; }
         public DbSet<Discrepancy> Discrepancies { get; set; }
         public DbSet<PartnerStatus> PartnerStatuses { get; set; }
+        public DbSet<DiscrepancyAnalysis> DiscrepancyAnalyses { get; set; }
+        public DbSet<AiUsage> AiUsages { get; set; }
         public DbSet<OutboxMessage> OutboxMessages { get; set; }
         public DbSet<InboxMessage> InboxMessages { get; set; }
 
@@ -35,6 +37,8 @@ namespace Infrastructure
             modelBuilder.ApplyConfiguration(new OrderConfiguration());
             modelBuilder.ApplyConfiguration(new DiscrepancyConfiguration());
             modelBuilder.ApplyConfiguration(new PartnerStatusConfiguration());
+            modelBuilder.ApplyConfiguration(new DiscrepancyAnalysisConfiguration());
+            modelBuilder.ApplyConfiguration(new AiUsageConfiguration());
             modelBuilder.AddMessagingTables();
             modelBuilder.ApplyConfiguration(new RoomConfiguration());
             modelBuilder.ApplyConfiguration(new ServiceConfiguration());

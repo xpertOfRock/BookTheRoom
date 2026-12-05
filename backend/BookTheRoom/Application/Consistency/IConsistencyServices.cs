@@ -20,6 +20,9 @@ namespace Application.Consistency
 
         /// <summary>Null on success, otherwise the reason why the action is not possible.</summary>
         Task<string?> ApplyAsync(int discrepancyId, DiscrepancyAction action, string administrator, CancellationToken token = default);
+
+        /// <summary>Asks the language model about an open discrepancy and stores its opinion. False if there is no such discrepancy.</summary>
+        Task<bool> AnalyseAsync(int discrepancyId, CancellationToken token = default);
     }
 
     public sealed record ConsistencyOverview(
@@ -27,7 +30,8 @@ namespace Application.Consistency
         List<PartnerView> Partners,
         int OutboxPending,
         DateTimeOffset? OutboxOldestAt,
-        List<PartnerOrderView> PartnerOrders);
+        List<PartnerOrderView> PartnerOrders,
+        AiView Ai);
 
     public sealed record DiscrepancyView(
         int Id, string Type, string Status, string? Partner, int? OrderId, Guid? ReservationId,
@@ -35,7 +39,11 @@ namespace Application.Consistency
         string Description, string SiteState, string OtherState,
         DateTimeOffset FirstSeenAt, DateTimeOffset LastSeenAt, DateTimeOffset? ResolvedAt,
         int AutoAttempts, bool NeedsAdmin, string? LastAction, DateTimeOffset? LastActionAt, string? LastActionBy,
-        List<string> Actions);
+        List<string> Actions, AnalysisView? Analysis);
+
+    public sealed record AnalysisView(string Cause, string RecommendedAction, string Confidence, string Explanation, string Consequences, string Model, DateTimeOffset CreatedAt);
+
+    public sealed record AiView(bool IsAvailable, decimal SpentTodayUsd, decimal DailyBudgetUsd);
 
     public sealed record PartnerView(string Name, DateTimeOffset? ReportedAt, bool IsSilent, int Reservations, int Blocks);
 

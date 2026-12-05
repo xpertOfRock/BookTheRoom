@@ -55,6 +55,11 @@ namespace Api.Controllers
             return error is null ? NoContent() : Conflict(new { message = error });
         }
 
+        [HttpPost("{id:int}/analysis")]
+        [EnableRateLimiting("Assistant")]
+        public async Task<IActionResult> Analyse(int id, CancellationToken token) =>
+            await consistency.AnalyseAsync(id, token) ? NoContent() : Conflict(new { message = "This discrepancy has already been dealt with." });
+
         [HttpPost("queues/{name}/retry")]
         public async Task<IActionResult> RetryDead(string name, CancellationToken token) =>
             await queues.RetryDeadAsync(name, token) is int count ? Ok(new { count }) : NotFound(new { message = "There is no such queue." });

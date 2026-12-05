@@ -125,6 +125,8 @@ builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"))
 // Address <-> coordinates via OpenStreetMap: free, no key.
 builder.Services.Configure<GeocodingSettings>(builder.Configuration.GetSection("Geocoding"));
 
+builder.Services.Configure<ClaudeSettings>(builder.Configuration.GetSection("Claude"));
+
 builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddSwaggerGen();

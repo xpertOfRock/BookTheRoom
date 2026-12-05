@@ -114,6 +114,8 @@ services:
       - EmailSettings__EmailUsername=${EmailSettings__EmailUsername}
       - EmailSettings__EmailPassword=${EmailSettings__EmailPassword}
       - RabbitMq__Password=booktheroom
+      # Without a key the site works, only the assistant is switched off.
+      - Claude__ApiKey=${Claude__ApiKey:-}
     depends_on:
       - booktheroomdb
       - distributedcache

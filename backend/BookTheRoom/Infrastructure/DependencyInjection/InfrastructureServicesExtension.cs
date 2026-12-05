@@ -1,7 +1,10 @@
 ﻿using Application.ExternalServices;
+using Infrastructure.Ai;
 using Infrastructure.Caching;
 using Infrastructure.ExternalServices.Geocoding;
 using Infrastructure.Identity;
+using Application.Ai;
+using Application.Assistant;
 using Application.Consistency;
 using Application.Messaging;
 using Infrastructure.Consistency;
@@ -54,6 +57,14 @@ namespace Infrastructure.DependencyInjection
             services.AddScoped<IConsistencyService, ConsistencyService>();
             services.AddScoped<FaultInjector>();
             services.AddHostedService<ConsistencyMonitorBackgroundService>();
+
+            // The language model: explains discrepancies to the administrator and talks to guests.
+            services.AddSingleton<IAiUsageStore, AiUsageStore>();
+            services.AddHttpClient<IAiClient, ClaudeClient>(c => c.Timeout = TimeSpan.FromMinutes(2));
+            services.AddScoped<IAssistantData, AssistantData>();
+            services.AddScoped<IAssistantService, AssistantService>();
+            services.AddScoped<EvidenceCollector>();
+            services.AddScoped<DiscrepancyAnalyst>();
 
             return services;
         }

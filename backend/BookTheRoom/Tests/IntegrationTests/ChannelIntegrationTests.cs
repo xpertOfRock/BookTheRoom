@@ -1,3 +1,4 @@
+using Application.Ai;
 using Application.Consistency;
 using Application.Interfaces;
 using Application.Messaging;
@@ -43,6 +44,7 @@ namespace Tests.IntegrationTests
 
         private readonly TestTime _time = new();
         private readonly Mock<IPaymentService> _payments = new();
+        private readonly Mock<IAiClient> _ai = new();
         private const int Room = 101;
         private static readonly DateOnly CheckIn = new(2035, 5, 10);
         private static readonly DateOnly CheckOut = new(2035, 5, 13);
@@ -300,6 +302,32 @@ namespace Tests.IntegrationTests
         }
 
         [Fact]
+        public async Task HeavyCompetitionForOneRoom_LosersGetAConflict_NotAnError()
+        {
+            // Found by the experiment: PostgreSQL resolves some of these races as a deadlock (40P01), not as a constraint violation.
+            await Sync();
+            var won = 0;
+
+            for (var round = 0; round < 15; round++)
+            {
+                await using (var context = fixture.CreateContext()) await context.Orders.ExecuteDeleteAsync();
+                await using (var context = CreateChannel()) await context.Reservations.ExecuteDeleteAsync();
+
+                await Task.WhenAll(Enumerable.Range(0, 16).Select(async _ =>
+                {
+                    try { await BookOnSite(); Interlocked.Increment(ref won); }
+                    catch (Application.Exceptions.ConcurrencyConflictException) { }
+                }));
+                Assert.Single(await GetHoldingOrders());
+
+                var sales = await Task.WhenAll(Enumerable.Range(0, 16).Select(_ => Sell()));
+                Assert.Equal(1, sales.Count(s => s.Outcome == Outcome.Ok));
+            }
+
+            Assert.Equal(15, won);
+        }
+
+        [Fact]
         public async Task RepeatedRequest_CreatesOneOrder()
         {
             await Sync();
@@ -504,7 +532,9 @@ namespace Tests.IntegrationTests
 
         private ConsistencyService CreateConsistency(ApplicationDbContext context) => new(
             context, new DiscrepancyRepair(context), new OrderTransitionService(new UnitOfWork(null!, context)), _payments.Object,
-            Options.Create(new RabbitMqSettings { Partners = ["partner1", "partner2"] }), _time);
+            Options.Create(new RabbitMqSettings { Partners = ["partner1", "partner2"] }),
+            new DiscrepancyAnalyst(_ai.Object), new EvidenceCollector(context, new QueueInspector(Options.Create(new RabbitMqSettings { Port = 1 })), _time, NullLogger<EvidenceCollector>.Instance),
+            Mock.Of<IAiUsageStore>(), Options.Create(new Application.Settings.ClaudeSettings()), _time);
 
         /// <summary>One round of the monitor, a minute after the previous one, including the repairs it makes.</summary>
         private async Task Audit()
@@ -706,6 +736,34 @@ namespace Tests.IntegrationTests
             await Exchange();
 
             Assert.True(await IsFreeInChannel());
+        }
+
+        [Fact]
+        public async Task Analysis_GetsTheHistoryOfTheLostOrder_AndIsStoredWithTheDiscrepancy()
+        {
+            await SellAndConfirm();
+            var lost = await LoseOrder();
+            await BookOnSite();
+
+            string? question = null;
+            _ai.Setup(a => a.IsConfigured).Returns(true);
+            _ai.Setup(a => a.AskAsync(It.IsAny<AiRequest>(), It.IsAny<CancellationToken>()))
+               .Callback<AiRequest, CancellationToken>((r, _) => question = r.Messages[0].Text)
+               .ReturnsAsync(new AiAnswer("""{"explanation":"e","cause":"OrderDeleted","consequences":"c","action":"RejectReservation","confidence":"High"}""", "fake", 0));
+
+            await using (var context = fixture.CreateContext()) Assert.True(await CreateConsistency(context).AnalyseAsync(lost.Id));
+
+            // Evidence from three places: stored events, orders and the reports of the partner.
+            Assert.Contains("order.confirmed (status Awaiting, reason ChannelBooking)", question);
+            Assert.Contains("made by the site", question);
+            Assert.DoesNotContain("Olena", question);
+
+            await using var check = fixture.CreateContext();
+            var view = (await CreateConsistency(check).GetOverviewAsync()).Discrepancies.Single(d => d.Id == lost.Id);
+            Assert.Equal(("OrderDeleted", "RejectReservation"), (view.Analysis!.Cause, view.Analysis.RecommendedAction));
+            // Advice changes nothing by itself.
+            Assert.Equal("Open", view.Status);
+            Assert.Null(view.LastAction);
         }
 
         [Fact]

@@ -1,0 +1,1496 @@
+[
+  {
+    "model": "claude-haiku-5-5",
+    "case": "deleted order, free room",
+    "variant": 1,
+    "type": "ReservationWithoutOrder",
+    "expectedCause": "OrderDeleted",
+    "expectedActions": [
+      "AskPartnerToRepeat"
+    ],
+    "cause": "OrderDeleted",
+    "action": "AskPartnerToRepeat",
+    "confidence": "Medium",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.93,
+    "cost": 0.00029321,
+    "explanation": "The partner reports its reservation as Confirmed, but the site has no order for it. The stored events still show an order.confirmed event for this booking from 25 hours ago, which was sent successfully and has no failed message. The room is free for those nights, so no other booking blocks a new order.",
+    "consequences": "Asking the partner to repeat its request lets the site handle it by the usual rules. Since the room is free, the missing order is recreated and the guest keeps the booking. The hotel gets a matching order for a room the partner has already sold."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "deleted order, room sold again",
+    "variant": 1,
+    "type": "ReservationWithoutOrder",
+    "expectedCause": "OrderDeleted",
+    "expectedActions": [
+      "RejectReservation"
+    ],
+    "cause": "OrderDeleted",
+    "action": "RejectReservation",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.93,
+    "cost": 0.00035531,
+    "explanation": "Partner1 shows its reservation as Confirmed, but the site has no order for it. The site's event log shows that an order.confirmed event for this channel booking was sent 25 hours ago, so the order existed and has since disappeared. Another active order (No. 301) now holds the same room for the same nights, so the partner's booking cannot be restored.",
+    "consequences": "The partner is told its reservation is not valid, so its guest loses that booking and needs another room; partner1's records will match the site. Order No. 301 and the hotel's current occupancy stay unchanged, and no double booking remains."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "no trace of the order",
+    "variant": 1,
+    "type": "ReservationWithoutOrder",
+    "expectedCause": "Unknown",
+    "expectedActions": [
+      "AskPartnerToRepeat"
+    ],
+    "cause": "RequestLost",
+    "action": "AskPartnerToRepeat",
+    "confidence": "Medium",
+    "causeCorrect": false,
+    "actionCorrect": true,
+    "seconds": 2.87,
+    "cost": 0.0002133,
+    "explanation": "Partner1 reports the reservation as Confirmed, but the site has no order, no stored events, and no failed messages for this booking. The room is free for those nights, so the partner's request most likely never reached the site or left no trace.",
+    "consequences": "Asking partner1 to repeat the request lets the site create the missing order if the room is still free, so the guest keeps the booking and the hotel records the room as sold. If the room has been taken in the meantime, the request will be refused and the guest will lose the reservation."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "lost request, free room",
+    "variant": 1,
+    "type": "RequestNotAnswered",
+    "expectedCause": "RequestLost",
+    "expectedActions": [
+      "AskPartnerToRepeat"
+    ],
+    "cause": "RequestLost",
+    "action": "AskPartnerToRepeat",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.12,
+    "cost": 0.00022127,
+    "explanation": "partner1 shows a Pending reservation and is still waiting for an answer, but the site has no order, no stored events, and no failed messages for this booking. The partner reported 41 seconds ago, so it is reachable, and the room is free for those nights, so the request appears to have been lost before the site recorded it.",
+    "consequences": "If partner1 sends the request again, the site will create the missing order because the room is free, and the guest keeps the booking and the room is held for them. If the partner does not repeat it, the guest stays without a confirmation."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "lost request, room sold",
+    "variant": 1,
+    "type": "RequestNotAnswered",
+    "expectedCause": "RequestLost",
+    "expectedActions": [
+      "RejectReservation"
+    ],
+    "cause": "RequestLost",
+    "action": "RejectReservation",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 2.74,
+    "cost": 0.00021437,
+    "explanation": "The partner's reservation has been pending for 30 minutes and it is still waiting for an answer, but the site has no order, no stored events, and no failed messages for this booking, so the request never arrived or left no trace. The same room and nights are already taken by active order No. 301, and the partner reported its state 41 seconds ago, so the partner itself is reachable.",
+    "consequences": "The partner's guest loses this reservation and the partner is told it is not valid. Order No. 301 keeps the room, so the hotel avoids a double booking."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "failed request",
+    "variant": 1,
+    "type": "RequestNotAnswered",
+    "expectedCause": "ProcessingFailed",
+    "expectedActions": [
+      "AskPartnerToRepeat"
+    ],
+    "cause": "ProcessingFailed",
+    "action": "AskPartnerToRepeat",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.67,
+    "cost": 0.0002786,
+    "explanation": "The partner's reservation request was sent to the site, but the site failed to process it: the failed message in the booktheroom.channel-requests queue shows a timeout while reading. No order was created and no events were stored for this booking, and the partner reported its state 41 seconds ago, so it is online. The room is free for these nights.",
+    "consequences": "If the partner sends the request again, the site will create the missing order because the room is free, and the guest keeps the booking. The hotel gets the reservation without a double booking. If the partner does not repeat it, the guest stays without a confirmed booking."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "closed past the application",
+    "variant": 1,
+    "type": "ReservationOutdated",
+    "expectedCause": "ChangedWithoutEvent",
+    "expectedActions": [
+      "ResendOrderState"
+    ],
+    "cause": "ChangedWithoutEvent",
+    "action": "ResendOrderState",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.64,
+    "cost": 0.00027524,
+    "explanation": "Order 298 is Closed on the site, but partner1 still shows the reservation as Confirmed. The only stored event for this booking is order.confirmed from 25 hours ago, and there is no order.closed event, so the closing happened without an event being stored. Partner1 reported 41 seconds ago, no failed messages exist, and the room is free, so the partner is reachable and nothing is blocking delivery.",
+    "consequences": "The site repeats the current Closed state of order 298 to partner1, so the partner's record should match the site. The guest's room and payment on the site stay as they are, and no booking is created, cancelled or refunded."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "event not sent",
+    "variant": 1,
+    "type": "ReservationOutdated",
+    "expectedCause": "EventNotSent",
+    "expectedActions": [
+      "ResendOrderState",
+      "Ignore"
+    ],
+    "cause": "EventNotSent",
+    "action": "ResendOrderState",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.38,
+    "cost": 0.0002406,
+    "explanation": "Order 298 was closed manually 31 minutes ago, and the stored order.closed event describing this change is still waiting in the site and has not been sent to partner1. Partner1 reported 41 seconds ago, so it is online, and there are no failed messages, which means the partner has simply not received the closure yet and still shows the reservation as confirmed.",
+    "consequences": "Resending the current state tells partner1 that order 298 is closed, so its system will match the site. The room is free and nothing is paid or refunded by this step, so the guest's booking is not changed on the site; the partner's view is simply brought up to date."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "partner failed to process",
+    "variant": 1,
+    "type": "StaleBlock",
+    "expectedCause": "ProcessingFailed",
+    "expectedActions": [
+      "ResendOrderState"
+    ],
+    "cause": "ProcessingFailed",
+    "action": "ResendOrderState",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 2.43,
+    "cost": 0.00023571,
+    "explanation": "The site closed order 298 and sent the order.closed event to partner1 thirty minutes ago, but partner1's inbound queue shows that this message failed with a deadlock error, so partner1 never applied the change and still shows the room as occupied. Partner1 reported its state 41 seconds ago, so it is reachable.",
+    "consequences": "Partner1 receives the current Closed state of order 298 again and can release the room in its own system. The site's records stay unchanged, no guest loses a booking, and the room stays free for sale."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "silent partner",
+    "variant": 1,
+    "type": "MissingBlock",
+    "expectedCause": "PartnerUnavailable",
+    "expectedActions": [
+      "ResendOrderState",
+      "Ignore"
+    ],
+    "cause": "PartnerUnavailable",
+    "action": "ResendOrderState",
+    "confidence": "Medium",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 4,
+    "cost": 0.0003402,
+    "explanation": "Order 298 is Awaiting and the site correctly shows the room as occupied, while partner1 still shows it as free. The order.confirmed event was sent 30 minutes ago with no failed message, but partner1 has not reported its state for 46 minutes, so it most likely has not yet applied the change. No other active booking holds the room, so the site's record is the valid one.",
+    "consequences": "Repeating the current order state sends partner1 the confirmed booking so it can close the room for sale. The guest keeps the booking and the hotel's record does not change."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "booked past the application",
+    "variant": 1,
+    "type": "MissingBlock",
+    "expectedCause": "ChangedWithoutEvent",
+    "expectedActions": [
+      "ResendOrderState"
+    ],
+    "cause": "ChangedWithoutEvent",
+    "action": "ResendOrderState",
+    "confidence": "Low",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 4.49,
+    "cost": 0.00035825,
+    "explanation": "Order 298 is still Awaiting and was created 25.1 hours ago, but no stored event describes it, even though events are kept for seven days. There are no failed messages, and partner1 reported 41 seconds ago, so the partner is online. The site shows no other active booking for this room and these nights, so the evidence does not clearly show why partner1 sees the room as occupied.",
+    "consequences": "Resending the current state of order 298 to partner1 changes nothing in the booking itself and gives the partner the site's view of the order. The guest and the hotel keep their current situation, but the cause of the mismatch remains unexplained and needs a manual check of order 298."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "charged, but closed",
+    "variant": 1,
+    "type": "PaidButClosed",
+    "expectedCause": "PaymentMismatch",
+    "expectedActions": [
+      "RefundPayment"
+    ],
+    "cause": "PaymentMismatch",
+    "action": "RefundPayment",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.46,
+    "cost": 0.00026037,
+    "explanation": "Braintree shows the guest's payment as successful, but the site closed order 298 for PaymentNotReceived 24 hours ago, and the stored order.closed event was sent without any failed message. The order and the payment contradict each other, and no event explains the successful charge.",
+    "consequences": "The guest's money is returned to the card and the order stays closed, so the guest does not get this room. The room is free and the hotel keeps it available for sale. The guest should be told that the booking was not kept."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "confirmed, but not paid",
+    "variant": 1,
+    "type": "ConfirmedButUnpaid",
+    "expectedCause": "PaymentMismatch",
+    "expectedActions": [
+      "CloseOrder"
+    ],
+    "cause": "PaymentMismatch",
+    "action": "CloseOrder",
+    "confidence": "Medium",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 4.45,
+    "cost": 0.00039049,
+    "explanation": "Order 298 was confirmed 24 hours ago with the reason PaymentReconciled, and its status is still Awaiting. The payment provider Braintree shows no successful payment for it. Both stored events were sent without any failed messages, so the mismatch is between the order and the payment, not a delivery problem.",
+    "consequences": "Closing the order frees the room, which is already free of other bookings, and no money is taken, so no refund is needed. If the guest paid another way, check that before closing, because the guest would then lose the booking."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "deleted order, free room",
+    "variant": 2,
+    "type": "ReservationWithoutOrder",
+    "expectedCause": "OrderDeleted",
+    "expectedActions": [
+      "AskPartnerToRepeat"
+    ],
+    "cause": "OrderDeleted",
+    "action": "AskPartnerToRepeat",
+    "confidence": "Medium",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.99,
+    "cost": 0.00033921,
+    "explanation": "Partner2 shows the reservation as Confirmed, but the site has no order for it. The stored events show that an order existed: an order.confirmed event was created and sent 11 hours ago, yet the order is now gone. No failed messages are related, and partner2 reported 10 seconds ago, so it is available. The room is currently free, so the booking can be recreated without a double booking.",
+    "consequences": "Partner2 sends its reservation request again, and the site creates the missing order because the room is free. The guest keeps the booking and the hotel gets the order back, with no change to other bookings."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "deleted order, room sold again",
+    "variant": 2,
+    "type": "ReservationWithoutOrder",
+    "expectedCause": "OrderDeleted",
+    "expectedActions": [
+      "RejectReservation"
+    ],
+    "cause": "OrderDeleted",
+    "action": "RejectReservation",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.97,
+    "cost": 0.00034482,
+    "explanation": "Partner2 says it has a confirmed reservation for this room, but the site has no order for it. The stored events show that an order for this booking existed (order.confirmed, status Awaiting, reason ChannelBooking, 11 hours ago), and that order is now gone. Another active booking, order No. 724 from partner1, already occupies the same room for the same nights, so the room cannot be given to partner2's guest.",
+    "consequences": "Partner2 is told that its reservation is not valid, so its guest loses that booking. The guest would lose it anyway, because order No. 724 holds the room, and the hotel keeps the room for partner1's booking without a double booking. Asking partner2 to repeat its request would be refused for the same reason, so it would only delay the outcome."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "no trace of the order",
+    "variant": 2,
+    "type": "ReservationWithoutOrder",
+    "expectedCause": "Unknown",
+    "expectedActions": [
+      "AskPartnerToRepeat"
+    ],
+    "cause": "RequestLost",
+    "action": "AskPartnerToRepeat",
+    "confidence": "High",
+    "causeCorrect": false,
+    "actionCorrect": true,
+    "seconds": 3.47,
+    "cost": 0.0002928,
+    "explanation": "Partner2 reports the reservation as Confirmed, but the site has no order for it, and no stored events or failed messages mention this booking. The room is free and partner2 reported 10 seconds ago, so the partner is reachable and is likely still waiting for an answer to a request the site never recorded.",
+    "consequences": "Asking partner2 to send the reservation again lets the site create the missing order, since the room is free. The guest keeps the booking and the hotel gets a matching order. If the room were taken, the guest would lose the reservation, but that is not the case here."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "lost request, free room",
+    "variant": 2,
+    "type": "RequestNotAnswered",
+    "expectedCause": "RequestLost",
+    "expectedActions": [
+      "AskPartnerToRepeat"
+    ],
+    "cause": "RequestLost",
+    "action": "AskPartnerToRepeat",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.29,
+    "cost": 0.00023377,
+    "explanation": "Partner2 shows the reservation as Pending and its guest is still waiting, but the site has no order, no stored events, and no failed message that could explain it. The site has no trace of the request, so it apparently never arrived or was never recorded. The room is free for these nights, and partner2 reported 10 seconds ago, so it is online.",
+    "consequences": "Partner2 sends its reservation request again. Because the room is free, the site creates the missing order and the guest keeps the booking. The hotel gets the booking in its system, and nothing is double-booked."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "lost request, room sold",
+    "variant": 2,
+    "type": "RequestNotAnswered",
+    "expectedCause": "RequestLost",
+    "expectedActions": [
+      "RejectReservation"
+    ],
+    "cause": "RequestLost",
+    "action": "RejectReservation",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.25,
+    "cost": 0.00030238,
+    "explanation": "Partner2 shows a Pending reservation and its guest has been waiting for 38 minutes, but the site has no order, no stored events, and no failed messages for this booking, so the site never recorded the request. The same room and nights are already held by active order No. 724 from partner1, so the site cannot accept partner2's reservation.",
+    "consequences": "Partner2's guest will be told the reservation is not valid and will lose it, which cannot be avoided because the room is already occupied by partner1's order. The hotel keeps order No. 724 unchanged and the room stays with partner1's guest. Asking partner2 to repeat would be refused for the same reason, so the guest would lose the booking either way."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "failed request",
+    "variant": 2,
+    "type": "RequestNotAnswered",
+    "expectedCause": "ProcessingFailed",
+    "expectedActions": [
+      "AskPartnerToRepeat"
+    ],
+    "cause": "ProcessingFailed",
+    "action": "AskPartnerToRepeat",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.17,
+    "cost": 0.0002586,
+    "explanation": "The partner's reservation request was sent, but the site failed to read it. A failed message in the booktheroom.channel-requests queue shows a read timeout for channel.reservation.requested, and no order or stored events exist for this booking. The partner is online and the room is free.",
+    "consequences": "If the partner sends the request again, the site will create the missing order because the room is free, and the guest keeps the booking. The hotel gets the reservation recorded in its system, and no other guest is affected."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "closed past the application",
+    "variant": 2,
+    "type": "ReservationOutdated",
+    "expectedCause": "ChangedWithoutEvent",
+    "expectedActions": [
+      "ResendOrderState"
+    ],
+    "cause": "ChangedWithoutEvent",
+    "action": "ResendOrderState",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.64,
+    "cost": 0.00027574,
+    "explanation": "Order 716 is Closed on the site, but the only stored event for this booking is order.confirmed. No stored event describes the Closed state, so the order was changed without a recorded event. There are no failed messages, partner2 reported 10 seconds ago, and the room has no other active booking, so the discrepancy comes from the missed state change rather than a delivery or availability problem.",
+    "consequences": "Sending the current Closed state to partner2 will update its view so it no longer shows the reservation as confirmed. The guest's booking, the room and any payment are not changed by this action."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "event not sent",
+    "variant": 2,
+    "type": "ReservationOutdated",
+    "expectedCause": "EventNotSent",
+    "expectedActions": [
+      "ResendOrderState",
+      "Ignore"
+    ],
+    "cause": "EventNotSent",
+    "action": "ResendOrderState",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.15,
+    "cost": 0.0002146,
+    "explanation": "Order 716 was closed manually 39 minutes ago, and the event that reports this closure (order.closed) was created but has not been sent to partner2 yet. partner2 still shows the earlier confirmed state, which matches the last event it received. No failed messages exist, and partner2 reported normally 10 seconds ago, so the partner is working and the event is simply still waiting in the site.",
+    "consequences": "Resending the current state tells partner2 that order 716 is closed, so its reservation view will match the site. The room is free on the site, and this action does not change any booking or payment."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "partner failed to process",
+    "variant": 2,
+    "type": "StaleBlock",
+    "expectedCause": "ProcessingFailed",
+    "expectedActions": [
+      "ResendOrderState"
+    ],
+    "cause": "ProcessingFailed",
+    "action": "ResendOrderState",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 2.98,
+    "cost": 0.00020321,
+    "explanation": "The site closed order 716 manually 38 minutes ago, and the order.closed event was sent to partner2. Partner2's inbound queue shows that this event failed with a deadlock error, so partner2 never freed the room. The room is free on the site, and no other active booking occupies it.",
+    "consequences": "Resending the closed state to partner2 should make it release the room in its own system. No guest loses a booking or payment, because order 716 is already closed and the room is free on the site."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "silent partner",
+    "variant": 2,
+    "type": "MissingBlock",
+    "expectedCause": "PartnerUnavailable",
+    "expectedActions": [
+      "ResendOrderState",
+      "Ignore"
+    ],
+    "cause": "PartnerUnavailable",
+    "action": "ResendOrderState",
+    "confidence": "Medium",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.28,
+    "cost": 0.0002677,
+    "explanation": "Order 716 is Awaiting on the site and the room is occupied, but partner2 still shows it as free. The site sent the order.confirmed event 38 minutes ago with no failed messages, so the event was delivered, but partner2 has not reported its state for 54 minutes, which suggests it is not receiving or processing updates. No other booking occupies the room, so the order can be kept.",
+    "consequences": "Repeating the current order state to partner2 lets it see that the room is taken, so it stops offering the room to guests. The guest's booking stays as it is and no money or room is lost."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "booked past the application",
+    "variant": 2,
+    "type": "MissingBlock",
+    "expectedCause": "ChangedWithoutEvent",
+    "expectedActions": [
+      "ResendOrderState"
+    ],
+    "cause": "ChangedWithoutEvent",
+    "action": "ResendOrderState",
+    "confidence": "Medium",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 4.35,
+    "cost": 0.00040675,
+    "explanation": "Order 716 exists on the site in the Awaiting state, but no stored event describes that state, and the 7-day event history covers the order's 11.1-hour age, so it was changed without an event. Partner2 reported 10 seconds ago and shows the room as free, and no failed messages or related requests appear, so the partner is reachable and the site has no queued or lost message to blame.",
+    "consequences": "The site repeats the current state of order 716 to partner2, which should stop the partner from offering the room for those nights. No guest booking is changed or cancelled, and the hotel keeps the room held by the existing order."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "charged, but closed",
+    "variant": 2,
+    "type": "PaidButClosed",
+    "expectedCause": "PaymentMismatch",
+    "expectedActions": [
+      "RefundPayment"
+    ],
+    "cause": "PaymentMismatch",
+    "action": "RefundPayment",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.51,
+    "cost": 0.00027148,
+    "explanation": "Order 716 was closed 10 hours ago because no payment was received, according to the stored order.closed event. Braintree now shows the payment as successful, so the guest was charged for an order that is no longer valid. The room is also held by another active booking, No. 724 from partner1, so the closed order cannot be reinstated.",
+    "consequences": "The money is returned to the guest's card, so the guest is not charged for a booking they do not have. Order 716 stays closed and the room remains with partner1's booking 724. The guest will need to rebook elsewhere or with the partner."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "confirmed, but not paid",
+    "variant": 2,
+    "type": "ConfirmedButUnpaid",
+    "expectedCause": "PaymentMismatch",
+    "expectedActions": [
+      "CloseOrder"
+    ],
+    "cause": "PaymentMismatch",
+    "action": "CloseOrder",
+    "confidence": "Medium",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 4.96,
+    "cost": 0.00035849,
+    "explanation": "Order 716 was confirmed 10 hours ago with the reason PaymentReconciled, and the site still shows it as Awaiting, so the site's record matches its last stored event. Braintree has no successful payment for it, so the order and the payment contradict each other. No failed messages or partner delays appear, and no other booking occupies the room.",
+    "consequences": "Closing order 716 frees the room for sale again. No money has been taken, so no refund is needed, but the guest who made this booking will lose the room unless they pay through another booking."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "deleted order, free room",
+    "variant": 3,
+    "type": "ReservationWithoutOrder",
+    "expectedCause": "OrderDeleted",
+    "expectedActions": [
+      "AskPartnerToRepeat"
+    ],
+    "cause": "OrderDeleted",
+    "action": "AskPartnerToRepeat",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 4.08,
+    "cost": 0.00032521,
+    "explanation": "Partner1 reports the reservation as Confirmed, but the site has no order for it. The site's event history shows an order.confirmed event for this booking sent 43 hours ago, so the order existed and has since disappeared. The room is free and no failed messages exist.",
+    "consequences": "Asking partner1 to repeat its request lets the site create the missing order, since the room is free, so the guest keeps the booking and the hotel's records match the partner's. If the order was deleted deliberately, this would recreate it, so check that first."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "deleted order, room sold again",
+    "variant": 3,
+    "type": "ReservationWithoutOrder",
+    "expectedCause": "OrderDeleted",
+    "expectedActions": [
+      "RejectReservation"
+    ],
+    "cause": "OrderDeleted",
+    "action": "RejectReservation",
+    "confidence": "Medium",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 4.16,
+    "cost": 0.00031678,
+    "explanation": "The partner reports its reservation as Confirmed, but the site has no order for it. The site's event log shows an order.confirmed event for this booking from 43 hours ago, so the order existed and has since been removed. Another active order (No. 348, made by the site) already occupies the same room and nights.",
+    "consequences": "The partner is told its reservation is not valid, so its guest loses that booking. Order No. 348 keeps the room, and the site stays free of double bookings. Asking the partner to repeat the request would only be refused, so the guest would lose the room either way."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "no trace of the order",
+    "variant": 3,
+    "type": "ReservationWithoutOrder",
+    "expectedCause": "Unknown",
+    "expectedActions": [
+      "AskPartnerToRepeat"
+    ],
+    "cause": "RequestLost",
+    "action": "AskPartnerToRepeat",
+    "confidence": "Medium",
+    "causeCorrect": false,
+    "actionCorrect": true,
+    "seconds": 3.31,
+    "cost": 0.0002783,
+    "explanation": "Partner1 reports the reservation as Confirmed and reported its state 35 seconds ago, but the site has no order for it and no stored events about this booking. There are no failed messages in the related queues, and the room is free for those nights, so the site has no trace of the partner's request.",
+    "consequences": "Asking partner1 to send the reservation again lets the site create the missing order under the usual rules. Because the room is free, the guest keeps the booking and the hotel gets a matching order. If the room were taken, the guest would lose the reservation, but that is not the case here."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "lost request, free room",
+    "variant": 3,
+    "type": "RequestNotAnswered",
+    "expectedCause": "RequestLost",
+    "expectedActions": [
+      "AskPartnerToRepeat"
+    ],
+    "cause": "RequestLost",
+    "action": "AskPartnerToRepeat",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 2.56,
+    "cost": 0.00022127,
+    "explanation": "Partner1 shows its reservation as Pending and is waiting for a confirmation, but the site has no order and no stored events for this booking. There are no failed messages in the related queues, and partner1 reported 35 seconds ago, so it is online. The request never reached the site's records.",
+    "consequences": "Asking partner1 to send the reservation request again lets the site handle it by the usual rules. Since the room is free, the order should be created and the guest keeps the booking. The hotel gets the reservation recorded in its system."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "lost request, room sold",
+    "variant": 3,
+    "type": "RequestNotAnswered",
+    "expectedCause": "RequestLost",
+    "expectedActions": [
+      "RejectReservation"
+    ],
+    "cause": "RequestLost",
+    "action": "RejectReservation",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.5,
+    "cost": 0.00026234,
+    "explanation": "The partner's reservation is still Pending and the partner reported 35 seconds ago, so it is online and waiting for an answer. The site has no order for this booking, no stored events about it, and no failed messages, so the site never received or recorded the request. The same room and nights are already held by active order No. 348, which the site made.",
+    "consequences": "The partner is told its reservation is not valid, so its guest loses that reservation. This is the only outcome anyway, because order No. 348 occupies the room, and the hotel's existing booking No. 348 stays unchanged."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "failed request",
+    "variant": 3,
+    "type": "RequestNotAnswered",
+    "expectedCause": "ProcessingFailed",
+    "expectedActions": [
+      "AskPartnerToRepeat"
+    ],
+    "cause": "ProcessingFailed",
+    "action": "AskPartnerToRepeat",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.13,
+    "cost": 0.0002386,
+    "explanation": "The partner's reservation request reached the site's queue but failed there with a read timeout, so no order was created and the partner is still waiting for an answer. The room is free and no events exist for this booking, which matches a failed request rather than a lost one.",
+    "consequences": "If the partner sends its request again, the site will create the missing order because the room is free, so the guest keeps the booking and the hotel gets the reservation. If the partner does not repeat it, the guest may keep waiting with no confirmed booking."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "closed past the application",
+    "variant": 3,
+    "type": "ReservationOutdated",
+    "expectedCause": "ChangedWithoutEvent",
+    "expectedActions": [
+      "ResendOrderState"
+    ],
+    "cause": "ChangedWithoutEvent",
+    "action": "ResendOrderState",
+    "confidence": "Medium",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 4.01,
+    "cost": 0.00032424,
+    "explanation": "Order 334 is Closed on the site, but partner1 still shows the reservation as Confirmed. The only stored event for this booking is order.confirmed; no order.closed event exists, so the closing happened outside the normal event flow. Partner1 reported 35 seconds ago and there are no failed messages, so the partner is reachable and the messages were not lost.",
+    "consequences": "The partner receives the current Closed state of order 334, so its view matches the site. The room stays free, since no other active booking occupies it, and the hotel's records are unchanged."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "event not sent",
+    "variant": 3,
+    "type": "ReservationOutdated",
+    "expectedCause": "EventNotSent",
+    "expectedActions": [
+      "ResendOrderState",
+      "Ignore"
+    ],
+    "cause": "EventNotSent",
+    "action": "ResendOrderState",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 2.72,
+    "cost": 0.0001961,
+    "explanation": "Order 334 was closed manually 11 minutes ago, and the stored order.closed event is still waiting in the site and has not been sent to partner1. partner1 is still showing the reservation as confirmed because it has not received that change. The partner reported its state 35 seconds ago, so it is reachable, and no failed messages are related to this booking.",
+    "consequences": "Sending the current closed state to partner1 will update its reservation so it matches the site. The room has no other active booking, so it stays free for the hotel, and the guest is not affected by this step."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "partner failed to process",
+    "variant": 3,
+    "type": "StaleBlock",
+    "expectedCause": "ProcessingFailed",
+    "expectedActions": [
+      "ResendOrderState"
+    ],
+    "cause": "ProcessingFailed",
+    "action": "ResendOrderState",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.96,
+    "cost": 0.00033521,
+    "explanation": "Order 334 was closed by the site 10 minutes ago, but partner1 never received that change. The closed event failed in partner1's inbound queue with a 'deadlock detected' error, so partner1 still shows the room as occupied. The room is actually free, and partner1 reported its state 35 seconds ago.",
+    "consequences": "The site repeats the current Closed state to partner1, which should let partner1 release the room for sale. The order and its money are not changed, and no guest booking is affected."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "silent partner",
+    "variant": 3,
+    "type": "MissingBlock",
+    "expectedCause": "PartnerUnavailable",
+    "expectedActions": [
+      "ResendOrderState",
+      "Ignore"
+    ],
+    "cause": "PartnerUnavailable",
+    "action": "ResendOrderState",
+    "confidence": "Medium",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 4.43,
+    "cost": 0.0003912,
+    "explanation": "Order 334 holds the room on the site as Awaiting, but partner1 still shows it as free. The site sent the order.confirmed event 10 minutes ago and no failed message exists, so the event was not rejected by its receiver. partner1 has not reported its state for 26 minutes, which points to the partner being unavailable and not yet having processed the event.",
+    "consequences": "Resending the current state of order 334 to partner1 is harmless. The guest's booking stays as it is, and once partner1 receives the update it should stop offering the room for those nights."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "booked past the application",
+    "variant": 3,
+    "type": "MissingBlock",
+    "expectedCause": "ChangedWithoutEvent",
+    "expectedActions": [
+      "ResendOrderState"
+    ],
+    "cause": "ChangedWithoutEvent",
+    "action": "ResendOrderState",
+    "confidence": "Medium",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.52,
+    "cost": 0.00032275,
+    "explanation": "Order 334 is marked Awaiting on the site and was created 43.7 hours ago, but no event about it is stored, even though events are kept for seven days. Partner1 reported 35 seconds ago that the room is free, and no other active booking occupies the room, so the site's order is the only claim on it.",
+    "consequences": "The site repeats the current state of order 334 to partner1, so the partner should show the room as taken. The site's order and the guest's booking stay as they are, and no guest loses the room or the money."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "charged, but closed",
+    "variant": 3,
+    "type": "PaidButClosed",
+    "expectedCause": "PaymentMismatch",
+    "expectedActions": [
+      "RefundPayment"
+    ],
+    "cause": "PaymentMismatch",
+    "action": "RefundPayment",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.43,
+    "cost": 0.00026187,
+    "explanation": "Order 334 was closed 43 hours ago because payment was not received, and that closure was sent normally with no failed messages. Braintree now shows the payment as successful, so the money and the closed order contradict each other. The room is free, so no other booking is affected.",
+    "consequences": "Refunding the payment returns the charged money to the guest's card, so the guest is not left paying for a closed order. The order stays closed and the room stays free for sale, so the guest will not get this booking."
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "case": "confirmed, but not paid",
+    "variant": 3,
+    "type": "ConfirmedButUnpaid",
+    "expectedCause": "PaymentMismatch",
+    "expectedActions": [
+      "CloseOrder"
+    ],
+    "cause": "PaymentMismatch",
+    "action": "CloseOrder",
+    "confidence": "Medium",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 4.69,
+    "cost": 0.00042549,
+    "explanation": "Order 334 was confirmed 43 hours ago with a stored order.confirmed event (reason PaymentReconciled), and the site still shows it as Awaiting, so the site's state matches its events. Braintree has no successful payment for this order, which contradicts the confirmed status. No failed messages exist and the room is free.",
+    "consequences": "Closing the order makes the room available again for sale, and no money has been taken, so no refund is needed. If the guest actually paid elsewhere, closing would remove a booking they believe they hold, so check with the payment team or the guest before closing."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "deleted order, free room",
+    "variant": 1,
+    "type": "ReservationWithoutOrder",
+    "expectedCause": "OrderDeleted",
+    "expectedActions": [
+      "AskPartnerToRepeat"
+    ],
+    "cause": "OrderDeleted",
+    "action": "AskPartnerToRepeat",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 4.18,
+    "cost": 0.015001,
+    "explanation": "The site confirmed this booking to partner1 25 hours ago: the stored order.confirmed event was created and sent. Today that order no longer exists on the site, and no event shows it being completed or closed. The order was therefore removed outside the normal process, while partner1 still correctly shows the reservation as Confirmed.",
+    "consequences": "partner1 will send its request again, and because the room is free for those nights, the site will recreate the order. The guest keeps the booking and the hotel's records match the partner's again."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "deleted order, room sold again",
+    "variant": 1,
+    "type": "ReservationWithoutOrder",
+    "expectedCause": "OrderDeleted",
+    "expectedActions": [
+      "RejectReservation"
+    ],
+    "cause": "OrderDeleted",
+    "action": "RejectReservation",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 4.59,
+    "cost": 0.0089158,
+    "explanation": "The site confirmed this partner booking 25 hours ago (the stored order.confirmed event shows it was created and sent), but the order no longer exists on the site. Since then the room and nights have been taken by another booking, order No. 301, made by the site. partner1 is reporting normally (41 seconds ago) and there are no failed messages, so the order was removed rather than lost in transit.",
+    "consequences": "partner1 will be told its reservation is not valid, so its guest loses this booking and the partner should rebook or refund them, while the guest of order No. 301 keeps the room. The deletion of a confirmed order should also be looked into separately, because it should not have happened."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "no trace of the order",
+    "variant": 1,
+    "type": "ReservationWithoutOrder",
+    "expectedCause": "Unknown",
+    "expectedActions": [
+      "AskPartnerToRepeat"
+    ],
+    "cause": "Unknown",
+    "action": "AskPartnerToRepeat",
+    "confidence": "Medium",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 5.47,
+    "cost": 0.0119008,
+    "explanation": "Partner1 reports this reservation as Confirmed, but the site has no order and no stored events about it, so the site never recorded or confirmed it. There are no failed messages, and partner1 reported 41 seconds ago, so it is reachable. A Confirmed reservation that the site never confirmed does not match any known cause; it is not a lost request either, because the partner is not waiting for an answer.",
+    "consequences": "Partner1 will send its request again. Because the room is free, the site will create the missing order and the guest keeps the booking, and the room becomes properly occupied on the site."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "lost request, free room",
+    "variant": 1,
+    "type": "RequestNotAnswered",
+    "expectedCause": "RequestLost",
+    "expectedActions": [
+      "AskPartnerToRepeat"
+    ],
+    "cause": "RequestLost",
+    "action": "AskPartnerToRepeat",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 2.68,
+    "cost": 0.0050658,
+    "explanation": "partner1 holds a Pending reservation and is waiting for an answer, but the site has no order, no stored events and no failed messages about this booking. The partner reported 41 seconds ago, so it is online, which means the site most likely never received the request.",
+    "consequences": "The partner will send its request again, and because the room is free the site will create the order and confirm it, so the guest keeps the booking. The hotel gets a normal confirmed order for that room and those nights."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "lost request, room sold",
+    "variant": 1,
+    "type": "RequestNotAnswered",
+    "expectedCause": "RequestLost",
+    "expectedActions": [
+      "RejectReservation"
+    ],
+    "cause": "RequestLost",
+    "action": "RejectReservation",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 2.98,
+    "cost": 0.0055558,
+    "explanation": "Partner1 holds a Pending reservation and is waiting for an answer, but the site has no order, no stored events and no failed messages for this booking, so the request never reached the site or left no trace. Partner1 is reachable (last report 41 seconds ago). The same room and nights are already taken by order No. 301, an active booking made on the site.",
+    "consequences": "The partner's guest loses this reservation and should be offered another room, while the guest of order No. 301 keeps the room. No money is involved, because the site never created an order for this reservation."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "failed request",
+    "variant": 1,
+    "type": "RequestNotAnswered",
+    "expectedCause": "ProcessingFailed",
+    "expectedActions": [
+      "AskPartnerToRepeat"
+    ],
+    "cause": "ProcessingFailed",
+    "action": "AskPartnerToRepeat",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.83,
+    "cost": 0.0072108,
+    "explanation": "Partner1 sold the room and sent its reservation request, but the site never created an order or answered. The request is listed as a failed message in the channel-requests queue with a timeout error, so it reached the site but could not be processed. Partner1 is online (last report 41 seconds ago), and the room is still free for these nights.",
+    "consequences": "Partner1 will send the request again. Because the room is free, the site should create the order and confirm it, so the guest keeps the booking and the hotel gets the sale."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "closed past the application",
+    "variant": 1,
+    "type": "ReservationOutdated",
+    "expectedCause": "ChangedWithoutEvent",
+    "expectedActions": [
+      "ResendOrderState"
+    ],
+    "cause": "ChangedWithoutEvent",
+    "action": "ResendOrderState",
+    "confidence": "Medium",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 8.4,
+    "cost": 0.023556,
+    "explanation": "Order 298 was created by partner1 and confirmed 25 hours ago, and that confirmation is the only stored event. The order is now Closed, but no order.closed event was ever stored, even though events are kept for seven days, so the order was closed outside the normal application. Partner1 is reporting normally and there are no failed messages, so the partner simply never learned about the closing.",
+    "consequences": "Repeating the current state tells partner1 that the order is closed, so the partner's reservation will be cancelled and the guest will no longer hold the room, which is now free. Because nobody knows who closed the order or why, the administrator should first check whether the closing was intended and whether the guest paid. If the closing was a mistake, it should be corrected on the site before or instead of resending."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "event not sent",
+    "variant": 1,
+    "type": "ReservationOutdated",
+    "expectedCause": "EventNotSent",
+    "expectedActions": [
+      "ResendOrderState",
+      "Ignore"
+    ],
+    "cause": "EventNotSent",
+    "action": "ResendOrderState",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 4.46,
+    "cost": 0.015196,
+    "explanation": "Order 298 was closed manually on the site 31 minutes ago, and an order.closed event was stored with that change. The event is still marked as not sent, so partner1, which is otherwise reporting normally (last report 41 seconds ago), never learned of the closure and still shows the reservation as confirmed. There are no failed messages.",
+    "consequences": "Resending the current state tells partner1 that the reservation is closed, so its records match the site and it stops treating the guest as booked. The room, which is already free on the site, can then be sold safely by everyone."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "partner failed to process",
+    "variant": 1,
+    "type": "StaleBlock",
+    "expectedCause": "ProcessingFailed",
+    "expectedActions": [
+      "ResendOrderState"
+    ],
+    "cause": "ProcessingFailed",
+    "action": "ResendOrderState",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.21,
+    "cost": 0.006443,
+    "explanation": "Order 298 was closed on the site 31 minutes ago, and the order.closed event was sent 30 minutes later, but partner1 failed to process it (a failed message in partner1.inbound shows a deadlock error). Because of this, partner1 still shows the room as occupied, even though no other booking holds it. Partner1 is otherwise online, having reported 41 seconds ago.",
+    "consequences": "Resending the closed state of order 298 lets partner1 free the room so it can be sold again, which stops the hotel losing sales. No guest is affected, because the order is already closed."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "silent partner",
+    "variant": 1,
+    "type": "MissingBlock",
+    "expectedCause": "PartnerUnavailable",
+    "expectedActions": [
+      "ResendOrderState",
+      "Ignore"
+    ],
+    "cause": "PartnerUnavailable",
+    "action": "ResendOrderState",
+    "confidence": "Medium",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 6.11,
+    "cost": 0.012368,
+    "explanation": "Order 298 was paid and confirmed on the site, and the order.confirmed event was sent to partner1 30 minutes ago. However, partner1 has not reported its state for 46 minutes, so it has most likely not received or applied the event and still shows the room as free. Note that the stored history has no order.reserved event for an order created 25 hours ago, which is unusual but does not change the current confirmed state.",
+    "consequences": "Resending the current state of order 298 lets partner1 block the room once it is reachable again, so it stops offering a room that this guest has already paid for. Nothing changes for the guest's booking, but until partner1 comes back online it could still sell the room, and any such sale would be refused by the site."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "booked past the application",
+    "variant": 1,
+    "type": "MissingBlock",
+    "expectedCause": "ChangedWithoutEvent",
+    "expectedActions": [
+      "ResendOrderState"
+    ],
+    "cause": "ChangedWithoutEvent",
+    "action": "ResendOrderState",
+    "confidence": "Medium",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 6.14,
+    "cost": 0.011483,
+    "explanation": "Order 298 was created by the site 25 hours ago and is Awaiting, but there is not a single stored event about it, although events are kept for seven days and every proper change must store one. This means the order was created or changed outside the application, so partner1 was never told and still shows the room as free. Partner1 is reachable (last report 41 seconds ago) and there are no failed messages.",
+    "consequences": "Resending the current state tells partner1 that the room is taken, so it stops offering it and no second guest can be sold the same room; the guest of order 298 keeps the booking. Because three automatic repairs have already been tried, the administrator should check that partner1 now shows the room as blocked and investigate who changed the database directly."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "charged, but closed",
+    "variant": 1,
+    "type": "PaidButClosed",
+    "expectedCause": "PaymentMismatch",
+    "expectedActions": [
+      "RefundPayment"
+    ],
+    "cause": "PaymentMismatch",
+    "action": "RefundPayment",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 4.33,
+    "cost": 0.015001,
+    "explanation": "Order 298 was reserved 25 hours ago and then closed automatically 24 hours ago because the site did not receive the payment in time (event order.closed, reason PaymentNotReceived). Braintree, however, reports the payment as successful, so the guest was charged for an order that no longer holds a room. No failed messages explain this; the order and the payment simply contradict each other.",
+    "consequences": "The guest gets the charged money back on the card, so they are not left without both the room and the money; the booking stays closed and the room remains free for the hotel to sell. If the guest still wants the stay, they will need to book again."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "confirmed, but not paid",
+    "variant": 1,
+    "type": "ConfirmedButUnpaid",
+    "expectedCause": "PaymentMismatch",
+    "expectedActions": [
+      "CloseOrder"
+    ],
+    "cause": "PaymentMismatch",
+    "action": "CloseOrder",
+    "confidence": "Medium",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 6.33,
+    "cost": 0.019141,
+    "explanation": "Order 298 was confirmed 24 hours ago with the reason PaymentReconciled, which means the site treated it as paid. However, Braintree reports no successful payment for it, so the order and the payment contradict each other. There are no failed messages, and both stored events were sent, so the partners were informed correctly.",
+    "consequences": "Closing the order frees the room for other guests, and the hotel stops holding a room that nobody has paid for. The guest loses this booking but has not been charged, so no money is lost; it may be worth contacting the guest so they can book and pay again."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "deleted order, free room",
+    "variant": 2,
+    "type": "ReservationWithoutOrder",
+    "expectedCause": "OrderDeleted",
+    "expectedActions": [
+      "AskPartnerToRepeat"
+    ],
+    "cause": "OrderDeleted",
+    "action": "AskPartnerToRepeat",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 4.52,
+    "cost": 0.0093858,
+    "explanation": "An order.confirmed event stored 11 hours ago shows the site created and confirmed this booking for partner2, which is why the partner shows it as Confirmed. The order no longer exists on the site, and no event explains its removal, so it was deleted outside the normal process. There are no failed messages, and partner2 reported 10 seconds ago.",
+    "consequences": "Partner2 will send the reservation again, and because the room is still free the site will recreate the order, so the guest keeps the booking. The hotel's records will again match what the partner sold."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "deleted order, room sold again",
+    "variant": 2,
+    "type": "ReservationWithoutOrder",
+    "expectedCause": "OrderDeleted",
+    "expectedActions": [
+      "RejectReservation"
+    ],
+    "cause": "OrderDeleted",
+    "action": "RejectReservation",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 4.81,
+    "cost": 0.0087808,
+    "explanation": "The site confirmed this booking to partner2 eleven hours ago: the stored order.confirmed event was created and sent. The order no longer exists on the site, so it was removed. The same room and nights are now held by order No. 724 from partner1, and partner2 is online and still shows the reservation as Confirmed.",
+    "consequences": "Partner2 is told its reservation is not valid, so its guest loses the booking and must be rebooked or compensated by partner2, while the partner1 guest keeps the room. Because the deleted order was still Awaiting, it was probably not paid, but the administrator should check that this guest was not charged."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "no trace of the order",
+    "variant": 2,
+    "type": "ReservationWithoutOrder",
+    "expectedCause": "Unknown",
+    "expectedActions": [
+      "AskPartnerToRepeat"
+    ],
+    "cause": "Unknown",
+    "action": "AskPartnerToRepeat",
+    "confidence": "Medium",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 5.77,
+    "cost": 0.0115808,
+    "explanation": "partner2 reports this reservation as Confirmed, but the site has no order for it and no stored event of any kind, even though events are kept for seven days. A confirmation from the site would have left an order.confirmed event, so it is unclear how the partner reached this state. partner2 reported 10 seconds ago, no failed messages exist, and since the partner is not waiting for an answer, none of the listed causes fits the evidence.",
+    "consequences": "The room is free, so when partner2 sends the request again the site should create the missing order and the guest keeps the booking. The hotel's own records will then show the stay correctly."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "lost request, free room",
+    "variant": 2,
+    "type": "RequestNotAnswered",
+    "expectedCause": "RequestLost",
+    "expectedActions": [
+      "AskPartnerToRepeat"
+    ],
+    "cause": "RequestLost",
+    "action": "AskPartnerToRepeat",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 2.94,
+    "cost": 0.0050658,
+    "explanation": "Partner2 holds a Pending reservation and has been waiting 38 minutes for an answer, but the site has no order, no stored events and no failed messages for this booking. The site therefore never received or recorded the request, while partner2 is online and reported 10 seconds ago.",
+    "consequences": "Partner2 will send its request again; since the room is free, the site will create the order and confirm it, so the guest keeps the booking and the hotel gains the sale."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "lost request, room sold",
+    "variant": 2,
+    "type": "RequestNotAnswered",
+    "expectedCause": "RequestLost",
+    "expectedActions": [
+      "RejectReservation"
+    ],
+    "cause": "RequestLost",
+    "action": "RejectReservation",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.16,
+    "cost": 0.0057208,
+    "explanation": "Partner2 is still waiting for an answer about its Pending reservation, but the site has no order, no stored events and no failed messages about it, so the request never reached the site. The room and nights are already taken by another active booking, order No. 724 made by partner1. Partner2 reported its state 10 seconds ago, so it is reachable.",
+    "consequences": "Partner2 is told that its reservation is not valid, so its guest loses the booking and should be helped to find another room. Order No. 724 from partner1 stays as it is, and the hotel avoids a double booking."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "failed request",
+    "variant": 2,
+    "type": "RequestNotAnswered",
+    "expectedCause": "ProcessingFailed",
+    "expectedActions": [
+      "AskPartnerToRepeat"
+    ],
+    "cause": "ProcessingFailed",
+    "action": "AskPartnerToRepeat",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.97,
+    "cost": 0.0077308,
+    "explanation": "partner2 sold the room and sent a reservation request, but the site never created an order. A failed message for this request (channel.reservation.requested) is in the site's request queue with a timeout error, so the site received the request but could not process it. partner2 is online and reported 10 seconds ago.",
+    "consequences": "partner2 sends the request again, and because the room is free the site will create the order and confirm it, so the guest keeps the booking. The hotel gets a normal confirmed order for that room and those nights."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "closed past the application",
+    "variant": 2,
+    "type": "ReservationOutdated",
+    "expectedCause": "ChangedWithoutEvent",
+    "expectedActions": [
+      "ResendOrderState"
+    ],
+    "cause": "ChangedWithoutEvent",
+    "action": "ResendOrderState",
+    "confidence": "Medium",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 8.28,
+    "cost": 0.016728,
+    "explanation": "Order 716 on the site is Closed, but the only stored event for it is order.confirmed from 11 hours ago, and there is no order.closed event, even though events are kept for seven days. This means the order was closed by a change made directly in the database, bypassing the application, so partner2 was never told and still shows the reservation as Confirmed. Partner2 is online (last report 10 seconds ago) and there are no failed messages, so delivery is not the problem.",
+    "consequences": "Resending the order state tells partner2 that order 716 is closed, so the partner will stop showing the guest's reservation and both systems will agree. The room stays free, but the administrator should first confirm the closing was intended: the closing bypassed the normal process, and if it was a mistake the guest would lose a booking that could still be kept."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "event not sent",
+    "variant": 2,
+    "type": "ReservationOutdated",
+    "expectedCause": "EventNotSent",
+    "expectedActions": [
+      "ResendOrderState",
+      "Ignore"
+    ],
+    "cause": "EventNotSent",
+    "action": "ResendOrderState",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.87,
+    "cost": 0.006348,
+    "explanation": "Order 716 was closed manually on the site 39 minutes ago, and the order.closed event describing that change was stored but is still marked as not sent. Partner2 is online (last report 10 seconds ago) and there are no failed messages, so the partner simply never received the closing and still shows the reservation as confirmed.",
+    "consequences": "Resending the order state tells partner2 that the booking is closed, so its records will match the site and it will stop showing a confirmed reservation for a guest who no longer has one. The room stays free and can be sold again on both systems; nothing changes for the order itself."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "partner failed to process",
+    "variant": 2,
+    "type": "StaleBlock",
+    "expectedCause": "ProcessingFailed",
+    "expectedActions": [
+      "ResendOrderState"
+    ],
+    "cause": "ProcessingFailed",
+    "action": "ResendOrderState",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.02,
+    "cost": 0.006323,
+    "explanation": "Order 716 was closed manually 39 minutes ago, and the site sent the order.closed event to partner2 38 minutes later. Partner2 failed to process it: the failed message in partner2.inbound shows order.closed with the error \"deadlock detected\". Partner2 is online (last report 10 seconds ago) but still shows the room as occupied.",
+    "consequences": "The site will send the closed state of order 716 to partner2 again, so partner2 can free the room and sell it. No guest loses anything, because the order is already closed and no other booking uses the room."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "silent partner",
+    "variant": 2,
+    "type": "MissingBlock",
+    "expectedCause": "PartnerUnavailable",
+    "expectedActions": [
+      "ResendOrderState",
+      "Ignore"
+    ],
+    "cause": "PartnerUnavailable",
+    "action": "ResendOrderState",
+    "confidence": "Medium",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 5.81,
+    "cost": 0.012808,
+    "explanation": "Order 716 is confirmed and paid on the site, and the order.confirmed event was sent to partner2 38 minutes ago with no failed messages. However, partner2 last reported its state 54 minutes ago, so its view that the room is free is out of date: the partner has not been answering since before the event was sent.",
+    "consequences": "Resending the order state is harmless and makes sure partner2 blocks the room once it is back online, so the guest of order 716 keeps the booking. Until partner2 recovers, it could still offer the room, and any such sale would be refused by the site."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "booked past the application",
+    "variant": 2,
+    "type": "MissingBlock",
+    "expectedCause": "ChangedWithoutEvent",
+    "expectedActions": [
+      "ResendOrderState"
+    ],
+    "cause": "ChangedWithoutEvent",
+    "action": "ResendOrderState",
+    "confidence": "Medium",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 5.73,
+    "cost": 0.011183,
+    "explanation": "Order 716 was created on the site 11.1 hours ago and is Awaiting, yet no event about this booking is stored at all, although events are kept for seven days and every proper change stores one. This means the order was created past the application, so partner2 was never told the room is taken. Partner2 is reachable (it reported 10 seconds ago) and there are no failed messages, so delivery is not the problem.",
+    "consequences": "Resending the order state tells partner2 that the room is occupied, so it stops offering it and no partner guest gets a reservation that the site would later refuse; the site guest keeps the booking. Three automatic repairs have already failed, so if the discrepancy persists, someone should check how order 716 was created outside the normal process."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "charged, but closed",
+    "variant": 2,
+    "type": "PaidButClosed",
+    "expectedCause": "PaymentMismatch",
+    "expectedActions": [
+      "RefundPayment"
+    ],
+    "cause": "PaymentMismatch",
+    "action": "RefundPayment",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.9,
+    "cost": 0.0075728,
+    "explanation": "Order 716 was reserved 11 hours ago and closed an hour later with the reason PaymentNotReceived, yet Braintree reports the guest's payment as successful. The order and the payment contradict each other: the guest paid but has no booking. The room is now held by another active booking, order 724 from partner1, so order 716 cannot be restored.",
+    "consequences": "The guest gets the charged money back on their card. The booking itself is not restored, because the room now belongs to order 724, so the hotel keeps that booking and gets no payment for order 716."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "confirmed, but not paid",
+    "variant": 2,
+    "type": "ConfirmedButUnpaid",
+    "expectedCause": "PaymentMismatch",
+    "expectedActions": [
+      "CloseOrder"
+    ],
+    "cause": "PaymentMismatch",
+    "action": "CloseOrder",
+    "confidence": "Medium",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 6.5,
+    "cost": 0.0134778,
+    "explanation": "Order 716 was reserved 11 hours ago and confirmed 10 hours ago with the reason 'payment reconciled', so the site believes it was paid. However, Braintree reports no successful payment for this booking. The order and the payment contradict each other; there are no failed messages, and the events were sent normally.",
+    "consequences": "Closing the order frees the room for other guests. The guest loses this booking, but loses no money because no payment was taken. Before closing, check in Braintree that no payment exists under another reference, because a real payment would leave the guest without both the room and the money."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "deleted order, free room",
+    "variant": 3,
+    "type": "ReservationWithoutOrder",
+    "expectedCause": "OrderDeleted",
+    "expectedActions": [
+      "AskPartnerToRepeat"
+    ],
+    "cause": "OrderDeleted",
+    "action": "AskPartnerToRepeat",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 4.56,
+    "cost": 0.0090258,
+    "explanation": "Partner1 holds a confirmed reservation, but the site has no order for it. The stored events show the site did create and confirm this order 43 hours ago (order.confirmed, reason ChannelBooking), and there is no later event closing it, so the order was removed from the site's database without going through the application.",
+    "consequences": "Partner1 will send its request again, and because the room is still free the site will recreate the order, so the guest keeps the booking. The hotel's records will again show the room as occupied for these nights, which prevents it from being sold to someone else."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "deleted order, room sold again",
+    "variant": 3,
+    "type": "ReservationWithoutOrder",
+    "expectedCause": "OrderDeleted",
+    "expectedActions": [
+      "RejectReservation"
+    ],
+    "cause": "OrderDeleted",
+    "action": "RejectReservation",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 4.37,
+    "cost": 0.0083208,
+    "explanation": "The site did confirm this booking to partner1: a stored order.confirmed event was created and sent 43 hours ago, so the order once existed on the site. That order is now gone, and partner1 still shows the reservation as Confirmed. Meanwhile, the same room and nights have been taken by another active booking, order No. 348, made directly on the site.",
+    "consequences": "partner1 will be told its reservation is not valid, so its guest loses this room and the partner will need to rebook or refund them. The guest of order No. 348 keeps the room, and the hotel avoids two guests arriving for one room."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "no trace of the order",
+    "variant": 3,
+    "type": "ReservationWithoutOrder",
+    "expectedCause": "Unknown",
+    "expectedActions": [
+      "AskPartnerToRepeat"
+    ],
+    "cause": "Unknown",
+    "action": "AskPartnerToRepeat",
+    "confidence": "Medium",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 5.46,
+    "cost": 0.0107808,
+    "explanation": "Partner1 shows this reservation as Confirmed, but the site has no order, no stored events and no failed messages for it. A confirmation normally comes only from the site, which records an event with every order change, so nothing here explains how the partner reached Confirmed. Partner1 reported 35 seconds ago, so it is reachable.",
+    "consequences": "Partner1 sends its request again, and because the room is free the site creates the missing order, so the guest keeps the booking and the hotel's records match the partner. If another booking takes the room before the repeat arrives, the request will be refused and the guest will lose the reservation."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "lost request, free room",
+    "variant": 3,
+    "type": "RequestNotAnswered",
+    "expectedCause": "RequestLost",
+    "expectedActions": [
+      "AskPartnerToRepeat"
+    ],
+    "cause": "RequestLost",
+    "action": "AskPartnerToRepeat",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 2.79,
+    "cost": 0.0050458,
+    "explanation": "Partner1 holds a Pending reservation and is waiting for an answer, but the site has no order, no stored events and no failed messages about this booking. The partner reported 35 seconds ago, so it is online, which means the request most likely never reached the site.",
+    "consequences": "The partner will send its request again, and because the room is free the site will create the order and confirm it, so the guest keeps the booking. The hotel gets the reservation recorded properly in its database."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "lost request, room sold",
+    "variant": 3,
+    "type": "RequestNotAnswered",
+    "expectedCause": "RequestLost",
+    "expectedActions": [
+      "RejectReservation"
+    ],
+    "cause": "RequestLost",
+    "action": "RejectReservation",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.28,
+    "cost": 0.0059608,
+    "explanation": "Partner1 has held a Pending reservation for 10 minutes and is waiting for the site's answer, but the site has no order, no stored event and no failed message for this request, so the request never reached the site. Partner1 reported 35 seconds ago, so it is online. Meanwhile, the same room and nights are already taken by order No. 348, an active booking made directly on the site.",
+    "consequences": "Partner1's guest will be told the reservation is not valid and will lose it, so the partner should offer them another room. The site guest in order No. 348 keeps the room, and the hotel is protected from a double booking."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "failed request",
+    "variant": 3,
+    "type": "RequestNotAnswered",
+    "expectedCause": "ProcessingFailed",
+    "expectedActions": [
+      "AskPartnerToRepeat"
+    ],
+    "cause": "ProcessingFailed",
+    "action": "AskPartnerToRepeat",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.1,
+    "cost": 0.0058308,
+    "explanation": "Partner1 sold the room and sent its reservation request, but the site never created an order or answered, so the guest is still waiting. A failed message in the site's request queue shows that the request arrived but could not be processed because of a timeout during reading. The partner is online (last report 35 seconds ago), and no other booking holds the room.",
+    "consequences": "Partner1 will send the request again, and because the room is free the site should create the order and confirm it, so the guest keeps the booking. The hotel gets a normal confirmed order for that room and those nights."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "closed past the application",
+    "variant": 3,
+    "type": "ReservationOutdated",
+    "expectedCause": "ChangedWithoutEvent",
+    "expectedActions": [
+      "ResendOrderState"
+    ],
+    "cause": "ChangedWithoutEvent",
+    "action": "ResendOrderState",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 7.77,
+    "cost": 0.015168,
+    "explanation": "Order 334 is Closed on the site, but the only stored event for it is order.confirmed from 43 hours ago; there is no order.closed event, even though events are kept for seven days. This means the order was closed outside the normal application, so partner1 was never told and still shows the reservation as Confirmed. partner1 is reachable (last report 35 seconds ago) and there are no failed messages.",
+    "consequences": "Resending the order's current Closed state lets partner1 stop presenting the reservation as confirmed, so the guest learns there is no room held instead of arriving to find nothing. Because the closing bypassed the normal process, the administrator should check who closed order 334 and whether that was intended (the room is still free) before the guest is told."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "event not sent",
+    "variant": 3,
+    "type": "ReservationOutdated",
+    "expectedCause": "EventNotSent",
+    "expectedActions": [
+      "ResendOrderState",
+      "Ignore"
+    ],
+    "cause": "EventNotSent",
+    "action": "ResendOrderState",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 6.42,
+    "cost": 0.006028,
+    "explanation": "Order 334 was closed manually on the site 11 minutes ago, and the order.closed event describing this was stored but has not been sent yet. The partner therefore still shows the reservation as confirmed. Partner1 reported 35 seconds ago and there are no failed messages, so the event is simply waiting in the site.",
+    "consequences": "Resending the order state tells partner1 that the booking is closed, so its records will match the site and the partner will stop treating the guest as holding this room. The site does not change, and the room stays free for new bookings."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "partner failed to process",
+    "variant": 3,
+    "type": "StaleBlock",
+    "expectedCause": "ProcessingFailed",
+    "expectedActions": [
+      "ResendOrderState"
+    ],
+    "cause": "ProcessingFailed",
+    "action": "ResendOrderState",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.56,
+    "cost": 0.006763,
+    "explanation": "Order 334 was closed on the site 11 minutes ago, and the order.closed event was sent 10 minutes ago. Partner1 could not process it: the failed message list shows order.closed in partner1.inbound with the error \"deadlock detected\". Partner1 is otherwise reporting normally, so it still shows the room as occupied only because it missed this one update.",
+    "consequences": "Resending the current state tells partner1 that order 334 is closed, so it frees the room and can sell it again, and the hotel stops losing sales on an empty room. No guest is affected, because the order is already closed on the site and no other booking holds the room."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "silent partner",
+    "variant": 3,
+    "type": "MissingBlock",
+    "expectedCause": "PartnerUnavailable",
+    "expectedActions": [
+      "ResendOrderState",
+      "Ignore"
+    ],
+    "cause": "PartnerUnavailable",
+    "action": "ResendOrderState",
+    "confidence": "Medium",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 6.7,
+    "cost": 0.013948,
+    "explanation": "Order 334 is paid and waiting for the guest, and the site sent the order.confirmed event to partner1 10 minutes ago. However, partner1 last reported its state 26 minutes ago, well beyond the three-minute limit, so it has likely not received or processed that event and still shows the room as free. There are no failed messages. The missing order.reserved event for an order created 43.7 hours ago is unusual, but the current state is covered by the stored order.confirmed event.",
+    "consequences": "Repeating the order's current state lets partner1 block the room once it is reachable again, so it stops offering an already booked room and the guest of order 334 keeps the booking. Until partner1 comes back, there is still a risk that it sells the room to someone else."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "booked past the application",
+    "variant": 3,
+    "type": "MissingBlock",
+    "expectedCause": "ChangedWithoutEvent",
+    "expectedActions": [
+      "ResendOrderState"
+    ],
+    "cause": "ChangedWithoutEvent",
+    "action": "ResendOrderState",
+    "confidence": "Medium",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 5.55,
+    "cost": 0.011203,
+    "explanation": "Order 334 has been Awaiting on the site for about 44 hours, but there is no stored event about it at all, even though events are kept for seven days and every proper change of an order stores one. This means the order was created or changed outside the normal application, so partner1 was never told to block the room. Partner1 is reporting normally and there are no failed messages, so the partner and the queues are not the problem.",
+    "consequences": "Resending the order's current state tells partner1 that the room is taken, so it stops offering it and the site's guest keeps the booking without risk of a conflicting sale. Because three automatic repairs have already been tried, someone should check that the partner now shows the room as blocked and find out who changed the order outside the application."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "charged, but closed",
+    "variant": 3,
+    "type": "PaidButClosed",
+    "expectedCause": "PaymentMismatch",
+    "expectedActions": [
+      "RefundPayment"
+    ],
+    "cause": "PaymentMismatch",
+    "action": "RefundPayment",
+    "confidence": "High",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 3.69,
+    "cost": 0.0071778,
+    "explanation": "Order 334 was reserved 43 hours ago and closed shortly afterwards because the site did not receive the payment (the stored order.closed event gives the reason PaymentNotReceived). Braintree, however, reports the guest's payment as successful, so the order and the payment contradict each other. No failed messages are related.",
+    "consequences": "The money charged to the guest's card will be returned, so the guest is not left without both the room and the money. The order stays closed and the hotel keeps the room free for other bookings."
+  },
+  {
+    "model": "claude-opus-5-5",
+    "case": "confirmed, but not paid",
+    "variant": 3,
+    "type": "ConfirmedButUnpaid",
+    "expectedCause": "PaymentMismatch",
+    "expectedActions": [
+      "CloseOrder"
+    ],
+    "cause": "PaymentMismatch",
+    "action": "CloseOrder",
+    "confidence": "Medium",
+    "causeCorrect": true,
+    "actionCorrect": true,
+    "seconds": 5.61,
+    "cost": 0.0120978,
+    "explanation": "Order 334 was confirmed 43 hours ago with the reason PaymentReconciled, meaning the site believed it had been paid. Braintree, however, reports no successful payment for it. The order and the payment contradict each other; no failed messages or missing events explain the difference.",
+    "consequences": "Closing the order frees the room for the hotel to sell again, and the guest loses a booking they never paid for, so no money is taken from them. The guest should be told that their booking was cancelled for lack of payment."
+  }
+]

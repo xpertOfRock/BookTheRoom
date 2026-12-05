@@ -19,6 +19,30 @@ namespace Infrastructure.Data.EntityConfigurations
         }
     }
 
+    public class DiscrepancyAnalysisConfiguration : IEntityTypeConfiguration<DiscrepancyAnalysis>
+    {
+        public void Configure(EntityTypeBuilder<DiscrepancyAnalysis> builder)
+        {
+            // Only the latest opinion is kept.
+            builder.HasKey(a => a.DiscrepancyId);
+            builder.HasOne<Discrepancy>().WithOne().HasForeignKey<DiscrepancyAnalysis>(a => a.DiscrepancyId).OnDelete(DeleteBehavior.Cascade);
+            builder.Property(a => a.Model).HasMaxLength(100);
+            builder.Property(a => a.Explanation).HasMaxLength(1000);
+            builder.Property(a => a.Consequences).HasMaxLength(1000);
+        }
+    }
+
+    public class AiUsageConfiguration : IEntityTypeConfiguration<AiUsage>
+    {
+        public void Configure(EntityTypeBuilder<AiUsage> builder)
+        {
+            builder.Property(u => u.Purpose).HasMaxLength(50);
+            builder.Property(u => u.Model).HasMaxLength(100);
+            builder.Property(u => u.CostUsd).HasPrecision(12, 6);
+            builder.HasIndex(u => u.CreatedAt);
+        }
+    }
+
     public class PartnerStatusConfiguration : IEntityTypeConfiguration<PartnerStatus>
     {
         public void Configure(EntityTypeBuilder<PartnerStatus> builder)

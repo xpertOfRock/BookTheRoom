@@ -195,7 +195,8 @@ namespace Infrastructure.Data.Repositories
 
                 if (affectedRows == 0) return null;
             }
-            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ExclusionViolation)
+            catch (Exception ex) when ((ex as PostgresException ?? ex.InnerException as PostgresException)?.SqlState
+                is PostgresErrorCodes.ExclusionViolation or PostgresErrorCodes.DeadlockDetected)
             {
                 // Reopening a closed order whose dates have been booked by somebody else meanwhile.
                 throw new ConcurrencyConflictException("The room is already booked for these dates.", ex);

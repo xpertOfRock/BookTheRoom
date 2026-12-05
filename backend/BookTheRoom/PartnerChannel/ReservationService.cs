@@ -67,12 +67,21 @@ namespace PartnerChannel
                 // One SaveChanges = one transaction: the reservation and the request to BookTheRoom.
                 await context.SaveChangesAsync(token);
             }
-            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.ExclusionViolation })
+            catch (Exception ex) when (IsConflict(ex))
             {
                 return new Result(Outcome.Conflict, "The room has just been booked by another guest.");
             }
 
             return new Result(Outcome.Ok, Reservation: reservation);
+        }
+
+        // Parallel inserts that violate the exclusion constraint may also end as a deadlock, which EF wraps once more.
+        private static bool IsConflict(Exception? ex)
+        {
+            for (; ex is not null; ex = ex.InnerException)
+                if (ex is PostgresException { SqlState: PostgresErrorCodes.ExclusionViolation or PostgresErrorCodes.DeadlockDetected }) return true;
+
+            return false;
         }
 
         public async Task<Result> CancelAsync(Guid id, CancellationToken token = default)

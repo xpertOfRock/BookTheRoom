@@ -82,7 +82,9 @@ namespace Infrastructure.Data.Repositories
 
         // Conflicts caused by concurrent requests:
         //  - 40001: serialization failure between Serializable transactions;
-        //  - 23P01: exclusion constraint violation (e.g. overlapping room bookings).
+        //  - 23P01: exclusion constraint violation (e.g. overlapping room bookings);
+        //  - 40P01: deadlock. Parallel inserts that violate an exclusion constraint wait for each other,
+        //    and PostgreSQL may end that by cancelling one of them.
         // EF wraps them into DbUpdateException on SaveChanges; Commit throws them directly.
         private static bool IsSerializationFailure(Exception ex)
         {
@@ -90,7 +92,7 @@ namespace Infrastructure.Data.Repositories
             {
                 if (current is PostgresException
                     {
-                        SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.ExclusionViolation
+                        SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.ExclusionViolation or PostgresErrorCodes.DeadlockDetected
                     })
                     return true;
             }

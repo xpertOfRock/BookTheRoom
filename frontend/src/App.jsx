@@ -29,6 +29,7 @@ import AdminLayout from './pages/Admin/AdminLayout';
 import AdminOverview from './pages/Admin/AdminOverview';
 import AdminHotels from './pages/Admin/AdminHotels';
 import AdminConsistency from './pages/Admin/AdminConsistency';
+import AssistantWidget from './components/assistant/AssistantWidget';
 import AdminHotelRooms from './pages/Admin/AdminHotelRooms';
 
 // Old admin form URLs now open the matching place of the admin panel.
@@ -93,6 +94,8 @@ function App() {
         <Box as="footer">
           <Footer />
         </Box>
+
+        <AssistantWidget />
       </Flex>
     </Router>
   );

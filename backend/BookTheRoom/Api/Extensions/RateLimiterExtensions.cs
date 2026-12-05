@@ -26,6 +26,19 @@ namespace Api.Extensions
                     )
                 );
 
+                // Every answer costs money.
+                options.AddPolicy("Assistant", httpContext =>
+                    RateLimitPartition.GetSlidingWindowLimiter(
+                        partitionKey: httpContext.Connection.RemoteIpAddress?.ToString(),
+                        factory: partition => new SlidingWindowRateLimiterOptions
+                        {
+                            PermitLimit = 10,
+                            Window = TimeSpan.FromMinutes(1),
+                            SegmentsPerWindow = 6
+                        }
+                    )
+                );
+
                 options.AddPolicy(ModifyPolicyName, httpContext =>
                     RateLimitPartition.GetSlidingWindowLimiter(
                         partitionKey: httpContext.Connection.RemoteIpAddress?.ToString(),

@@ -1,5 +1,7 @@
+using Application.Ai;
 using Application.Consistency;
 using Application.Messaging;
+using Application.Settings;
 using Microsoft.Extensions.Options;
 using Shared.Messaging.RabbitMq;
 
@@ -11,6 +13,10 @@ namespace Infrastructure.Consistency
         IOrderTransitionService transitions,
         IPaymentService payments,
         IOptions<RabbitMqSettings> messaging,
+        DiscrepancyAnalyst analyst,
+        EvidenceCollector evidence,
+        IAiUsageStore aiUsage,
+        IOptions<ClaudeSettings> aiSettings,
         TimeProvider time) : IConsistencyService
     {
         private const int HistorySize = 50;
@@ -34,8 +40,12 @@ namespace Infrastructure.Consistency
                 .Where(o => o.ChannelReservationId != null && OrderStatuses.HoldingRoom.Contains(o.Status) && o.CheckOut > now)
                 .OrderByDescending(o => o.Id).Take(20).ToListAsync(token);
 
+            var discrepancies = unresolved.Concat(resolved).ToList();
+            var ids = discrepancies.Select(d => d.Id).ToList();
+            var analyses = await context.DiscrepancyAnalyses.AsNoTracking().Where(a => ids.Contains(a.DiscrepancyId)).ToDictionaryAsync(a => a.DiscrepancyId, token);
+
             return new ConsistencyOverview(
-                unresolved.Concat(resolved).Select(d => ToView(d, hotels.GetValueOrDefault(d.HotelId))).ToList(),
+                discrepancies.Select(d => ToView(d, hotels.GetValueOrDefault(d.HotelId), analyses.GetValueOrDefault(d.Id))).ToList(),
                 messaging.Value.Partners.Select(name =>
                 {
                     var status = statuses.GetValueOrDefault(name);
@@ -44,7 +54,28 @@ namespace Infrastructure.Consistency
                 }).ToList(),
                 await pending.CountAsync(token),
                 await pending.MinAsync(m => (DateTimeOffset?)m.OccurredAt, token),
-                partnerOrders.Select(o => new PartnerOrderView(o.Id, o.PartnerName ?? "", hotels.GetValueOrDefault(o.HotelId) ?? "", o.RoomNumber, o.CheckIn, o.CheckOut)).ToList());
+                partnerOrders.Select(o => new PartnerOrderView(o.Id, o.PartnerName ?? "", hotels.GetValueOrDefault(o.HotelId) ?? "", o.RoomNumber, o.CheckIn, o.CheckOut)).ToList(),
+                new AiView(analyst.IsAvailable, await aiUsage.GetCostTodayAsync(null, token), aiSettings.Value.DailyBudgetUsd));
+        }
+
+        public async Task<bool> AnalyseAsync(int discrepancyId, CancellationToken token = default)
+        {
+            var discrepancy = await context.Discrepancies.AsNoTracking()
+                .FirstOrDefaultAsync(d => d.Id == discrepancyId && d.Status == DiscrepancyStatus.Open, token);
+
+            if (discrepancy is null) return false;
+
+            var opinion = await analyst.AnalyseAsync(await evidence.CollectAsync(discrepancy, token), token);
+            var analysis = await context.DiscrepancyAnalyses.FindAsync([discrepancyId], token);
+
+            if (analysis is null) context.DiscrepancyAnalyses.Add(analysis = new DiscrepancyAnalysis { DiscrepancyId = discrepancyId });
+
+            (analysis.CreatedAt, analysis.Model) = (time.GetUtcNow(), opinion.Model);
+            (analysis.Cause, analysis.RecommendedAction, analysis.Confidence) = (opinion.Cause, opinion.Action, opinion.Confidence);
+            (analysis.Explanation, analysis.Consequences) = (opinion.Explanation, opinion.Consequences);
+
+            await context.SaveChangesAsync(token);
+            return true;
         }
 
         public async Task<string?> ApplyAsync(int discrepancyId, DiscrepancyAction action, string administrator, CancellationToken token = default)
@@ -102,7 +133,7 @@ namespace Infrastructure.Consistency
                 : "The order was changed by somebody else. Try again.";
         }
 
-        private static DiscrepancyView ToView(Discrepancy d, string? hotelName)
+        private static DiscrepancyView ToView(Discrepancy d, string? hotelName, DiscrepancyAnalysis? analysis)
         {
             var isOpen = d.Status == DiscrepancyStatus.Open;
             var needsAdmin = isOpen && (ConsistencyRules.AutomaticRepair(d.Type) is null || d.AutoAttempts >= ConsistencyAuditor.MaxAutoAttempts);
@@ -111,7 +142,9 @@ namespace Infrastructure.Consistency
                 hotelName, d.RoomNumber, d.CheckIn, d.CheckOut, d.Description, d.SiteState, d.OtherState,
                 d.FirstSeenAt, d.LastSeenAt, d.ResolvedAt, d.AutoAttempts, needsAdmin,
                 d.LastAction?.ToString(), d.LastActionAt, d.LastActionBy,
-                isOpen ? ConsistencyRules.AllowedActions(d.Type).Select(a => a.ToString()).ToList() : []);
+                isOpen ? ConsistencyRules.AllowedActions(d.Type).Select(a => a.ToString()).ToList() : [],
+                analysis is null ? null : new AnalysisView(analysis.Cause.ToString(), analysis.RecommendedAction.ToString(), analysis.Confidence.ToString(),
+                    analysis.Explanation, analysis.Consequences, analysis.Model, analysis.CreatedAt));
         }
     }
 }

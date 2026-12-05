@@ -43,4 +43,26 @@ namespace Core.Enums
         CloseOrder,
         Ignore
     }
+
+    /// <summary>Why the systems disagree, as far as the stored events allow to tell.</summary>
+    public enum DiscrepancyCause
+    {
+        // The event exists, but has not left this system yet.
+        EventNotSent,
+        // The event was sent, but the receiver could not process it.
+        ProcessingFailed,
+        // The partner has stopped responding.
+        PartnerUnavailable,
+        // The data was changed past the application: there is no event for the current state.
+        ChangedWithoutEvent,
+        // The order existed (its events are stored), but its record has disappeared.
+        OrderDeleted,
+        // The partner's request has never arrived.
+        RequestLost,
+        // The card was charged, but the booking was not completed, or the other way round.
+        PaymentMismatch,
+        Unknown
+    }
+
+    public enum AnalysisConfidence { Low, Medium, High }
 }

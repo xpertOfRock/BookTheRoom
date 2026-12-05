@@ -25,8 +25,9 @@ import {
   Wrap,
   WrapItem,
 } from "@chakra-ui/react";
-import { FaBolt, FaCheckCircle, FaSync } from "react-icons/fa";
+import { FaBolt, FaCheckCircle, FaRobot, FaSync } from "react-icons/fa";
 import {
+  adminAnalyseDiscrepancy,
   adminApplyRepair,
   adminBreakData,
   adminDeleteDeadMessages,
@@ -53,6 +54,17 @@ const ACTIONS = {
   RefundPayment: "Refund the payment",
   CloseOrder: "Close the order",
   Ignore: "Leave as it is",
+};
+
+const CAUSES = {
+  EventNotSent: "The event has not been sent yet",
+  ProcessingFailed: "The receiver could not process the message",
+  PartnerUnavailable: "The partner is not responding",
+  ChangedWithoutEvent: "The data was changed past the application",
+  OrderDeleted: "The order was deleted from the site",
+  RequestLost: "The partner’s request was lost",
+  PaymentMismatch: "The order and the payment contradict each other",
+  Unknown: "The cause can’t be told from the stored events",
 };
 
 // Actions a guest would notice.
@@ -94,7 +106,29 @@ function Side({ title, value }) {
   );
 }
 
-function OpenDiscrepancy({ item, busy, onAction }) {
+/** The model's opinion. It only suggests: the buttons below do the work. */
+function Analysis({ item }) {
+  const { cause, confidence, explanation, consequences, recommendedAction, model } = item.analysis;
+  return (
+    <Box mt={4} borderWidth="1px" borderColor="brand.200" bg="brand.50" borderRadius="lg" p={4}>
+      <HStack justify="space-between" align="start" mb={2} wrap="wrap">
+        <HStack>
+          <Icon as={FaRobot} color="brand.600" />
+          <Text fontWeight="semibold">{CAUSES[cause] ?? cause}</Text>
+        </HStack>
+        <Text fontSize="xs" color="gray.600">
+          {confidence} confidence, {model}
+        </Text>
+      </HStack>
+      <Text fontSize="sm">{explanation}</Text>
+      <Text fontSize="sm" mt={3}>
+        <b>Suggestion: {actionLabel(recommendedAction, item.type).toLowerCase()}.</b> {consequences}
+      </Text>
+    </Box>
+  );
+}
+
+function OpenDiscrepancy({ item, busy, onAction, onAnalyse, aiAvailable }) {
   const state = item.status === "Suspected" ? ["gray", "Checking"] : item.status === "Ignored" ? ["gray", "Left as it is"] : item.needsAdmin ? ["red", "Needs a decision"] : ["orange", "Being repaired"];
 
   return (
@@ -128,13 +162,15 @@ function OpenDiscrepancy({ item, busy, onAction }) {
         </Text>
       )}
 
+      {item.analysis && <Analysis item={item} />}
+
       {item.actions.length > 0 && (
         <Wrap mt={4} spacing={2}>
           {item.actions.map((action, index) => (
             <WrapItem key={action}>
               <Button
                 size="sm"
-                variant={action === "Ignore" ? "ghost" : index === 0 ? "solid" : "outline"}
+                variant={(item.analysis ? action === item.analysis.recommendedAction : index === 0) ? "solid" : action === "Ignore" ? "ghost" : "outline"}
                 isLoading={busy === `${item.id}:${action}`}
                 isDisabled={Boolean(busy)}
                 onClick={() => onAction(item, action)}
@@ -143,6 +179,13 @@ function OpenDiscrepancy({ item, busy, onAction }) {
               </Button>
             </WrapItem>
           ))}
+          {aiAvailable && (
+            <WrapItem>
+              <Button size="sm" variant="ghost" leftIcon={<FaRobot />} isLoading={busy === `ai:${item.id}`} loadingText="Thinking…" isDisabled={Boolean(busy)} onClick={() => onAnalyse(item)}>
+                {item.analysis ? "Ask AI again" : "Explain with AI"}
+              </Button>
+            </WrapItem>
+          )}
         </Wrap>
       )}
     </Card>
@@ -240,7 +283,7 @@ function AdminConsistency() {
         </Alert>
       )}
 
-      <SimpleGrid columns={{ base: 1, sm: 2, xl: 3 }} spacing={5}>
+      <SimpleGrid columns={{ base: 1, sm: 2, xl: 4 }} spacing={5}>
         {overview.partners.map((partner) => (
           <Card key={partner.name}>
             <HStack justify="space-between" mb={2}>
@@ -268,6 +311,17 @@ function AdminConsistency() {
             {overview.outboxOldestAt ? `The oldest has been waiting since ${clock(overview.outboxOldestAt)}` : "Nothing is waiting to be sent"}
           </Text>
         </Card>
+        <Card>
+          <HStack justify="space-between" mb={2}>
+            <Text fontWeight="semibold">AI assistant</Text>
+            <Badge colorScheme={!overview.ai.isAvailable ? "gray" : overview.ai.spentTodayUsd >= overview.ai.dailyBudgetUsd ? "red" : "green"} borderRadius="full" px={2}>
+              {!overview.ai.isAvailable ? "Off" : overview.ai.spentTodayUsd >= overview.ai.dailyBudgetUsd ? "Limit reached" : "On"}
+            </Badge>
+          </HStack>
+          <Text fontSize="sm" color="gray.500">
+            {overview.ai.isAvailable ? `Spent today: $${overview.ai.spentTodayUsd.toFixed(3)} of $${overview.ai.dailyBudgetUsd.toFixed(2)}` : "No API key on the server"}
+          </Text>
+        </Card>
       </SimpleGrid>
 
       <Stack spacing={4}>
@@ -280,7 +334,16 @@ function AdminConsistency() {
             </HStack>
           </Card>
         ) : (
-          active.map((item) => <OpenDiscrepancy key={item.id} item={item} busy={busy} onAction={onAction} />)
+          active.map((item) => (
+            <OpenDiscrepancy
+              key={item.id}
+              item={item}
+              busy={busy}
+              onAction={onAction}
+              aiAvailable={overview.ai.isAvailable}
+              onAnalyse={(d) => run(`ai:${d.id}`, () => adminAnalyseDiscrepancy(d.id), "The analysis is ready.")}
+            />
+          ))
         )}
       </Stack>
 

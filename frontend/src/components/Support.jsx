@@ -1,6 +1,8 @@
 import { Link as RouterLink } from "react-router-dom";
 import { Box, Button, Container, Flex, Heading, Icon, SimpleGrid, Stack, Text } from "@chakra-ui/react";
-import { FaCreditCard, FaEnvelope, FaKey, FaQuestionCircle, FaSuitcase, FaUndo } from "react-icons/fa";
+import { useEffect, useState } from "react";
+import { FaCreditCard, FaEnvelope, FaKey, FaQuestionCircle, FaRobot, FaSuitcase, FaUndo } from "react-icons/fa";
+import { isAssistantAvailable, openAssistant } from "../services/assistant";
 
 const SUPPORT_EMAIL = "booktheroomhelp@gmail.com";
 
@@ -35,6 +37,12 @@ const TOPICS = [
 ];
 
 function Support() {
+  const [hasAssistant, setHasAssistant] = useState(false);
+
+  useEffect(() => {
+    isAssistantAvailable().then(setHasAssistant);
+  }, []);
+
   return (
     <Container maxW="5xl" py={{ base: 8, md: 14 }}>
       <Stack spacing={2} textAlign="center" mb={10}>
@@ -43,6 +51,11 @@ function Support() {
         </Text>
         <Heading size="xl">How can we help?</Heading>
         <Text color="gray.500">Pick a topic, or write to us directly.</Text>
+        {hasAssistant && (
+          <Button alignSelf="center" mt={2} leftIcon={<FaRobot />} colorScheme="accent" onClick={() => openAssistant()}>
+            Ask the assistant
+          </Button>
+        )}
       </Stack>
 
       <SimpleGrid columns={{ base: 1, md: 2 }} spacing={5}>
