@@ -42,6 +42,7 @@ namespace Application.UseCases.Handlers.CommandHandlers.Hotel
                 // Side effects outside the database run only after a successful commit,
                 // so a failed update never leaves the hotel pointing to deleted images.
                 await cache.RemoveAsync(CacheKeys.Hotel(command.Id), cancellationToken);
+                await cache.RemoveAsync(CacheKeys.HotelCountries, cancellationToken);
 
                 if (command.Request.Images is { Count: > 0 })
                 {

@@ -5,7 +5,8 @@
         string Name,
         string Description,
         int Rating,
-        bool Pool,
+        // JSON array of services, e.g. [{"type":"Pool","price":0}]; a multipart form has no better way to send a list of objects.
+        string? Services,
         string? Country,
         string? State,
         string? City,

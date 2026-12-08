@@ -5,6 +5,7 @@ global using Core.Enums;
 global using Core.Interfaces;
 global using Core.TasksResults;
 global using Infrastructure.Exceptions;
+global using Infrastructure.Data.Repositories.Helpers;
 global using Microsoft.EntityFrameworkCore;
 global using Microsoft.Extensions.Caching.Distributed;
 global using Newtonsoft.Json;

@@ -16,8 +16,8 @@ namespace Application.UseCases.Validators.Hotel
             RuleFor(c => c.Description)
                 .NotEmpty()
                     .WithMessage("The description cannot be empty.")
-                .MaximumLength(3000)
-                    .WithMessage("The description must not exceed 3000 characters.");
+                .MaximumLength(2000)
+                    .WithMessage("The description must not exceed 2000 characters.");
 
             RuleFor(c => c.Rating)
                 .InclusiveBetween(1, 5)
@@ -31,6 +31,12 @@ namespace Application.UseCases.Validators.Hotel
                 .When(c => c.Latitude is null || c.Longitude is null);
 
             this.AddCoordinatesRules(c => c.Latitude, c => c.Longitude);
+
+            RuleFor(c => c.Services)
+                .Must(s => s.Count <= Enum.GetValues<HotelService>().Length)
+                    .WithMessage("Too many services.");
+
+            RuleForEach(c => c.Services).SetValidator(new HotelServiceItemValidator());
 
             RuleFor(x => x.Images)
                 .NotNull()

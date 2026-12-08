@@ -1,10 +1,28 @@
-import { Box, Button, Divider, Heading, HStack, Icon, Stack, Wrap, WrapItem } from "@chakra-ui/react";
+import { useState } from "react";
+import {
+  Box,
+  Button,
+  Checkbox,
+  CheckboxGroup,
+  Divider,
+  Heading,
+  HStack,
+  Icon,
+  Stack,
+  Text,
+  Wrap,
+  WrapItem,
+} from "@chakra-ui/react";
 import { FaStar } from "react-icons/fa";
 import CountryFilter from "../../../ui/CountryFilter";
+import { HOTEL_SERVICE_TYPES, serviceInfo } from "../../../../constants/hotelServices";
 
 const RATINGS = [5, 4, 3, 2, 1];
+const COLLAPSED_SERVICES = 6;
 
-function HotelFilters({ filter, setFilter }) {
+function HotelFilters({ filter, setFilter, countries }) {
+  const [allServices, setAllServices] = useState(false);
+
   const toggleRating = (rating) => {
     const ratings = filter.ratings.includes(rating)
       ? filter.ratings.filter((r) => r !== rating)
@@ -12,11 +30,17 @@ function HotelFilters({ filter, setFilter }) {
     setFilter({ ...filter, ratings });
   };
 
+  // Chosen services stay visible when the list is collapsed.
+  const visibleServices = allServices
+    ? HOTEL_SERVICE_TYPES
+    : HOTEL_SERVICE_TYPES.filter((t, i) => i < COLLAPSED_SERVICES || filter.services.includes(t));
+
   return (
     <Stack spacing={6} divider={<Divider />}>
       <CountryFilter
         value={filter.countries}
-        onChange={(countries) => setFilter({ ...filter, countries })}
+        onChange={(selected) => setFilter({ ...filter, countries: selected })}
+        options={countries}
       />
 
       <Box>
@@ -43,6 +67,35 @@ function HotelFilters({ filter, setFilter }) {
             );
           })}
         </Wrap>
+      </Box>
+
+      <Box>
+        <Heading size="xs" textTransform="uppercase" color="gray.500" letterSpacing="wider" mb={1}>
+          Facilities
+        </Heading>
+        <Text fontSize="xs" color="gray.400" mb={3}>
+          Hotels that offer all of the chosen ones
+        </Text>
+        <CheckboxGroup value={filter.services} onChange={(services) => setFilter({ ...filter, services })}>
+          <Stack spacing={2}>
+            {visibleServices.map((type) => {
+              const { label, icon } = serviceInfo(type);
+              return (
+                <Checkbox key={type} value={type}>
+                  <HStack spacing={2}>
+                    <Icon as={icon} color="gray.500" boxSize={3.5} />
+                    <Text fontSize="sm">{label}</Text>
+                  </HStack>
+                </Checkbox>
+              );
+            })}
+          </Stack>
+        </CheckboxGroup>
+        {HOTEL_SERVICE_TYPES.length > COLLAPSED_SERVICES && (
+          <Button size="xs" variant="link" mt={3} onClick={() => setAllServices((v) => !v)}>
+            {allServices ? "Show less" : `Show all ${HOTEL_SERVICE_TYPES.length}`}
+          </Button>
+        )}
       </Box>
     </Stack>
   );

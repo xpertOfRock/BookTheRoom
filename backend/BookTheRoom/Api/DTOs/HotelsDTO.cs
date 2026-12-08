@@ -7,6 +7,9 @@
         string? Preview,
         int Rating,
         string Address,
-        float? UserScore
+        // -1 if nobody has rated the hotel yet.
+        float? UserScore,
+        // Names of HotelService values, for the icons on the card.
+        List<string> Services
     );
 }

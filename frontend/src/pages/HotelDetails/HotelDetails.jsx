@@ -9,6 +9,7 @@ import { fetchRooms } from "../../services/rooms";
 import { postComment } from "../../services/comments";
 import { getCurrentUserId } from "../../services/auth";
 import RoomsSection from "../../components/hotel/subcomponents/HotelDetails/RoomsSection";
+import HotelFacilities from "../../components/hotel/subcomponents/HotelDetails/HotelFacilities";
 import CommentSection from "../../components/shared/CommentsSection";
 import PhotoGallery from "../../components/ui/PhotoGallery";
 import {
@@ -196,6 +197,7 @@ function HotelDetails() {
               <Heading size="sm" mb={2}>About this hotel</Heading>
               <Text color="gray.600" whiteSpace="pre-line">{description}</Text>
             </Box>
+            <HotelFacilities services={hotel.services} />
           </VStack>
         </Box>
       </Grid>

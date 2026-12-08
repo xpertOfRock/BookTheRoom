@@ -28,7 +28,7 @@ namespace Tests.ApplicationTests.Assistant
         private readonly Mock<IAssistantData> _data = new();
 
         private static RoomOffer Offer(int hotelId, int number) =>
-            new(hotelId, $"Hotel {hotelId}", "Sweden", "Kiruna", 4, null, false, number, "Ice Room", RoomCategory.OneBedApartments, 105, 2, 210, "https://img", "Ice");
+            new(hotelId, $"Hotel {hotelId}", "Sweden", "Kiruna", 4, null, [], number, "Ice Room", RoomCategory.OneBedApartments, 105, 2, 210, "https://img", "Ice");
 
         public AssistantServiceTests()
         {
@@ -98,10 +98,12 @@ namespace Tests.ApplicationTests.Assistant
 
             var (_, result, _) = await Call("search_rooms", new
             {
-                check_in = "2026-12-10", check_out = "2026-12-12", place = " Sweden ", max_price_per_night = 300.5, min_stars = 4, room_type = "two_beds", pool = true, order = "cheapest"
+                check_in = "2026-12-10", check_out = "2026-12-12", place = " Sweden ", max_price_per_night = 300.5, min_stars = 4, room_type = "two_beds", services = new[] { "Pool", "petsallowed", "Sauna" }, order = "cheapest"
             });
 
-            Assert.Equal(new RoomSearch(new(2026, 12, 10), new(2026, 12, 12), "Sweden", 300.5m, 4, RoomCategory.TwoBedApartments, true, true), search);
+            Assert.Equal(new RoomSearch(new(2026, 12, 10), new(2026, 12, 12), "Sweden", 300.5m, 4, RoomCategory.TwoBedApartments, search!.Services, true), search);
+            // An unknown facility only makes the search wider, it is not an error.
+            Assert.Equal([HotelService.Pool, HotelService.PetsAllowed], search.Services);
             Assert.Contains("\"totalMatchingRooms\":7", result);
             Assert.DoesNotContain("https://img", result); // Useless for the model, but paid.
         }

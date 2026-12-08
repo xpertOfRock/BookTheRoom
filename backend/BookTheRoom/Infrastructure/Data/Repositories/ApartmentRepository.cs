@@ -50,44 +50,47 @@
 
             return new Success("Entity 'Apartment' was deleted successfully.");
         }
-        public async Task<List<Apartment>> GetAllUsersApartments(string userId, GetApartmentsRequest request, CancellationToken token = default)
+        public async Task<PagedResult<ApartmentSummary>> GetAllUsersApartments(string userId, GetApartmentsRequest request, CancellationToken token = default)
         {
             var query = context.Apartments
-                .Include(a => a.Address)
-                .Include(a => a.Comments)
-                .Where(a => a.OwnerId == userId)
-                .Where(a => string.IsNullOrWhiteSpace(request.Search) ||
-                            a.Title.ToLower().Contains(request.Search.ToLower()) ||
-                            a.Address.Country.ToLower().Contains(request.Search.ToLower()) ||
-                            a.Address.State.ToLower().Contains(request.Search.ToLower()) ||
-                            a.Address.City.ToLower().Contains(request.Search.ToLower()))
-                .AsNoTracking();
+                .AsNoTracking()
+                .Where(a => a.OwnerId == userId);
 
-            query = ApplyFiltersSortingAndPaging(query, request);
-
-            return await query.ToListAsync(token);
-        }
-        public async Task<List<Apartment>> GetAll(GetApartmentsRequest request, CancellationToken token = default)
-        {
-            var query = context.Apartments
-                .Include(h => h.Address)
-                .Include(h => h.Comments)
-                .Where(h => string.IsNullOrWhiteSpace(request.Search) ||
-                            h.Address.Country.ToLower().Contains(request.Search.ToLower()) ||
-                            h.Address.State.ToLower().Contains(request.Search.ToLower()) ||
-                            h.Address.City.ToLower().Contains(request.Search.ToLower()))
-                .AsNoTracking();
-
-            query = ApplyFiltersSortingAndPaging(query, request);
-
-            return await query.ToListAsync(token);
-        }
-
-        private static IQueryable<Apartment> ApplyFiltersSortingAndPaging(IQueryable<Apartment> query, GetApartmentsRequest request)
-        {
-            if (!string.IsNullOrWhiteSpace(request.Countries))
+            if (RepositoryHelpers.ContainsPattern(request.Search) is string pattern)
             {
-                var countries = request.Countries.Split(',');
+                query = query.Where(a =>
+                    EF.Functions.ILike(a.Title, pattern, RepositoryHelpers.LikeEscape) ||
+                    EF.Functions.ILike(a.Address.Country, pattern, RepositoryHelpers.LikeEscape) ||
+                    EF.Functions.ILike(a.Address.State, pattern, RepositoryHelpers.LikeEscape) ||
+                    EF.Functions.ILike(a.Address.City, pattern, RepositoryHelpers.LikeEscape));
+            }
+
+            return await ToPage(query, request, token);
+        }
+
+        public async Task<PagedResult<ApartmentSummary>> GetAll(GetApartmentsRequest request, CancellationToken token = default)
+        {
+            var query = context.Apartments.AsNoTracking();
+
+            // Unlike the owner's list, the public one is not searched by title.
+            if (RepositoryHelpers.ContainsPattern(request.Search) is string pattern)
+            {
+                query = query.Where(a =>
+                    EF.Functions.ILike(a.Address.Country, pattern, RepositoryHelpers.LikeEscape) ||
+                    EF.Functions.ILike(a.Address.State, pattern, RepositoryHelpers.LikeEscape) ||
+                    EF.Functions.ILike(a.Address.City, pattern, RepositoryHelpers.LikeEscape));
+            }
+
+            return await ToPage(query, request, token);
+        }
+
+        /// <summary>Filters, sorts and reads one page; the comments are reduced to their average in SQL.</summary>
+        private static async Task<PagedResult<ApartmentSummary>> ToPage(
+            IQueryable<Apartment> query, GetApartmentsRequest request, CancellationToken token)
+        {
+            var countries = RepositoryHelpers.SplitList(request.Countries);
+            if (countries.Count > 0)
+            {
                 query = query.Where(a => countries.Contains(a.Address.Country));
             }
 
@@ -101,20 +104,33 @@
                 query = query.Where(x => x.PriceForNight <= request.MaxPrice);
             }
 
-            Expression<Func<Apartment, object>> selectorKey = request.SortItem?.ToLower() switch
+            Expression<Func<Apartment, object>> sortKey = request.SortItem?.ToLower() switch
             {
                 "title" => apartment => apartment.Title,
                 "price" => apartment => apartment.PriceForNight,
                 _ => apartment => apartment.Id
             };
 
-            query = request.SortOrder == "desc"
-                ? query.OrderByDescending(selectorKey)
-                : query.OrderBy(selectorKey);
+            var page = await query
+                .SortBy(sortKey, request.SortOrder)
+                .ThenBy(a => a.Id)
+                .Select(a => new
+                {
+                    a.Id,
+                    a.Title,
+                    a.PriceForNight,
+                    a.Address,
+                    a.CreatedAt,
+                    a.Images,
+                    Score = a.Comments!.Where(c => c.UserScore > 0).Average(c => (double?)c.UserScore)
+                })
+                .ToPagedResultAsync(request.Page, request.ItemsCount, token);
 
-            return query
-                .Skip((request.Page - 1) * request.ItemsCount)
-                .Take(request.ItemsCount);
+            var apartments = page.Items
+                .Select(a => new ApartmentSummary(a.Id, a.Title, a.PriceForNight, a.Address, a.CreatedAt, a.Images?.FirstOrDefault(), a.Score))
+                .ToList();
+
+            return new PagedResult<ApartmentSummary>(apartments, page.TotalCount, page.Page, page.PageSize);
         }
 
         public async Task<Apartment> GetById(int id, CancellationToken token = default)

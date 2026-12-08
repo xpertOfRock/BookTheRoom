@@ -260,7 +260,8 @@ namespace Tests.IntegrationTests
 
             var apts = await repo.GetAll(request, CancellationToken.None);
 
-            Assert.All(apts, a => Assert.Equal("Ukraine", a.Address.Country));
+            Assert.NotEmpty(apts.Items);
+            Assert.All(apts.Items, a => Assert.Equal("Ukraine", a.Address.Country));
         }
     }
 }

@@ -4,15 +4,18 @@ import HotelFilters from "../../components/hotel/subcomponents/Hotels/HotelFilte
 import Card from "../../components/hotel/subcomponents/Hotels/Card";
 import ListingLayout from "../../components/ui/ListingLayout";
 import useDebounce from "../../hooks/useDebounce";
+import usePageFor from "../../hooks/usePageFor";
 import { fetchHotels } from "../../services/hotels";
+import { serviceInfo } from "../../constants/hotelServices";
 
 const SORT_OPTIONS = [
   { value: "id", label: "Newest" },
   { value: "name", label: "Name" },
   { value: "rating", label: "Hotel class" },
+  { value: "score", label: "Guest score" },
 ];
 
-const EMPTY_FILTERS = { countries: [], ratings: [] };
+const EMPTY_FILTERS = { countries: [], ratings: [], services: [] };
 
 function Hotels() {
   // ?search= and ?country= come from the search box on the home page.
@@ -26,11 +29,15 @@ function Hotels() {
     return country ? { ...EMPTY_FILTERS, countries: [country] } : EMPTY_FILTERS;
   });
 
-  const [hotels, setHotels] = useState([]);
+  const [result, setResult] = useState({ hotels: [], totalCount: 0, totalPages: 0 });
+  // Kept between requests, so the country list does not blink while a page loads.
+  const [countries, setCountries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const debouncedSearch = useDebounce(search);
+
+  const [page, changePage] = usePageFor(JSON.stringify([debouncedSearch, sortItem, sortOrder, itemsCount, filterBy]));
 
   useEffect(() => {
     let cancelled = false;
@@ -38,11 +45,13 @@ function Hotels() {
     setLoadError(false);
 
     // fetchHotels returns undefined when the request failed (it logs the error itself).
-    fetchHotels({ search: debouncedSearch, sortItem, sortOrder, itemsCount, ...filterBy })
+    fetchHotels({ search: debouncedSearch, sortItem, sortOrder, itemsCount, page, ...filterBy })
       .then((response) => {
         if (cancelled) return;
-        setHotels(response || []);
         setLoadError(response === undefined);
+        if (!response) return;
+        setResult({ hotels: response.hotels ?? [], totalCount: response.totalCount, totalPages: response.totalPages });
+        setCountries(response.countries ?? []);
       })
       .catch(() => !cancelled && setLoadError(true))
       .finally(() => !cancelled && setLoading(false));
@@ -51,19 +60,14 @@ function Hotels() {
     return () => {
       cancelled = true;
     };
-  }, [debouncedSearch, sortItem, sortOrder, itemsCount, filterBy, reloadKey]);
+  }, [debouncedSearch, sortItem, sortOrder, itemsCount, filterBy, page, reloadKey]);
+
+  const removeFrom = (key, value) => () => setFilterBy((f) => ({ ...f, [key]: f[key].filter((x) => x !== value) }));
 
   const activeFilters = [
-    ...filterBy.countries.map((c) => ({
-      key: `country-${c}`,
-      label: c,
-      onRemove: () => setFilterBy((f) => ({ ...f, countries: f.countries.filter((x) => x !== c) })),
-    })),
-    ...filterBy.ratings.map((r) => ({
-      key: `rating-${r}`,
-      label: `${r} ★`,
-      onRemove: () => setFilterBy((f) => ({ ...f, ratings: f.ratings.filter((x) => x !== r) })),
-    })),
+    ...filterBy.countries.map((c) => ({ key: `country-${c}`, label: c, onRemove: removeFrom("countries", c) })),
+    ...filterBy.ratings.map((r) => ({ key: `rating-${r}`, label: `${r} ★`, onRemove: removeFrom("ratings", r) })),
+    ...filterBy.services.map((s) => ({ key: `service-${s}`, label: serviceInfo(s).label, onRemove: removeFrom("services", s) })),
   ];
 
   const resetFilters = () => {
@@ -71,13 +75,11 @@ function Hotels() {
     setFilterBy(EMPTY_FILTERS);
   };
 
-  const visibleHotels = hotels.slice(0, itemsCount);
-
   return (
     <ListingLayout
       title="Hotels"
       subtitle="Compare hotels, pick a room and book it in a few clicks."
-      filters={<HotelFilters filter={filterBy} setFilter={setFilterBy} />}
+      filters={<HotelFilters filter={filterBy} setFilter={setFilterBy} countries={countries} />}
       search={search}
       onSearchChange={setSearch}
       searchPlaceholder="Hotel name, city or country"
@@ -93,10 +95,14 @@ function Hotels() {
       loading={loading}
       loadError={loadError}
       onRetry={() => setReloadKey((k) => k + 1)}
-      itemCount={visibleHotels.length}
+      itemCount={result.hotels.length}
+      page={page}
+      totalPages={result.totalPages}
+      totalCount={result.totalCount}
+      onPageChange={changePage}
       emptyTitle="No hotels match your search"
     >
-      {visibleHotels.map((hotel) => (
+      {result.hotels.map((hotel) => (
         <Card
           key={hotel.id}
           id={hotel.id}
@@ -105,6 +111,7 @@ function Hotels() {
           rating={hotel.rating}
           address={hotel.address}
           userScore={hotel.userScore}
+          services={hotel.services}
         />
       ))}
     </ListingLayout>

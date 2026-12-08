@@ -21,12 +21,12 @@ import {
   Select,
   SimpleGrid,
   Stack,
-  Switch,
   Text,
   Textarea,
 } from "@chakra-ui/react";
 import { FaStar } from "react-icons/fa";
 import ImagePicker from "./ImagePicker";
+import ServicesEditor, { serviceError } from "./ServicesEditor";
 import LocationPicker from "../map/LocationPicker";
 import { COUNTRIES } from "../../constants/countries";
 import { adminCreateHotel, adminUpdateHotel } from "../../services/admin";
@@ -35,7 +35,7 @@ const EMPTY = {
   name: "",
   description: "",
   rating: 3,
-  pool: false,
+  services: {},
   country: "",
   state: "",
   city: "",
@@ -56,13 +56,15 @@ const parseAddress = (json) => {
 // Same limits as CreateHotelCommandValidator / AddressValidator on the backend.
 const validate = (v, isEdit, fileCount) => ({
   name: (!v.name.trim() && "Enter the hotel name") || (v.name.length > 100 && "Max 100 characters"),
-  description: (!v.description.trim() && "Describe the hotel") || (v.description.length > 3000 && "Max 3000 characters"),
+  // The database column holds 2000 characters.
+  description: (!v.description.trim() && "Describe the hotel") || (v.description.length > 2000 && "Max 2000 characters"),
   country: !v.country && "Choose a country",
   state: (!v.state.trim() && "Enter the region / state") || (v.state.length > 100 && "Max 100 characters"),
   city: (!v.city.trim() && "Enter the city") || (v.city.length > 100 && "Max 100 characters"),
   street: (!v.street.trim() && "Enter the street") || (v.street.length > 200 && "Max 200 characters"),
   postalCode: (!v.postalCode.trim() && "Enter the postal code") || (v.postalCode.length > 20 && "Max 20 characters"),
   images: !isEdit && fileCount === 0 && "Add at least one photo",
+  services: Object.values(v.services).some(serviceError) && "Check the prices of the facilities",
 });
 
 /** Create a hotel (hotel = null) or edit one (hotel = API hotel details). */
@@ -84,7 +86,9 @@ function HotelFormModal({ isOpen, onClose, hotel, onSaved }) {
             name: hotel.name ?? "",
             description: hotel.description ?? "",
             rating: hotel.rating || 3,
-            pool: Boolean(hotel.hasPool),
+            services: Object.fromEntries(
+              (hotel.services ?? []).map((s) => [s.type, { price: s.price, description: s.description ?? "" }])
+            ),
             country: a.Country ?? "",
             state: a.State ?? "",
             city: a.City ?? "",
@@ -145,7 +149,17 @@ function HotelFormModal({ isOpen, onClose, hotel, onSaved }) {
     data.append("Name", values.name.trim());
     data.append("Description", values.description.trim());
     data.append("Rating", values.rating);
-    data.append("Pool", values.pool);
+    // A multipart form can't carry a list of objects, so the services go as JSON (see CreateHotelForm).
+    data.append(
+      "Services",
+      JSON.stringify(
+        Object.entries(values.services).map(([type, s]) => ({
+          type,
+          price: Number(s.price) || 0,
+          description: s.description?.trim() || null,
+        }))
+      )
+    );
     data.append("Country", values.country);
     data.append("State", values.state.trim());
     data.append("City", values.city.trim());
@@ -186,41 +200,42 @@ function HotelFormModal({ isOpen, onClose, hotel, onSaved }) {
 
             <FormControl isRequired isInvalid={invalid("description")}>
               <FormLabel fontSize="sm">Description</FormLabel>
-              <Textarea {...field("description")} rows={5} maxLength={3000} />
-              <FormHelperText textAlign="right">{values.description.length} / 3000</FormHelperText>
+              <Textarea {...field("description")} rows={5} maxLength={2000} />
+              <FormHelperText textAlign="right">{values.description.length} / 2000</FormHelperText>
               <FormErrorMessage>{errors.description}</FormErrorMessage>
             </FormControl>
 
-            <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={5}>
-              <FormControl isRequired>
-                <FormLabel fontSize="sm">Hotel class</FormLabel>
-                <HStack spacing={1}>
-                  {[1, 2, 3, 4, 5].map((r) => (
-                    <Button
-                      key={r}
-                      size="sm"
-                      variant="ghost"
-                      px={1}
-                      minW={8}
-                      onClick={() => setValues((v) => ({ ...v, rating: r }))}
-                      aria-label={`${r} star${r > 1 ? "s" : ""}`}
-                      aria-pressed={values.rating === r}
-                    >
-                      <Icon as={FaStar} boxSize={5} color={r <= values.rating ? "accent.400" : "gray.300"} />
-                    </Button>
-                  ))}
-                  <Text fontSize="sm" color="gray.500" pl={1}>
-                    {values.rating} / 5
-                  </Text>
-                </HStack>
-              </FormControl>
-              <FormControl display="flex" alignItems="center" gap={3} pt={{ sm: 7 }}>
-                <Switch id="pool" isChecked={values.pool} onChange={(e) => setValues((v) => ({ ...v, pool: e.target.checked }))} />
-                <FormLabel htmlFor="pool" fontSize="sm" mb={0}>
-                  Has a pool
-                </FormLabel>
-              </FormControl>
-            </SimpleGrid>
+            <FormControl isRequired>
+              <FormLabel fontSize="sm">Hotel class</FormLabel>
+              <HStack spacing={1}>
+                {[1, 2, 3, 4, 5].map((r) => (
+                  <Button
+                    key={r}
+                    size="sm"
+                    variant="ghost"
+                    px={1}
+                    minW={8}
+                    onClick={() => setValues((v) => ({ ...v, rating: r }))}
+                    aria-label={`${r} star${r > 1 ? "s" : ""}`}
+                    aria-pressed={values.rating === r}
+                  >
+                    <Icon as={FaStar} boxSize={5} color={r <= values.rating ? "accent.400" : "gray.300"} />
+                  </Button>
+                ))}
+                <Text fontSize="sm" color="gray.500" pl={1}>
+                  {values.rating} / 5
+                </Text>
+              </HStack>
+            </FormControl>
+
+            <FormControl isInvalid={Boolean(errors.services)}>
+              <FormLabel fontSize="sm">Facilities</FormLabel>
+              <FormHelperText mt={0} mb={2}>
+                Tick what the hotel offers. Leave the price at 0 if it is included in the room price.
+              </FormHelperText>
+              <ServicesEditor value={values.services} onChange={(services) => setValues((v) => ({ ...v, services }))} />
+              <FormErrorMessage>{errors.services}</FormErrorMessage>
+            </FormControl>
 
             <Box pt={2}>
               <Text fontWeight="semibold">Location on the map</Text>

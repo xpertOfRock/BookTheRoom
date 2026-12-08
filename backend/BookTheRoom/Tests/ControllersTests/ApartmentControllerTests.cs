@@ -112,12 +112,16 @@ namespace Tests.ControllersTests
         public async Task GetAll_ReturnsOkWithMappedApartments()
         {
             _sender.Setup(s => s.Send(It.IsAny<GetApartmentsQuery>(), default))
-                   .ReturnsAsync(new List<Apartment> { MakeApartment() });
+                   .ReturnsAsync(new PagedResult<ApartmentSummary>(
+                       [new ApartmentSummary(1, "Flat", 50, new Address("Ukraine", "Kyiv", "Kyiv", "Street 1", "01001"), DateTime.UtcNow, null, 9.5)],
+                       TotalCount: 13, Page: 2, PageSize: 6));
 
             var result = await BuildController().GetAll(
                 new GetApartmentsRequest(null, null, null, null, null, null));
 
-            Assert.IsType<OkObjectResult>(result);
+            var response = Assert.IsType<GetApartmentsResponse>(Assert.IsType<OkObjectResult>(result).Value);
+            Assert.Equal((2, 3, 13), (response.Page, response.TotalPages, response.TotalCount));
+            Assert.Equal(("No Image", 9.5f), (response.Apartments[0].Preview, response.Apartments[0].UserScore));
         }
 
         // GET /api/apartment/{id}

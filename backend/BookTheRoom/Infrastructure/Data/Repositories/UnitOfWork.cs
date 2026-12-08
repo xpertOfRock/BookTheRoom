@@ -1,7 +1,6 @@
 ﻿using Application.Exceptions;
 using Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
-using Npgsql;
 
 namespace Infrastructure.Data.Repositories
 {
@@ -40,7 +39,7 @@ namespace Infrastructure.Data.Repositories
             {
                 await _context.SaveChangesAsync(token);
             }
-            catch (Exception ex) when (IsSerializationFailure(ex))
+            catch (Exception ex) when (RepositoryHelpers.IsConcurrencyConflict(ex))
             {
                 throw new ConcurrencyConflictException("The data was modified by a concurrent request.", ex);
             }
@@ -59,7 +58,7 @@ namespace Infrastructure.Data.Repositories
             {
                 await transaction.CommitAsync();
             }
-            catch (Exception ex) when (IsSerializationFailure(ex))
+            catch (Exception ex) when (RepositoryHelpers.IsConcurrencyConflict(ex))
             {
                 throw new ConcurrencyConflictException("The data was modified by a concurrent request.", ex);
             }
@@ -80,25 +79,6 @@ namespace Infrastructure.Data.Repositories
             _context.ChangeTracker.Clear();
         }
 
-        // Conflicts caused by concurrent requests:
-        //  - 40001: serialization failure between Serializable transactions;
-        //  - 23P01: exclusion constraint violation (e.g. overlapping room bookings);
-        //  - 40P01: deadlock. Parallel inserts that violate an exclusion constraint wait for each other,
-        //    and PostgreSQL may end that by cancelling one of them.
-        // EF wraps them into DbUpdateException on SaveChanges; Commit throws them directly.
-        private static bool IsSerializationFailure(Exception ex)
-        {
-            for (var current = ex; current is not null; current = current.InnerException)
-            {
-                if (current is PostgresException
-                    {
-                        SqlState: PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.ExclusionViolation or PostgresErrorCodes.DeadlockDetected
-                    })
-                    return true;
-            }
-
-            return false;
-        }
         public void DiscardChanges() => _context.ChangeTracker.Clear();
 
         public void Dispose()

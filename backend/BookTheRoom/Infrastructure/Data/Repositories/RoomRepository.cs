@@ -38,17 +38,21 @@ namespace Infrastructure.Data.Repositories
         public async Task<List<Room>> GetAll(int hotelId, GetRoomsRequest request, CancellationToken token = default)
         {
             var query = context.Rooms
-                .Where(r => r.HotelId == hotelId &&
-                            (string.IsNullOrWhiteSpace(request.Search) ||
-                            r.Name.ToLower().Contains(request.Search.ToLower()) ||
-                            r.Description.ToLower().Contains(request.Search.ToLower()))
-                            )
+                .Where(r => r.HotelId == hotelId)
                 .AsNoTracking();
 
-            if (!string.IsNullOrWhiteSpace(request.Categories))
+            if (RepositoryHelpers.ContainsPattern(request.Search) is string pattern)
             {
-                var categories = request.Categories.Split(',');
-                query = query.Where(r => categories.Contains(((int)r.Category).ToString()));
+                query = query.Where(r =>
+                    EF.Functions.ILike(r.Name, pattern, RepositoryHelpers.LikeEscape) ||
+                    EF.Functions.ILike(r.Description, pattern, RepositoryHelpers.LikeEscape));
+            }
+
+            // Categories come as numbers of RoomCategory.
+            var categories = RepositoryHelpers.ParseInts(request.Categories);
+            if (categories.Count > 0)
+            {
+                query = query.Where(r => categories.Contains((int)r.Category));
             }
 
             if (request.MinPrice is not null && request.MinPrice >= 0)
@@ -69,11 +73,10 @@ namespace Infrastructure.Data.Repositories
                 _ => room => room.Name
             };
 
-            query = request.SortOrder == "desc"
-                 ? query.OrderByDescending(selectorKey)
-                 : query.OrderBy(selectorKey);
-
-            return await query.ToListAsync(token);
+            return await query
+                .SortBy(selectorKey, request.SortOrder)
+                .ThenBy(r => r.Number)
+                .ToListAsync(token);
         }
 
         public async Task<Room?> GetById(int hotelId, int number, CancellationToken token = default)

@@ -26,7 +26,7 @@ namespace Tests.ApplicationTests.Validators
                 Name: name,
                 Description: description,
                 Rating: rating,
-                HasPool: true,
+                Services: [],
                 Address: ValidAddress(),
                 Images: images ?? new List<string> { "https://example.com/image1.jpg" });
 
@@ -118,7 +118,7 @@ namespace Tests.ApplicationTests.Validators
                 Name: "Grand Hotel",
                 Description: "A pleasant place to stay.",
                 Rating: 4,
-                HasPool: true,
+                Services: [],
                 Address: ValidAddress(),
                 Images: null);
 

@@ -36,7 +36,6 @@ namespace Tests.ApplicationTests.Handlers
             Name = "Test Hotel",
             Description = "desc",
             Rating = 4,
-            HasPool = false,
             Address = new Address("Ukraine", "Kyiv Oblast", "Kyiv", "Main St 1", "01001"),
             Images = new List<string>(),
             Comments = new List<Comment>()

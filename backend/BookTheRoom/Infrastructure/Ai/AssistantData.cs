@@ -25,7 +25,7 @@ namespace Infrastructure.Ai
             if (search.MaxPricePerNight is decimal max) query = query.Where(x => x.Room.Price * ServiceFee <= max);
             if (search.MinStars is int stars) query = query.Where(x => x.Hotel.Rating >= stars);
             if (search.Category is RoomCategory category) query = query.Where(x => x.Room.Category == category);
-            if (search.NeedsPool) query = query.Where(x => x.Hotel.HasPool);
+            foreach (var service in search.Services) query = query.Where(x => x.Hotel.Services!.Any(s => s.Type == service));
 
             var offers = (await query.ToListAsync(token)).Select(x => ToOffer(x, search.CheckIn, search.CheckOut)).ToList();
 
@@ -50,7 +50,8 @@ namespace Infrastructure.Ai
         {
             var hotel = await context.Hotels.AsNoTracking().Where(h => h.Id == hotelId).Select(h => new
             {
-                h.Id, h.Name, h.Address, h.Rating, h.HasPool, h.Description,
+                h.Id, h.Name, h.Address, h.Rating, h.Description,
+                Services = h.Services!.OrderBy(s => s.Type).Select(s => new ServiceInfo(s.Type.ToString(), s.Price, s.Description)).ToList(),
                 Score = h.Comments!.Where(c => c.UserScore > 0).Average(c => (double?)c.UserScore),
                 Reviews = h.Comments!.Count,
                 Rooms = h.Rooms!.Count,
@@ -59,7 +60,7 @@ namespace Infrastructure.Ai
             }).FirstOrDefaultAsync(token);
 
             return hotel is null ? null : new HotelInfo(hotel.Id, hotel.Name, hotel.Address.ToString(), hotel.Rating, Round(hotel.Score), hotel.Reviews,
-                hotel.HasPool, hotel.Description, hotel.Rooms, Money(hotel.Min * ServiceFee), Money(hotel.Max * ServiceFee));
+                hotel.Services, hotel.Description, hotel.Rooms, Money(hotel.Min * ServiceFee), Money(hotel.Max * ServiceFee));
         }
 
         public async Task<List<GuestBooking>> GetBookingsAsync(string userId, CancellationToken token = default)
@@ -80,6 +81,7 @@ namespace Infrastructure.Ai
             public required Room Room { get; init; }
             public required Hotel Hotel { get; init; }
             public double? Score { get; init; }
+            public required List<HotelService> Services { get; init; }
         }
 
         private IQueryable<FreeRoom> FreeRooms(DateOnly checkIn, DateOnly checkOut)
@@ -94,6 +96,7 @@ namespace Infrastructure.Ai
                    {
                        Room = room,
                        Hotel = hotel,
+                       Services = hotel.Services!.Select(s => s.Type).ToList(),
                        Score = context.Comments.Where(c => c.HotelId == hotel.Id && c.UserScore > 0).Average(c => (double?)c.UserScore)
                    };
         }
@@ -102,7 +105,7 @@ namespace Infrastructure.Ai
         {
             var nights = checkOut.DayNumber - checkIn.DayNumber;
 
-            return new RoomOffer(x.Hotel.Id, x.Hotel.Name, x.Hotel.Address.Country, x.Hotel.Address.City, x.Hotel.Rating, Round(x.Score), x.Hotel.HasPool,
+            return new RoomOffer(x.Hotel.Id, x.Hotel.Name, x.Hotel.Address.Country, x.Hotel.Address.City, x.Hotel.Rating, Round(x.Score), x.Services.Order().Select(s => s.ToString()).ToList(),
                 x.Room.Number, x.Room.Name, x.Room.Category, Math.Round(x.Room.Price * ServiceFee, 2), nights, Math.Round(x.Room.Price * ServiceFee * nights, 2),
                 x.Room.Images?.Find(i => i.Length > 0),
                 x.Hotel.Description.Length <= ShortDescription ? x.Hotel.Description : x.Hotel.Description[..ShortDescription] + "...");

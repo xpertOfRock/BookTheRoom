@@ -6,6 +6,7 @@ import ApartmentFilter from "../../components/apartment/ApartmentFilter";
 import ApartmentCard from "../../components/apartment/ApartmentCard";
 import ListingLayout from "../../components/ui/ListingLayout";
 import useDebounce from "../../hooks/useDebounce";
+import usePageFor from "../../hooks/usePageFor";
 import { fetchApartments } from "../../services/apartments";
 import { isAuthorized } from "../../services/auth";
 
@@ -29,7 +30,7 @@ function Apartments() {
     return country ? { ...EMPTY_FILTERS, countries: [country] } : EMPTY_FILTERS;
   });
 
-  const [apartments, setApartments] = useState([]);
+  const [result, setResult] = useState({ apartments: [], totalCount: 0, totalPages: 0 });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -37,6 +38,7 @@ function Apartments() {
   const debouncedSearch = useDebounce(search);
   // Price inputs also change on every keystroke.
   const debouncedFilter = useDebounce(filterBy);
+  const [page, changePage] = usePageFor(JSON.stringify([debouncedSearch, sortItem, sortOrder, itemsCount, debouncedFilter]));
 
   useEffect(() => {
     let cancelled = false;
@@ -44,11 +46,13 @@ function Apartments() {
     setLoadError(false);
 
     // fetchApartments returns undefined when the request failed (it logs the error itself).
-    fetchApartments({ search: debouncedSearch, sortItem, sortOrder, itemsCount, ...debouncedFilter })
+    fetchApartments({ search: debouncedSearch, sortItem, sortOrder, itemsCount, page, ...debouncedFilter })
       .then((response) => {
         if (cancelled) return;
-        setApartments(response || []);
         setLoadError(response === undefined);
+        if (response) {
+          setResult({ apartments: response.apartments ?? [], totalCount: response.totalCount, totalPages: response.totalPages });
+        }
       })
       .catch(() => !cancelled && setLoadError(true))
       .finally(() => !cancelled && setLoading(false));
@@ -56,7 +60,7 @@ function Apartments() {
     return () => {
       cancelled = true;
     };
-  }, [debouncedSearch, sortItem, sortOrder, itemsCount, debouncedFilter, reloadKey]);
+  }, [debouncedSearch, sortItem, sortOrder, itemsCount, debouncedFilter, page, reloadKey]);
 
   const activeFilters = [
     ...filterBy.countries.map((c) => ({
@@ -76,8 +80,6 @@ function Apartments() {
     setSearch("");
     setFilterBy(EMPTY_FILTERS);
   };
-
-  const visibleApartments = apartments.slice(0, itemsCount);
 
   return (
     <ListingLayout
@@ -109,10 +111,14 @@ function Apartments() {
       loading={loading}
       loadError={loadError}
       onRetry={() => setReloadKey((k) => k + 1)}
-      itemCount={visibleApartments.length}
+      itemCount={result.apartments.length}
+      page={page}
+      totalPages={result.totalPages}
+      totalCount={result.totalCount}
+      onPageChange={changePage}
       emptyTitle="No apartments match your search"
     >
-      {visibleApartments.map((apt) => (
+      {result.apartments.map((apt) => (
         <ApartmentCard
           key={apt.id}
           id={apt.id}

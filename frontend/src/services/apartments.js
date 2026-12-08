@@ -15,8 +15,9 @@ export const fetchApartments = async (filter) => {
       page:       filter?.page       ?? 1,
     };
 
+    // { apartments, page, pageSize, totalCount, totalPages }
     const response = await axios.get(`${API_URL}`, { params });
-    return response.data.apartments;
+    return response.data;
   } catch (e) {
     console.error(e);
   }

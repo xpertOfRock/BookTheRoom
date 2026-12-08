@@ -44,6 +44,8 @@ function PropertyCard({
   priceSuffix = "/ night",
   meta,
   tag,
+  // Optional row of small icons, e.g. the facilities of a hotel.
+  features,
 }) {
   const showScore = userScore !== undefined && userScore !== null && userScore > 0;
   // A broken image URL shows the placeholder instead of an empty box.
@@ -140,6 +142,8 @@ function PropertyCard({
         )}
 
         {stars > 0 && <StarRating value={stars} />}
+
+        {features}
 
         <Box flex="1" />
 

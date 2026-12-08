@@ -7,7 +7,7 @@ namespace Application.UseCases.Commands.Hotel
         public string Name { get; set; }
         public string Description { get; set; }
         public int Rating { get; set; }
-        public bool HasPool { get; set; }
+        public List<HotelServiceItem> Services { get; set; }
 
         public Address Address { get; set; }
         public List<string>? Images { get; set; }
@@ -20,7 +20,7 @@ namespace Application.UseCases.Commands.Hotel
             Name = request.Name;
             Description = request.Description;
             Rating = request.Rating;
-            HasPool = request.Pool;
+            Services = request.Services ?? [];
             Address = request.Address;
             Images = request.Images;
             Latitude = request.Latitude;

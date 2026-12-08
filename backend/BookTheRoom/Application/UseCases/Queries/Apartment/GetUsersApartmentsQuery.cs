@@ -2,7 +2,7 @@
 
 namespace Application.UseCases.Queries.Apartment
 {
-    public class GetUsersApartmentsQuery : IQuery<List<Core.Entities.Apartment>>
+    public class GetUsersApartmentsQuery : IQuery<PagedResult<ApartmentSummary>>
     {
         public string UserId { get; set; }
         public GetApartmentsRequest Filter { get; set; }

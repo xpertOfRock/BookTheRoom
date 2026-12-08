@@ -1,14 +1,17 @@
 namespace Application.Assistant
 {
     public sealed record RoomSearch(
-        DateOnly CheckIn, DateOnly CheckOut, string? Place, decimal? MaxPricePerNight, int? MinStars, RoomCategory? Category, bool NeedsPool, bool CheapestFirst);
+        DateOnly CheckIn, DateOnly CheckOut, string? Place, decimal? MaxPricePerNight, int? MinStars, RoomCategory? Category, IReadOnlyList<HotelService> Services, bool CheapestFirst);
 
     public sealed record RoomOffer(
-        int HotelId, string HotelName, string Country, string City, int Stars, double? GuestScore, bool HasPool,
+        int HotelId, string HotelName, string Country, string City, int Stars, double? GuestScore, IReadOnlyList<string> Services,
         int RoomNumber, string RoomName, RoomCategory Category, decimal PricePerNight, int Nights, decimal Total, string? Image, string HotelDescription);
 
     public sealed record HotelInfo(
-        int Id, string Name, string Address, int Stars, double? GuestScore, int Reviews, bool HasPool, string Description, int Rooms, decimal? MinPrice, decimal? MaxPrice);
+        int Id, string Name, string Address, int Stars, double? GuestScore, int Reviews, IReadOnlyList<ServiceInfo> Services, string Description, int Rooms, decimal? MinPrice, decimal? MaxPrice);
+
+    // Price 0: included in the room price.
+    public sealed record ServiceInfo(string Type, decimal Price, string? Description);
 
     public sealed record GuestBooking(int OrderId, string HotelName, int RoomNumber, DateOnly CheckIn, DateOnly CheckOut, decimal Price, OrderStatus Status);
 

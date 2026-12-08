@@ -71,7 +71,7 @@ namespace Tests.ApplicationTests.Handlers
                 Name: "Grand Hotel Updated",
                 Description: "Updated description.",
                 Rating: 4,
-                HasPool: true,
+                Services: [],
                 Address: new Address("Ukraine", "Lviv Oblast", "Lviv", "Svobody Ave 1", "79000"),
                 Images: new List<string> { "https://example.com/img1.jpg" });
 

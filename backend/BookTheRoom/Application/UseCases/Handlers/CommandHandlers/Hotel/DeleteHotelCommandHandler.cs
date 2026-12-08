@@ -40,6 +40,7 @@ namespace Application.UseCases.Handlers.CommandHandlers.Hotel
 
                 // After commit: invalidate the hotel and its rooms, then clean up images.
                 await cache.RemoveAsync(CacheKeys.Hotel(command.Id), cancellationToken);
+                await cache.RemoveAsync(CacheKeys.HotelCountries, cancellationToken);
 
                 foreach (var room in hotel.Rooms ?? new List<Core.Entities.Room>())
                 {

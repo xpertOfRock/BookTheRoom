@@ -30,6 +30,7 @@ import {
 } from "@chakra-ui/react";
 import { FaExclamationTriangle, FaSearch, FaSlidersH, FaSortAmountDown, FaSortAmountUp, FaTimes } from "react-icons/fa";
 import EmptyState from "./EmptyState";
+import Pagination from "./Pagination";
 import { PropertyCardSkeleton } from "./PropertyCard";
 
 /**
@@ -58,6 +59,11 @@ function ListingLayout({
   loadError,
   onRetry,
   itemCount,
+  // Optional server-side paging. Without it the layout shows only the number of loaded items.
+  page,
+  totalPages,
+  totalCount,
+  onPageChange,
   emptyTitle = "Nothing found",
   emptyDescription = "Try a different search or remove some filters.",
   children,
@@ -229,7 +235,9 @@ function ListingLayout({
 
           {!loading && itemCount > 0 && (
             <Text color="gray.500" fontSize="sm" mt={4}>
-              Showing {itemCount} {itemCount === 1 ? "result" : "results"}
+              {totalCount !== undefined && page && pageSize
+                ? `Showing ${(page - 1) * pageSize + 1}–${(page - 1) * pageSize + itemCount} of ${totalCount} ${totalCount === 1 ? "result" : "results"}`
+                : `Showing ${itemCount} ${itemCount === 1 ? "result" : "results"}`}
             </Text>
           )}
 
@@ -250,9 +258,12 @@ function ListingLayout({
                 onAction={onRetry}
               />
             ) : itemCount > 0 ? (
-              <SimpleGrid columns={{ base: 1, sm: 2, xl: 3 }} spacing={6}>
-                {children}
-              </SimpleGrid>
+              <>
+                <SimpleGrid columns={{ base: 1, sm: 2, xl: 3 }} spacing={6}>
+                  {children}
+                </SimpleGrid>
+                {onPageChange && <Pagination page={page} totalPages={totalPages} onChange={onPageChange} />}
+              </>
             ) : (
               <EmptyState
                 title={emptyTitle}

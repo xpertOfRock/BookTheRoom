@@ -1,8 +1,9 @@
-﻿using Application.UseCases.Commands.Hotel;
+﻿using Application.Caching;
+using Application.UseCases.Commands.Hotel;
 
 namespace Application.UseCases.Handlers.CommandHandlers.Hotel
 {
-    public class CreateHotelCommandHandler(IUnitOfWork unitOfWork, IAddressService addressService)
+    public class CreateHotelCommandHandler(IUnitOfWork unitOfWork, IAddressService addressService, ICacheService cache)
         : ICommandHandler<CreateHotelCommand, IResult>
     {
         public async Task<IResult> Handle(CreateHotelCommand command, CancellationToken cancellationToken)
@@ -24,7 +25,8 @@ namespace Application.UseCases.Handlers.CommandHandlers.Hotel
                         Name = command.Name,
                         Description = command.Description,
                         Rating = command.Rating,
-                        HasPool = command.HasPool,
+                        // HotelId is set by EF when the hotel is saved.
+                        Services = HotelServiceItem.ToEntities(0, command.Services),
                         Address = address.Address!,
                         Latitude = command.Latitude,
                         Longitude = command.Longitude,
@@ -42,6 +44,9 @@ namespace Application.UseCases.Handlers.CommandHandlers.Hotel
                 await unitOfWork.SaveChangesAsync();
 
                 await unitOfWork.CommitAsync();
+
+                // The hotel may be the first one in its country.
+                await cache.RemoveAsync(CacheKeys.HotelCountries, cancellationToken);
 
                 return result;
             }

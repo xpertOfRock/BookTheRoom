@@ -9,11 +9,11 @@ namespace Api.DTOs
         string Description,
         string Address,
         string JsonAddress,
-        bool HasPool,
         int Rating,      
         float? UserScore,
         List<string>? Images,
         List<Comment>? Comments,
+        List<ServiceDTO> Services,
         double? Latitude = null,
         double? Longitude = null
     );

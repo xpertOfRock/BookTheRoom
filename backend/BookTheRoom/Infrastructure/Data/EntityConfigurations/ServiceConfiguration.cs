@@ -11,19 +11,28 @@ namespace Infrastructure.Data.EntityConfigurations
             builder.ToTable("Services");
             builder.HasKey(x => x.Id);
 
+            // As text: readable in the database and safe if the enum is reordered.
             builder
-                .Property(x => x.ServiceName)
+                .Property(x => x.Type)
+                .HasConversion<string>()
+                .HasMaxLength(30)
                 .IsRequired();
 
             builder
                 .Property(x => x.Description)
-                .HasMaxLength(150)
-                .IsRequired();
+                .HasMaxLength(150);
 
             builder
                 .Property(x => x.Price)
                 .IsRequired()
                 .HasColumnType("decimal(18,2)");
+
+            // Also serves the filter "hotels that offer X".
+            builder
+                .HasIndex(x => new { x.HotelId, x.Type })
+                .IsUnique();
+
+            builder.ToTable(t => t.HasCheckConstraint("CK_Services_Price", "\"Price\" >= 0"));
         }
     }
 }

@@ -23,7 +23,7 @@ namespace Tests.ApplicationTests.Validators
                 Name: name,
                 Description: description,
                 Rating: rating,
-                Pool: true,
+                Services: [],
                 Address: ValidAddress(),
                 Images: images ?? new List<string> { "https://example.com/image1.jpg" });
 
@@ -106,7 +106,7 @@ namespace Tests.ApplicationTests.Validators
         // ---- Coordinates ----
 
         private static CreateHotelCommand WithPoint(Address address, double? lat, double? lng) =>
-            new(new CreateHotelRequest("Grand Hotel", "A pleasant place to stay.", 4, true, address,
+            new(new CreateHotelRequest("Grand Hotel", "A pleasant place to stay.", 4, [], address,
                 new List<string> { "https://example.com/image1.jpg" }, lat, lng));
 
         [Fact]

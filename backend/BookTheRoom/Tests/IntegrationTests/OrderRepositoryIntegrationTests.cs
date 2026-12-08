@@ -33,7 +33,6 @@ namespace Tests.IntegrationTests
                 Name = $"Test Hotel {Guid.NewGuid():N}",
                 Description = "Integration test hotel",
                 Rating = 4,
-                HasPool = false,
                 Address = new Address("Ukraine", "Lviv Oblast", "Lviv", "Test St 1", "79000"),
                 Images = new List<string>(),
                 Comments = new List<Comment>()

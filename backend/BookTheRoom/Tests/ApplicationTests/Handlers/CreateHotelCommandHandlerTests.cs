@@ -26,7 +26,7 @@ namespace Tests.ApplicationTests.Handlers
             _unitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
                        .Returns(Task.CompletedTask);
 
-            _handler = new CreateHotelCommandHandler(_unitOfWork.Object, _addressService.Object);
+            _handler = new CreateHotelCommandHandler(_unitOfWork.Object, _addressService.Object, new Mock<ICacheService>().Object);
         }
 
         private static CreateHotelCommand BuildCommand()
@@ -35,7 +35,7 @@ namespace Tests.ApplicationTests.Handlers
                 Name: "Grand Hotel",
                 Description: "A pleasant place to stay.",
                 Rating: 4,
-                Pool: true,
+                Services: [],
                 Address: new Address("Ukraine", "Lviv Oblast", "Lviv", "Svobody Ave 1", "79000"),
                 Images: new List<string> { "https://example.com/image1.jpg" });
 
@@ -94,7 +94,7 @@ namespace Tests.ApplicationTests.Handlers
             "United States", "California", "West Hollywood", "8440 Sunset Boulevard", "90069");
 
         private static CreateHotelCommand BuildCommandWithPoint(Address address) =>
-            new(new CreateHotelRequest("Mondrian", "Hotel on the Sunset Strip.", 4, true, address,
+            new(new CreateHotelRequest("Mondrian", "Hotel on the Sunset Strip.", 4, [], address,
                 new List<string> { "https://example.com/1.jpg" }, Latitude: 34.0954, Longitude: -118.3762));
 
         private void SetupAddSucceeds() =>

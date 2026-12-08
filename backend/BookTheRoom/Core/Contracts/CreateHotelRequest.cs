@@ -7,7 +7,7 @@ namespace Core.Contracts
         string Name,
         string Description,
         int Rating,
-        bool Pool,
+        List<HotelServiceItem> Services,
         Address Address,
         List<string> Images,
         double? Latitude = null,

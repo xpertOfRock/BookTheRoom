@@ -15,14 +15,22 @@ namespace Application.UseCases.Validators.Hotel
             RuleFor(c => c.Request.Description)
                 .NotEmpty()
                     .WithMessage("The description cannot be empty.")
-                .MaximumLength(3000)
-                    .WithMessage("The description must not exceed 3000 characters.");
+                .MaximumLength(2000)
+                    .WithMessage("The description must not exceed 2000 characters.");
 
             RuleFor(c => c.Request.Rating)
                 .InclusiveBetween(1, 5)
                     .WithMessage("The rating must be between 1 and 5.");
 
             this.AddCoordinatesRules(c => c.Request.Latitude, c => c.Request.Longitude);
+
+            RuleFor(c => c.Request.Services)
+                .NotNull()
+                    .WithMessage("The list of services is required (it may be empty).")
+                .Must(s => s == null || s.Count <= Enum.GetValues<HotelService>().Length)
+                    .WithMessage("Too many services.");
+
+            RuleForEach(c => c.Request.Services).SetValidator(new HotelServiceItemValidator());
 
             RuleFor(x => x.Request.Images)
                 .Must(images => images == null || images.Count <= 20)

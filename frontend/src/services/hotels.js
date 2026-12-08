@@ -9,13 +9,16 @@ export const fetchHotels = async (filter) => {
       search: filter?.search,
       sortItem: filter?.sortItem,
       sortOrder: filter?.sortOrder,
-      countries: filter?.countries.length > 0 ? filter.countries.join(",") : undefined,
-      ratings: filter?.ratings.length > 0 ? filter.ratings.join(",") : undefined,
-      itemsCount: filter?.itemsCount
+      countries: filter?.countries?.length > 0 ? filter.countries.join(",") : undefined,
+      ratings: filter?.ratings?.length > 0 ? filter.ratings.join(",") : undefined,
+      services: filter?.services?.length > 0 ? filter.services.join(",") : undefined,
+      itemsCount: filter?.itemsCount,
+      page: filter?.page ?? 1,
     };
 
+    // { hotels, page, pageSize, totalCount, totalPages, countries }
     let result = await axios.get(API_URL, { params });
-    return result.data.hotels;
+    return result.data;
   } catch (e) {
     console.error(e);
   }

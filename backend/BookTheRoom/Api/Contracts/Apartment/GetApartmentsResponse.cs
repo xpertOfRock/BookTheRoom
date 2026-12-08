@@ -2,5 +2,5 @@
 
 namespace Api.Contracts.Apartment
 {
-    public record GetApartmentsResponse(List<ApartmentsDTO> Apartments);
+    public record GetApartmentsResponse(List<ApartmentsDTO> Apartments, int Page, int PageSize, int TotalCount, int TotalPages);
 }

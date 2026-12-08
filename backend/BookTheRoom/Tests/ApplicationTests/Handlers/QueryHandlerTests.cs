@@ -1,3 +1,4 @@
+using Application.Caching;
 using Application.Interfaces;
 using Application.UseCases.Handlers.QueryHandlers.Hotel;
 using Application.UseCases.Handlers.QueryHandlers.Room;
@@ -35,7 +36,6 @@ namespace Tests.ApplicationTests.Handlers
             Name = "Test Hotel",
             Description = "desc",
             Rating = 4,
-            HasPool = false,
             Address = new Address("Ukraine", "Kyiv Oblast", "Kyiv", "Main St 1", "01001"),
             Images = new List<string>(),
             Comments = new List<Comment>()
@@ -95,28 +95,46 @@ namespace Tests.ApplicationTests.Handlers
 
         // GetHotelsQueryHandler
 
+        private static PagedResult<HotelSummary> Page(params int[] ids) =>
+            new(ids.Select(id => new HotelSummary(id, $"Hotel {id}", null, 4, new Address("Ukraine", "Kyiv", "Kyiv", "Street 1", "01001"), null, [])).ToList(),
+                TotalCount: 20, Page: 2, PageSize: 9);
+
         [Fact]
-        public async Task GetHotelsQuery_ReturnsAllHotels()
+        public async Task GetHotelsQuery_ReturnsThePageAndTheCountries_AndCachesTheCountries()
         {
-            var hotels = new List<Hotel> { MakeHotel(1), MakeHotel(2) };
-            _hotels.Setup(r => r.GetAll(It.IsAny<GetHotelsRequest>(), It.IsAny<CancellationToken>()))
-                   .ReturnsAsync(hotels);
+            _hotels.Setup(r => r.GetAll(It.IsAny<GetHotelsRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(Page(10, 11));
+            _hotels.Setup(r => r.GetCountries(It.IsAny<CancellationToken>())).ReturnsAsync(["Poland", "Ukraine"]);
 
-            var handler = new GetHotelsQueryHandler(_unitOfWork.Object);
-            var filter = new GetHotelsRequest(null, null, null, null, null, null, null);
-            var result = await handler.Handle(new GetHotelsQuery(filter), CancellationToken.None);
+            var handler = new GetHotelsQueryHandler(_unitOfWork.Object, _cache.Object);
+            var result = await handler.Handle(new GetHotelsQuery(new GetHotelsRequest(null, null, null, null, null, null, null, Page: 2)), CancellationToken.None);
 
-            Assert.Equal(2, result.Count);
+            Assert.Equal([10, 11], result.Hotels.Items.Select(h => h.Id));
+            Assert.Equal(3, result.Hotels.TotalPages);
+            Assert.Equal(["Poland", "Ukraine"], result.Countries);
+            _cache.Verify(c => c.SetAsync(CacheKeys.HotelCountries, It.Is<List<string>>(l => l.Count == 2), It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task GetHotelsQuery_TakesTheCountriesFromTheCache()
+        {
+            _hotels.Setup(r => r.GetAll(It.IsAny<GetHotelsRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(Page());
+            _cache.Setup(c => c.GetAsync<List<string>>(CacheKeys.HotelCountries, It.IsAny<CancellationToken>())).ReturnsAsync(["Spain"]);
+
+            var handler = new GetHotelsQueryHandler(_unitOfWork.Object, _cache.Object);
+            var result = await handler.Handle(new GetHotelsQuery(new GetHotelsRequest(null, null, null, null, null, null, null)), CancellationToken.None);
+
+            Assert.Equal(["Spain"], result.Countries);
+            _hotels.Verify(r => r.GetCountries(It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]
         public async Task GetHotelsQuery_PassesFilterToRepository()
         {
-            _hotels.Setup(r => r.GetAll(It.IsAny<GetHotelsRequest>(), It.IsAny<CancellationToken>()))
-                   .ReturnsAsync(new List<Hotel>());
+            _hotels.Setup(r => r.GetAll(It.IsAny<GetHotelsRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(Page());
+            _hotels.Setup(r => r.GetCountries(It.IsAny<CancellationToken>())).ReturnsAsync([]);
 
             var filter = new GetHotelsRequest("Kyiv", null, "desc", null, null, null, null);
-            var handler = new GetHotelsQueryHandler(_unitOfWork.Object);
+            var handler = new GetHotelsQueryHandler(_unitOfWork.Object, _cache.Object);
             await handler.Handle(new GetHotelsQuery(filter), CancellationToken.None);
 
             _hotels.Verify(r => r.GetAll(

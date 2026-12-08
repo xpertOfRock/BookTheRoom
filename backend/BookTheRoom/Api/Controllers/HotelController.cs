@@ -1,6 +1,8 @@
 ﻿using Api.Contracts.Hotel;
 using Core.Enums;
 using Core.TasksResults;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Application.UseCases.Commands.Hotel;
 using Application.UseCases.Queries.Hotel;
 
@@ -26,31 +28,23 @@ namespace Api.Controllers
         [EnableRateLimiting("SlidingGet")]
         public async Task<IActionResult> GetAll([FromQuery] GetHotelsRequest request)
         {
-            var hotels = await _sender.Send(new GetHotelsQuery(request));
+            var result = await _sender.Send(new GetHotelsQuery(request));
+            var page = result.Hotels;
 
-            var hotelsDTO = hotels.Select(h =>
+            var hotelsDTO = page.Items.Select(h =>
                 new HotelsDTO
                 (
                     h.Id,
                     h.Name,
-
-                    h.Images != null &&
-                        h.Images.Any()
-                        ? h.Images.First()
-                        : "No Image",
-
+                    h.Preview ?? "No Image",
                     h.Rating,
                     h.Address.ToString(true),
-
-                    h.Comments != null && h.Comments.Any()
-                        ? h.Comments
-                            .Where(c => c.UserScore != null && c.UserScore > 0)
-                            .Average(c => c.UserScore)
-                        : -1f
+                    h.UserScore is double score ? (float)score : -1f,
+                    h.Services.Select(s => s.ToString()).ToList()
                 )
             ).ToList();
 
-            return Ok(new GetHotelsResponse(hotelsDTO));
+            return Ok(new GetHotelsResponse(hotelsDTO, page.Page, page.PageSize, page.TotalCount, page.TotalPages, result.Countries));
         }
 
         [HttpGet("{id}")]
@@ -71,7 +65,6 @@ namespace Api.Controllers
                 hotel.Description,
                 hotel.Address.ToString(),
                 Address.AsJson(hotel.Address),
-                hotel.HasPool,
                 hotel.Rating,
 
                 hotel.Comments != null && hotel.Comments.Any()
@@ -85,6 +78,11 @@ namespace Api.Controllers
                     : new List<string> { "" },
 
                 hotel.Comments ?? new List<Comment>(),
+
+                (hotel.Services ?? [])
+                    .OrderBy(s => s.Type)
+                    .Select(s => new ServiceDTO(s.Type.ToString(), s.Price, s.Description))
+                    .ToList(),
 
                 hotel.Latitude,
                 hotel.Longitude
@@ -101,6 +99,11 @@ namespace Api.Controllers
             if (form.Images is not null && form.Images.Any() && form.Images.Count > 20)
             {
                 return BadRequest("You cannot add more than 20 files.");
+            }
+
+            if (!TryReadServices(form.Services, out var services, out var servicesError))
+            {
+                return BadRequest(servicesError);
             }
 
             var images = new List<string>();           
@@ -120,7 +123,7 @@ namespace Api.Controllers
                 form.Name,
                 form.Description,
                 form.Rating,
-                form.Pool,
+                services,
                 new Address
                 (
                     form.Country ?? "",
@@ -158,6 +161,11 @@ namespace Api.Controllers
                 return BadRequest("You cannot add more than 20 files.");
             }
 
+            if (!TryReadServices(form.Services, out var services, out var servicesError))
+            {
+                return BadRequest(servicesError);
+            }
+
             var images = new List<string>();
             
 
@@ -176,7 +184,7 @@ namespace Api.Controllers
                 form.Name,
                 form.Description,
                 form.Rating,
-                form.Pool,
+                services,
                 new Address
                 (
                     form.Country ?? "",
@@ -217,6 +225,31 @@ namespace Api.Controllers
             if (result is Fail { Status: ErrorStatuses.ConflictError }) return Conflict(result);
 
             return result.IsSuccess ? Ok(result) : BadRequest(result);
+        }
+
+        private static readonly JsonSerializerOptions ServicesJson = new(JsonSerializerDefaults.Web)
+        {
+            Converters = { new JsonStringEnumConverter() }
+        };
+
+        /// <summary>Reads the JSON list of services sent in a multipart form. Empty or missing means "no services".</summary>
+        private static bool TryReadServices(string? json, out List<HotelServiceItem> services, out string? error)
+        {
+            services = [];
+            error = null;
+
+            if (string.IsNullOrWhiteSpace(json)) return true;
+
+            try
+            {
+                services = JsonSerializer.Deserialize<List<HotelServiceItem>>(json, ServicesJson) ?? [];
+                return true;
+            }
+            catch (JsonException)
+            {
+                error = "Services must be a JSON array like [{\"type\":\"Pool\",\"price\":0}] with known service types.";
+                return false;
+            }
         }
     }
 }

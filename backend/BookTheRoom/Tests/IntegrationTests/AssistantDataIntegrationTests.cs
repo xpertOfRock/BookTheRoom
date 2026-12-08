@@ -22,7 +22,8 @@ namespace Tests.IntegrationTests
             await context.Hotels.ExecuteDeleteAsync();
 
             Hotel NewHotel(string name, string country, string city, int stars, bool pool) =>
-                new() { Name = name, Description = "About " + name, Rating = stars, HasPool = pool, Images = [], Address = new Address(country, city, city, "Street 1", "1") };
+                new() { Name = name, Description = "About " + name, Rating = stars, Images = [],
+                       Services = pool ? [new Service { Type = HotelService.Pool }, new Service { Type = HotelService.PetsAllowed, Price = 15 }] : [], Address = new Address(country, city, city, "Street 1", "1") };
 
             var ice = NewHotel("Ice House", "Sweden", "Kiruna", 4, false);
             var palace = NewHotel("100% Palace", "Turkey", "Istanbul", 5, true);
@@ -46,10 +47,10 @@ namespace Tests.IntegrationTests
 
         public Task DisposeAsync() => Task.CompletedTask;
 
-        private async Task<(List<RoomOffer> Rooms, int Total)> Search(string? place = null, decimal? max = null, int? stars = null, RoomCategory? category = null, bool pool = false, bool cheapest = false)
+        private async Task<(List<RoomOffer> Rooms, int Total)> Search(string? place = null, decimal? max = null, int? stars = null, RoomCategory? category = null, HotelService[]? services = null, bool cheapest = false)
         {
             await using var context = fixture.CreateContext();
-            return await new AssistantData(context).SearchAsync(new RoomSearch(CheckIn, CheckOut, place, max, stars, category, pool, cheapest), 12);
+            return await new AssistantData(context).SearchAsync(new RoomSearch(CheckIn, CheckOut, place, max, stars, category, services ?? [], cheapest), 12);
         }
 
         private async Task Book(int hotel, int room, OrderStatus status, string? userId = null)
@@ -76,7 +77,7 @@ namespace Tests.IntegrationTests
         {
             Assert.All((await Search(place: "swed")).Rooms, r => Assert.Equal(_ice, r.HotelId));
             Assert.Equal(_palace, Assert.Single((await Search(place: "Istanbul")).Rooms).HotelId);
-            Assert.Equal(_palace, Assert.Single((await Search(pool: true)).Rooms).HotelId);
+            Assert.Equal(_palace, Assert.Single((await Search(services: [HotelService.Pool, HotelService.PetsAllowed])).Rooms).HotelId);
             Assert.Equal(_palace, Assert.Single((await Search(stars: 5)).Rooms).HotelId);
             Assert.Equal(4, Assert.Single((await Search(category: RoomCategory.Luxury)).Rooms).RoomNumber);
             Assert.Equal(2, (await Search(max: 105)).Total); // 100 + 5% fee.

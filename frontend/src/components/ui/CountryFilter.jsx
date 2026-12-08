@@ -5,11 +5,12 @@ import { COUNTRIES } from "../../constants/countries";
 const COLLAPSED_COUNT = 6;
 
 // Country checkboxes with a quick search and "show more" instead of a long scroll box.
-function CountryFilter({ value, onChange }) {
+// options: the countries to offer. By default all supported ones; the hotel list passes the countries that have hotels.
+function CountryFilter({ value, onChange, options = COUNTRIES }) {
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState(false);
 
-  const matching = COUNTRIES.filter((c) => c.toLowerCase().includes(query.toLowerCase()));
+  const matching = options.filter((c) => c.toLowerCase().includes(query.toLowerCase()));
   // Selected countries stay visible even when the list is collapsed.
   const visible = expanded || query
     ? matching

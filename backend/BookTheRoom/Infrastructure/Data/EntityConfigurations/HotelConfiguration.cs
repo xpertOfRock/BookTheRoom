@@ -27,10 +27,6 @@ namespace Infrastructure.Data.EntityConfigurations
                 .IsRequired();
 
             builder
-                .Property(h => h.HasPool)
-                .IsRequired();
-
-            builder
                 .Property(h => h.Images)
                 .HasConversion(
                     v => string.Join(';', v),

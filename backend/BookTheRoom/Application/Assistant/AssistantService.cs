@@ -102,7 +102,12 @@ namespace Application.Assistant
                     max_price_per_night = new { type = "number", description = "US dollars, including the service fee" },
                     min_stars = new { type = "integer", description = "1 to 5" },
                     room_type = new { type = "string", @enum = new[] { "one_bed", "two_beds", "three_beds", "luxury" } },
-                    pool = new { type = "boolean", description = "True if the hotel must have a pool" },
+                    services = new
+                    {
+                        type = "array",
+                        items = new { type = "string", @enum = Enum.GetNames<HotelService>() },
+                        description = "Facilities the hotel must offer, all of them, e.g. [\"Pool\", \"PetsAllowed\"]"
+                    },
                     order = new { type = "string", @enum = new[] { "best", "cheapest" } }
                 }),
                 ["check_in", "check_out"],
@@ -119,7 +124,7 @@ namespace Application.Assistant
                             "luxury" => RoomCategory.Luxury,
                             _ => null
                         },
-                        input.TryGetProperty("pool", out var pool) && pool.ValueKind == JsonValueKind.True, Text(input, "order") == "cheapest");
+                        Services(input), Text(input, "order") == "cheapest");
 
                     var (rooms, total) = await data.SearchAsync(search, SearchLimit, token);
                     // Grouped, so that the facts about a hotel are not repeated (and paid for) with each of its rooms.
@@ -129,7 +134,7 @@ namespace Application.Assistant
                         nights = checkOut.DayNumber - checkIn.DayNumber,
                         hotels = rooms.GroupBy(r => r.HotelId).Select(h => h.First()).Select(h => new
                         {
-                            h.HotelId, h.HotelName, h.City, h.Country, h.Stars, h.GuestScore, h.HasPool, about = h.HotelDescription,
+                            h.HotelId, h.HotelName, h.City, h.Country, h.Stars, h.GuestScore, h.Services, about = h.HotelDescription,
                             rooms = rooms.Where(r => r.HotelId == h.HotelId).Select(r => new { r.RoomNumber, r.RoomName, r.PricePerNight })
                         })
                     }, Json);
@@ -245,6 +250,14 @@ namespace Application.Assistant
 
         private static decimal? Number(JsonElement input, string name) =>
             input.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetDecimal(out var number) && Math.Abs(number) < int.MaxValue ? number : null;
+
+        // Unknown names are skipped: the search is then only wider, never wrong.
+        private static List<HotelService> Services(JsonElement input) =>
+            input.TryGetProperty("services", out var value) && value.ValueKind == JsonValueKind.Array
+                ? value.EnumerateArray()
+                    .Select(v => v.ValueKind == JsonValueKind.String && Enum.TryParse<HotelService>(v.GetString(), true, out var service) && Enum.IsDefined(service) ? service : (HotelService?)null)
+                    .OfType<HotelService>().Distinct().ToList()
+                : [];
 
         private static JsonElement Schema(object properties) => JsonSerializer.SerializeToElement(properties);
     }

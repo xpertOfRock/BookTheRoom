@@ -44,27 +44,7 @@ namespace Api.Controllers
 
             var apartments = await _sender.Send(new GetUsersApartmentsQuery(userId, request));
 
-            var apartmentsDTO = apartments.Select(a => new ApartmentsDTO(
-                a.Id,
-                a.Title,
-                a.PriceForNight,
-                a.Address.ToString(),
-                a.CreatedAt,
-
-                a.Images != null &&
-                    a.Images.Any()
-                    ? a.Images.First()
-                    : "No Image",
-
-                a.Comments != null && a.Comments.Any()
-                    ? a.Comments
-                            .Where(c => c.UserScore != null && c.UserScore > 0)
-                            .Average(c => c.UserScore)
-                    : -1f
-                )       
-            ).ToList();
-
-            return Ok(new GetApartmentsResponse(apartmentsDTO));
+            return Ok(ToResponse(apartments, shortAddress: false));
         }
         [HttpGet]
         [AllowAnonymous]
@@ -73,27 +53,7 @@ namespace Api.Controllers
         {
             var apartments = await _sender.Send(new GetApartmentsQuery(request));
 
-            var apartmentsDTO = apartments.Select(a => new ApartmentsDTO(
-                a.Id,
-                a.Title,
-                a.PriceForNight,
-                a.Address.ToString(true),
-                a.CreatedAt,
-
-                a.Images != null &&
-                    a.Images.Any()
-                    ? a.Images.First()
-                    : "No Image",
-
-                a.Comments != null && a.Comments.Any()
-                    ? a.Comments
-                            .Where(c => c.UserScore != null && c.UserScore > 0)
-                            .Average(c => c.UserScore)
-                    : -1f
-                )                           
-            ).ToList();
-            
-            return Ok(new GetApartmentsResponse(apartmentsDTO));
+            return Ok(ToResponse(apartments, shortAddress: true));
         }
 
         [HttpGet("{id}")]
@@ -286,5 +246,17 @@ namespace Api.Controllers
 
             return !result.IsSuccess ? BadRequest(result) : Ok(result);
         }
+
+        private static GetApartmentsResponse ToResponse(PagedResult<ApartmentSummary> page, bool shortAddress) =>
+            new(page.Items.Select(a => new ApartmentsDTO(
+                    a.Id,
+                    a.Title,
+                    a.PriceForNight,
+                    a.Address.ToString(shortAddress),
+                    a.CreatedAt,
+                    a.Preview ?? "No Image",
+                    a.UserScore is double score ? (float)score : -1f))
+                .ToList(),
+                page.Page, page.PageSize, page.TotalCount, page.TotalPages);
     }
 }

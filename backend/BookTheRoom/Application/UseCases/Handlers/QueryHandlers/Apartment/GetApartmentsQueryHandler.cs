@@ -2,9 +2,9 @@
 
 namespace Application.UseCases.Handlers.QueryHandlers.Apartment
 {
-    public class GetApartmentsQueryHandler(IUnitOfWork unitOfWork) : IQueryHandler<GetApartmentsQuery, List<Core.Entities.Apartment>>
+    public class GetApartmentsQueryHandler(IUnitOfWork unitOfWork) : IQueryHandler<GetApartmentsQuery, PagedResult<ApartmentSummary>>
     {
-        public async Task<List<Core.Entities.Apartment>> Handle(GetApartmentsQuery request, CancellationToken cancellationToken)
+        public async Task<PagedResult<ApartmentSummary>> Handle(GetApartmentsQuery request, CancellationToken cancellationToken)
         {
             return await unitOfWork.Apartments.GetAll(request.Filter, cancellationToken);
         }
