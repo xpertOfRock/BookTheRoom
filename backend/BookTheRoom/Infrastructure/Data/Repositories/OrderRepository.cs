@@ -93,32 +93,50 @@ namespace Infrastructure.Data.Repositories
             return await query.ToListAsync(token);
         }
 
+        // What a guest may type to find orders by status: the names shown in the profile
+        // (frontend/src/constants/orderStatuses.js) and the names of the enum.
+        private static readonly Dictionary<OrderStatus, string[]> StatusNames = new()
+        {
+            [OrderStatus.Active] = ["active"],
+            [OrderStatus.Awaiting] = ["upcoming", "awaiting"],
+            [OrderStatus.Completed] = ["completed"],
+            [OrderStatus.Closed] = ["cancelled", "closed"],
+            [OrderStatus.PendingPayment] = ["confirming payment", "pendingpayment"],
+        };
+
         public async Task<Dictionary<Order, (Hotel, Room)>> GetAllUserOrders(string userId, GetOrdersRequest request, CancellationToken token = default)
         {            
             var ordersQuery = context.Orders
+                .Include(o => o.Extras)
                 .Where(o => o.UserId == userId)
                 .AsNoTracking();
 
-            var hotelsQuery = context.Hotels
-                .Include(h => h.Address)
-                .Where(h => string.IsNullOrWhiteSpace(request.Search) ||
-                    h.Name.ToLower().Contains(request.Search.ToLower()) ||
-                    (h.Address != null && (
-                        h.Address.Country.ToLower().Contains(request.Search.ToLower()) ||
-                        h.Address.State.ToLower().Contains(request.Search.ToLower()) ||
-                        h.Address.City.ToLower().Contains(request.Search.ToLower())
-                    ))
-                )
-                .Select(h => h.Id);
+            // The search matches the hotel (name, country, region, city) OR the status of the order.
+            var search = request.Search?.Trim().ToLower();
 
-            ordersQuery = ordersQuery.Where(o =>
-                (string.IsNullOrWhiteSpace(request.Search) || o.Status.ToString().ToLower().Contains(request.Search.ToLower()))
-                &&
-                hotelsQuery.Contains(o.HotelId)
-            );
+            if (!string.IsNullOrEmpty(search))
+            {
+                var matchingHotels = context.Hotels
+                    .Where(h =>
+                        h.Name.ToLower().Contains(search) ||
+                        (h.Address != null && (
+                            h.Address.Country.ToLower().Contains(search) ||
+                            h.Address.State.ToLower().Contains(search) ||
+                            h.Address.City.ToLower().Contains(search))))
+                    .Select(h => h.Id);
+
+                // Status.ToString() can't be translated to SQL, so the matching statuses are found here.
+                var matchingStatuses = StatusNames
+                    .Where(x => x.Value.Any(name => name.Contains(search)))
+                    .Select(x => x.Key)
+                    .ToList();
+
+                ordersQuery = ordersQuery.Where(o =>
+                    matchingStatuses.Contains(o.Status) || matchingHotels.Contains(o.HotelId));
+            }
 
             var query = from o in ordersQuery
-                        join h in context.Hotels.Include(h => h.Address) on o.HotelId equals h.Id
+                        join h in context.Hotels.Include(h => h.Address).Include(h => h.Services) on o.HotelId equals h.Id
                         join r in context.Rooms on new { o.HotelId, Number = o.RoomNumber } equals new { r.HotelId, r.Number }
                         select new { Order = o, Hotel = h, Room = r };
 
@@ -144,6 +162,7 @@ namespace Infrastructure.Data.Repositories
         public async Task<Order> GetById(int orderId, CancellationToken token = default)
         {
             var order = await context.Orders
+                .Include(o => o.Extras)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(o => o.Id == orderId, token);
 

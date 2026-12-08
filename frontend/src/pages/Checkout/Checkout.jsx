@@ -21,19 +21,26 @@ import {
   Skeleton,
   Stack,
   Switch,
+  Tag,
+  TagLabel,
+  TagLeftIcon,
   Text,
+  Tooltip,
   useToast,
+  Wrap,
+  WrapItem,
 } from "@chakra-ui/react";
-import { FaArrowLeft, FaCalendarAlt, FaCocktail, FaLock, FaUtensils } from "react-icons/fa";
+import { FaArrowLeft, FaCalendarAlt, FaCheck, FaLock } from "react-icons/fa";
 import { getCurrentUser, isAuthorized } from "../../services/auth";
 import { getClientToken, postOrder } from "../../services/orders";
+import { fetchHotel } from "../../services/hotels";
+import { formatServicePrice, serviceInfo, servicePriceForStay } from "../../constants/hotelServices";
 
 // Core.Enums.ErrorStatuses.UnhandledError: returned when the payment outcome is unknown.
 const UNKNOWN_PAYMENT_OUTCOME = 4;
 
-// Must match CreateOrderCommandHandler: price * nights * (1.05 + 0.03 per extra).
+// Must match CreateOrderCommandHandler: price * nights * 1.05 plus the paid extras (the fee is not taken from them).
 const SERVICE_FEE = 0.05;
-const EXTRA_FEE = 0.03;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -54,7 +61,7 @@ function Section({ step, title, children }) {
   );
 }
 
-function ExtraOption({ icon, title, price, isChecked, onChange }) {
+function ExtraOption({ icon, title, price, total, description, isChecked, onChange }) {
   return (
     <Flex
       as="label"
@@ -75,8 +82,14 @@ function ExtraOption({ icon, title, price, isChecked, onChange }) {
       <Box flex="1">
         <Text fontWeight="semibold">{title}</Text>
         <Text fontSize="sm" color="gray.500">
-          +${price.toFixed(2)} (3%)
+          {price}
+          {total ? ` · ${total}` : ""}
         </Text>
+        {description && (
+          <Text fontSize="xs" color="gray.400" mt={0.5}>
+            {description}
+          </Text>
+        )}
       </Box>
       <Switch isChecked={isChecked} onChange={(e) => onChange(e.target.checked)} />
     </Flex>
@@ -107,7 +120,9 @@ function Checkout() {
     email: currentUser?.email || "",
     phone: currentUser?.phoneNumber || "",
   });
-  const [extras, setExtras] = useState({ meals: false, minibar: false });
+  // Facilities of the hotel: null while loading. The free ones are shown as included, the paid ones can be added.
+  const [services, setServices] = useState(null);
+  const [chosen, setChosen] = useState([]);
   const [touched, setTouched] = useState({});
 
   const [clientToken, setClientToken] = useState("");
@@ -120,16 +135,34 @@ function Checkout() {
     if (!hotelId || !roomNumber || !checkIn || !checkOut) navigate("/", { replace: true });
   }, [hotelId, roomNumber, checkIn, checkOut, navigate]);
 
+  useEffect(() => {
+    if (!hotelId) return;
+    let cancelled = false;
+    fetchHotel(hotelId).then((hotel) => {
+      if (!cancelled) setServices(hotel?.services ?? []);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [hotelId]);
+
+  const included = (services ?? []).filter((s) => !(Number(s.price) > 0));
+  const paid = (services ?? []).filter((s) => Number(s.price) > 0);
+
   // Price breakdown (same formula as the backend).
   const price = useMemo(() => {
     const diff = Math.ceil((new Date(checkOut) - new Date(checkIn)) / 86400000);
     const nights = diff > 0 ? diff : 1;
     const nightsTotal = basePrice * nights;
-    const meals = extras.meals ? nightsTotal * EXTRA_FEE : 0;
-    const minibar = extras.minibar ? nightsTotal * EXTRA_FEE : 0;
     const fee = nightsTotal * SERVICE_FEE;
-    return { nights, nightsTotal, meals, minibar, fee, total: nightsTotal + meals + minibar + fee, perExtra: nightsTotal * EXTRA_FEE };
-  }, [checkIn, checkOut, basePrice, extras]);
+    const extras = (services ?? [])
+      .filter((s) => chosen.includes(s.type) && Number(s.price) > 0)
+      .map((s) => ({ type: s.type, amount: servicePriceForStay(s.type, s.price, nights) }));
+    const extrasTotal = extras.reduce((sum, e) => sum + e.amount, 0);
+    return { nights, nightsTotal, fee, extras, total: nightsTotal + fee + extrasTotal };
+  }, [checkIn, checkOut, basePrice, services, chosen]);
+
+  const toggleExtra = (type, on) => setChosen((c) => (on ? [...c, type] : c.filter((t) => t !== type)));
 
   // Braintree Drop-in.
   useEffect(() => {
@@ -208,8 +241,7 @@ function Checkout() {
         FirstName: guest.firstName,
         LastName: guest.lastName,
         Number: guest.phone,
-        MinibarIncluded: extras.minibar,
-        MealsIncluded: extras.meals,
+        Extras: price.extras.map((e) => e.type),
         CheckIn: checkIn,
         CheckOut: checkOut,
         CreatedAt: new Date().toISOString(),
@@ -286,23 +318,70 @@ function Checkout() {
             </SimpleGrid>
           </Section>
 
-          <Section step={2} title="Extras">
-            <Stack spacing={3}>
-              <ExtraOption
-                icon={FaUtensils}
-                title="Meals included"
-                price={price.perExtra}
-                isChecked={extras.meals}
-                onChange={(v) => setExtras((x) => ({ ...x, meals: v }))}
-              />
-              <ExtraOption
-                icon={FaCocktail}
-                title="Minibar included"
-                price={price.perExtra}
-                isChecked={extras.minibar}
-                onChange={(v) => setExtras((x) => ({ ...x, minibar: v }))}
-              />
-            </Stack>
+          <Section step={2} title="Facilities and extras">
+            {services === null ? (
+              <Stack spacing={3}>
+                <Skeleton h="28px" w="70%" borderRadius="md" />
+                <Skeleton h="72px" borderRadius="xl" />
+              </Stack>
+            ) : services.length === 0 ? (
+              <Text color="gray.500" fontSize="sm">
+                The hotel has not listed its facilities yet.
+              </Text>
+            ) : (
+              <Stack spacing={5}>
+                {included.length > 0 && (
+                  <Box>
+                    <HStack spacing={2} mb={2}>
+                      <Icon as={FaCheck} color="green.500" />
+                      <Text fontWeight="semibold" fontSize="sm">
+                        Included in the price
+                      </Text>
+                    </HStack>
+                    <Wrap spacing={2}>
+                      {included.map(({ type, description }) => {
+                        const { label, icon } = serviceInfo(type);
+                        return (
+                          <WrapItem key={type}>
+                            <Tooltip label={description} isDisabled={!description} hasArrow>
+                              <Tag size="md" variant="subtle" colorScheme="green" borderRadius="full">
+                                <TagLeftIcon as={icon} />
+                                <TagLabel>{label}</TagLabel>
+                              </Tag>
+                            </Tooltip>
+                          </WrapItem>
+                        );
+                      })}
+                    </Wrap>
+                  </Box>
+                )}
+                {paid.length > 0 && (
+                  <Box>
+                    <Text fontWeight="semibold" fontSize="sm" mb={2}>
+                      Add to your stay
+                    </Text>
+                    <Stack spacing={3}>
+                      {paid.map(({ type, price: servicePrice, description }) => {
+                        const { label, icon } = serviceInfo(type);
+                        const forStay = servicePriceForStay(type, servicePrice, price.nights);
+                        return (
+                          <ExtraOption
+                            key={type}
+                            icon={icon}
+                            title={label}
+                            price={formatServicePrice(servicePrice, type)}
+                            total={forStay !== Number(servicePrice) ? `$${forStay.toFixed(2)} for your stay` : ""}
+                            description={description}
+                            isChecked={chosen.includes(type)}
+                            onChange={(on) => toggleExtra(type, on)}
+                          />
+                        );
+                      })}
+                    </Stack>
+                  </Box>
+                )}
+              </Stack>
+            )}
           </Section>
 
           <Section step={3} title="Payment">
@@ -354,22 +433,21 @@ function Checkout() {
                 </Text>
                 <Text>${price.nightsTotal.toFixed(2)}</Text>
               </Flex>
-              {extras.meals && (
-                <Flex justify="space-between">
-                  <Text color="gray.600">Meals</Text>
-                  <Text>${price.meals.toFixed(2)}</Text>
-                </Flex>
-              )}
-              {extras.minibar && (
-                <Flex justify="space-between">
-                  <Text color="gray.600">Minibar</Text>
-                  <Text>${price.minibar.toFixed(2)}</Text>
-                </Flex>
-              )}
               <Flex justify="space-between">
                 <Text color="gray.600">Service fee (5%)</Text>
                 <Text>${price.fee.toFixed(2)}</Text>
               </Flex>
+              {price.extras.map(({ type, amount }) => (
+                <Flex key={type} justify="space-between">
+                  <Text color="gray.600">{serviceInfo(type).label}</Text>
+                  <Text>${amount.toFixed(2)}</Text>
+                </Flex>
+              ))}
+              {included.length > 0 && (
+                <Text fontSize="xs" color="green.600">
+                  Included: {included.map(({ type }) => serviceInfo(type).label).join(", ")}
+                </Text>
+              )}
               <Divider />
               <Flex justify="space-between" fontWeight="bold" fontSize="lg">
                 <Text>Total</Text>

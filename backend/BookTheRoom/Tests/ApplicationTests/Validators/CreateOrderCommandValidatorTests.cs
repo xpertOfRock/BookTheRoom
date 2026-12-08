@@ -1,6 +1,7 @@
 using Application.UseCases.Commands.Order;
 using Application.UseCases.Validators.Order;
 using Core.Contracts;
+using Core.Enums;
 
 namespace Tests.ApplicationTests.Validators
 {
@@ -20,8 +21,6 @@ namespace Tests.ApplicationTests.Validators
                     Number: "+380000000000",
                     FirstName: "John",
                     LastName: "Doe",
-                    MinibarIncluded: false,
-                    MealsIncluded: false,
                     CheckIn: DateTimeOffset.UtcNow.AddDays(1),
                     CheckOut: DateTimeOffset.UtcNow.AddDays(4)));
 
@@ -39,7 +38,7 @@ namespace Tests.ApplicationTests.Validators
         {
             var cmd = new CreateOrderCommand(1, 101, "user-001",
                 new CreateOrderRequest("nonce", "a@b.com", phone!,
-                    "John", "Doe", false, false,
+                    "John", "Doe",
                     DateTimeOffset.UtcNow.AddDays(1), DateTimeOffset.UtcNow.AddDays(2)));
 
             var result = _validator.Validate(cmd);
@@ -54,7 +53,7 @@ namespace Tests.ApplicationTests.Validators
         {
             var cmd = new CreateOrderCommand(1, 101, "user-001",
                 new CreateOrderRequest("nonce", email, "+380000000000",
-                    "John", "Doe", false, false,
+                    "John", "Doe",
                     DateTimeOffset.UtcNow.AddDays(1), DateTimeOffset.UtcNow.AddDays(2)));
 
             var result = _validator.Validate(cmd);
@@ -69,7 +68,7 @@ namespace Tests.ApplicationTests.Validators
         {
             var cmd = new CreateOrderCommand(1, 101, "user-001",
                 new CreateOrderRequest("nonce", "a@b.com", "+380000000000",
-                    firstName!, "Doe", false, false,
+                    firstName!, "Doe",
                     DateTimeOffset.UtcNow.AddDays(1), DateTimeOffset.UtcNow.AddDays(2)));
 
             var result = _validator.Validate(cmd);
@@ -84,7 +83,7 @@ namespace Tests.ApplicationTests.Validators
         {
             var cmd = new CreateOrderCommand(1, 101, "user-001",
                 new CreateOrderRequest(nonce!, "a@b.com", "+380000000000",
-                    "John", "Doe", false, false,
+                    "John", "Doe",
                     DateTimeOffset.UtcNow.AddDays(1), DateTimeOffset.UtcNow.AddDays(2)));
 
             var result = _validator.Validate(cmd);
@@ -98,7 +97,7 @@ namespace Tests.ApplicationTests.Validators
             // Guests can book without an account: the controller passes userId = null.
             var cmd = new CreateOrderCommand(1, 101, null,
                 new CreateOrderRequest("nonce", "a@b.com", "+380000000000",
-                    "John", "Doe", false, false,
+                    "John", "Doe",
                     DateTimeOffset.UtcNow.AddDays(1), DateTimeOffset.UtcNow.AddDays(2)));
 
             var result = _validator.Validate(cmd);
@@ -111,7 +110,7 @@ namespace Tests.ApplicationTests.Validators
         {
             var cmd = new CreateOrderCommand(0, 101, "user-001",
                 new CreateOrderRequest("nonce", "a@b.com", "+380000000000",
-                    "John", "Doe", false, false,
+                    "John", "Doe",
                     DateTimeOffset.UtcNow.AddDays(1), DateTimeOffset.UtcNow.AddDays(2)));
 
             var result = _validator.Validate(cmd);
@@ -127,7 +126,7 @@ namespace Tests.ApplicationTests.Validators
             var checkIn = DateTimeOffset.UtcNow.AddDays(3);
             var cmd = new CreateOrderCommand(1, 101, "user-001",
                 new CreateOrderRequest("nonce", "a@b.com", "+380000000000",
-                    "John", "Doe", false, false, checkIn, checkIn.AddDays(nights)));
+                    "John", "Doe", checkIn, checkIn.AddDays(nights)));
 
             var result = _validator.Validate(cmd);
 
@@ -140,13 +139,43 @@ namespace Tests.ApplicationTests.Validators
         {
             var cmd = new CreateOrderCommand(1, 101, "user-001",
                 new CreateOrderRequest("nonce", "a@b.com", "+380000000000",
-                    "John", "Doe", false, false,
+                    "John", "Doe",
                     DateTimeOffset.UtcNow.AddDays(-2), DateTimeOffset.UtcNow.AddDays(1)));
 
             var result = _validator.Validate(cmd);
 
             Assert.False(result.IsValid);
             Assert.Contains(result.Errors, e => e.PropertyName == "Request.CheckIn");
+        }
+
+        [Fact]
+        public void Validate_WhenAnExtraIsChosenTwice_Fails()
+        {
+            var cmd = ValidCommand();
+            cmd.Request = cmd.Request with { Extras = [HotelService.Breakfast, HotelService.Breakfast] };
+
+            var result = _validator.Validate(cmd);
+
+            Assert.False(result.IsValid);
+            Assert.Contains(result.Errors, e => e.PropertyName == "Request.Extras");
+        }
+
+        [Fact]
+        public void Validate_WhenAnExtraIsUnknown_Fails()
+        {
+            var cmd = ValidCommand();
+            cmd.Request = cmd.Request with { Extras = [(HotelService)999] };
+
+            Assert.False(_validator.Validate(cmd).IsValid);
+        }
+
+        [Fact]
+        public void Validate_WithExtras_Passes()
+        {
+            var cmd = ValidCommand();
+            cmd.Request = cmd.Request with { Extras = [HotelService.Breakfast, HotelService.Parking] };
+
+            Assert.True(_validator.Validate(cmd).IsValid);
         }
     }
 }

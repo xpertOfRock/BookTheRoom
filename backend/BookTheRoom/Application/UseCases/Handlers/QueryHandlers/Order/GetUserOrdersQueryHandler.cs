@@ -27,8 +27,12 @@ namespace Application.UseCases.Handlers.QueryHandlers.Order
                     HotelName: hotel.Name,
                     RoomNumber: room.Number,
                     OverallPrice: order.OverallPrice,
-                    MinibarIncluded: order.MinibarIncluded,
-                    MealsIncluded: order.MealsIncluded,
+                    Extras: order.Extras,
+                    Included: (hotel.Services ?? [])
+                        .Where(s => s.Price == 0 && order.Extras.All(e => e.Type != s.Type))
+                        .Select(s => s.Type)
+                        .OrderBy(t => t)
+                        .ToList(),
                     CheckIn: order.CheckIn.ToUniversalTime(),
                     CheckOut: order.CheckOut,
                     Address: address,

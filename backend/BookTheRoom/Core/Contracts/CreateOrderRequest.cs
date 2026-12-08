@@ -1,4 +1,6 @@
-﻿namespace Core.Contracts
+﻿using Core.Enums;
+
+namespace Core.Contracts
 {
     public record CreateOrderRequest
     (
@@ -7,9 +9,9 @@
         string Number,
         string FirstName,
         string LastName,
-        bool MinibarIncluded,
-        bool MealsIncluded,        
         DateTimeOffset CheckIn,
-        DateTimeOffset CheckOut
+        DateTimeOffset CheckOut,
+        // Paid facilities of the hotel to add, e.g. ["Breakfast", "Parking"]. The price comes from the hotel, not from the client.
+        IReadOnlyList<HotelService>? Extras = null
     );
 }

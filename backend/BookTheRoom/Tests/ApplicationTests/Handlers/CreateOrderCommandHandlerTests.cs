@@ -95,8 +95,6 @@ namespace Tests.ApplicationTests.Handlers
                     Number: "+380000000000",
                     FirstName: "John",
                     LastName: "Doe",
-                    MinibarIncluded: false,
-                    MealsIncluded: false,
                     CheckIn: now.AddDays(1),
                     CheckOut: now.AddDays(1 + days)));
         }
@@ -360,29 +358,82 @@ namespace Tests.ApplicationTests.Handlers
             Assert.Equal(315m, captured!.OverallPrice);
         }
 
-        [Fact]
-        public async Task Handle_WhenMealsAndMinibarIncluded_IncreasesPrice()
+        private static readonly Hotel HotelWithServices = new Hotel
         {
-            SetupHotelAndRoom();
+            Id = 1,
+            Name = "Hotel With Services",
+            Description = "desc",
+            Rating = 4,
+            Address = new Address("Ukraine", "Kyiv Oblast", "Kyiv", "Main St 1", "01001"),
+            Images = new List<string>(),
+            Comments = new List<Comment>(),
+            Services =
+            [
+                new Service { Type = HotelService.FreeWifi, Price = 0 },
+                new Service { Type = HotelService.Breakfast, Price = 20 },
+                new Service { Type = HotelService.AirportShuttle, Price = 40 },
+            ]
+        };
 
+        private Func<Core.Entities.Order?> CaptureOrder()
+        {
             Core.Entities.Order? captured = null;
             _orders.Setup(o => o.Add(It.IsAny<Core.Entities.Order>(), It.IsAny<CancellationToken>()))
                    .Callback<Core.Entities.Order, CancellationToken>((o, _) => captured = o)
                    .ReturnsAsync(new Success("ok"));
+            return () => captured;
+        }
+
+        private static CreateOrderCommand WithExtras(params HotelService[] extras)
+        {
+            var command = BuildCommand(days: 3);
+            command.Request = command.Request with { Extras = extras };
+            return command;
+        }
+
+        [Fact]
+        public async Task Handle_WithPaidExtras_ChargesPerNightAndShuttleOnce()
+        {
+            _hotels.Setup(r => r.GetById(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(HotelWithServices);
+            _rooms.Setup(r => r.GetById(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(SampleRoom);
+            var order = CaptureOrder();
             SetupPaymentSuccess();
 
-            var baseTime = DateTimeOffset.UtcNow;
-            var command = new CreateOrderCommand(1, 101, "user-001",
-                new CreateOrderRequest("nonce", "a@b.com", "+1", "A", "B",
-                    MinibarIncluded: true, MealsIncluded: true,
-                    CheckIn: baseTime.AddDays(1),
-                    CheckOut: baseTime.AddDays(4)));
+            await _handler.Handle(WithExtras(HotelService.Breakfast, HotelService.AirportShuttle), CancellationToken.None);
 
-            await _handler.Handle(command, CancellationToken.None);
+            // Room: 3 * 100 * 1.05 = 315; breakfast: 3 * 20 = 60; shuttle: 40 once.
+            Assert.Equal(415m, order()!.OverallPrice);
+            Assert.Equal([(HotelService.Breakfast, 60m), (HotelService.AirportShuttle, 40m)],
+                order()!.Extras.Select(e => (e.Type, e.Price)));
+        }
 
-            // 3 days * 100 * (1.05 + 0.03 + 0.03) = 333
-            Assert.NotNull(captured);
-            Assert.Equal(333m, captured!.OverallPrice);
+        [Fact]
+        public async Task Handle_WithAnIncludedFacility_DoesNotChargeOrStoreIt()
+        {
+            _hotels.Setup(r => r.GetById(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(HotelWithServices);
+            _rooms.Setup(r => r.GetById(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(SampleRoom);
+            var order = CaptureOrder();
+            SetupPaymentSuccess();
+
+            await _handler.Handle(WithExtras(HotelService.FreeWifi), CancellationToken.None);
+
+            Assert.Equal(315m, order()!.OverallPrice);
+            Assert.Empty(order()!.Extras);
+        }
+
+        [Fact]
+        public async Task Handle_WhenTheHotelDoesNotOfferAnExtra_FailsWithoutBookingOrCharging()
+        {
+            _hotels.Setup(r => r.GetById(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(HotelWithServices);
+            _rooms.Setup(r => r.GetById(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(SampleRoom);
+
+            var result = await _handler.Handle(WithExtras(HotelService.Spa), CancellationToken.None);
+
+            Assert.False(result.IsSuccess);
+            Assert.Contains("Spa", Assert.IsType<Fail>(result).Message);
+            _orders.Verify(o => o.Add(It.IsAny<Core.Entities.Order>(), It.IsAny<CancellationToken>()), Times.Never);
+            _unitOfWork.Verify(u => u.RollbackAsync(), Times.Once);
+            _transactionGateway.Verify(t => t.SaleAsync(It.IsAny<TransactionRequest>()), Times.Never);
         }
     }
 }

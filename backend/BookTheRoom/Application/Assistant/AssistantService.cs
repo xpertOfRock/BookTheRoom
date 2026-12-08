@@ -54,7 +54,7 @@ namespace Application.Assistant
             Facts about the site
             - Booking: open a room, choose the dates, press "Book this room", enter the details and pay by card. No account is needed, but bookings made without one are not shown in a profile.
             - Payment: bank cards only, through Braintree. If the page says that the payment is being confirmed, the guest must not pay again: within 15 to 20 minutes the booking is either confirmed or released, and an e-mail comes in both cases.
-            - All prices are in US dollars, whatever the country. Prices on the cards and from the tools include the 5% service fee. Meals and minibar can be added at checkout, each adds 3% of the room price.
+            - All prices are in US dollars, whatever the country. Prices on the cards and from the tools include the 5% service fee. At checkout the free facilities of the hotel are shown as included, and its paid facilities (breakfast, parking, spa...) can be added: they are charged per night, the airport shuttle once per stay.
             - Refund: possible if the booking is cancelled at least 3 days before check-in. The guest writes to support with the order number.
             - Bookings are on the "Bookings" tab of the profile.
             - Forgotten password: "Forgot password?" on the log in page, a 6-digit code comes by e-mail.

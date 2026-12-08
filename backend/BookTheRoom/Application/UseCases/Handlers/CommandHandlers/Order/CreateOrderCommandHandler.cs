@@ -107,12 +107,16 @@ namespace Application.UseCases.Handlers.CommandHandlers.Order
                 var duration = command.Request.CheckOut.Subtract(command.Request.CheckIn);
                 int days = (int)Math.Ceiling(duration.TotalDays);
 
-                decimal multiplier = COEF;
+                var (extras, missing) = ChooseExtras(hotel, command.Request.Extras, days);
 
-                if (command.Request.MealsIncluded) multiplier += 0.03m;
-                if (command.Request.MinibarIncluded) multiplier += 0.03m;
+                if (missing is not null)
+                {
+                    await unitOfWork.RollbackAsync();
+                    return Reservation.Failed(new Fail($"The hotel does not offer {missing}.", ErrorStatuses.ValidationError));
+                }
 
-                var overallPrice = days * room.Price * multiplier;
+                // The service fee is taken from the room price only; the extras cost what the hotel asks.
+                var overallPrice = days * room.Price * COEF + extras.Sum(e => e.Price);
 
                 var order = new Core.Entities.Order
                 {
@@ -127,8 +131,7 @@ namespace Application.UseCases.Handlers.CommandHandlers.Order
                     UserId = command.UserId,
                     HotelId = command.HotelId,
                     RoomNumber = command.Number,
-                    MealsIncluded = command.Request.MealsIncluded,
-                    MinibarIncluded = command.Request.MinibarIncluded,
+                    Extras = extras,
                     Status = OrderStatus.PendingPayment
                 };
 
@@ -162,6 +165,24 @@ namespace Application.UseCases.Handlers.CommandHandlers.Order
                 await unitOfWork.RollbackAsync();
                 throw new InvalidOperationException("An error occurred while processing the order.", ex);
             }
+        }
+
+        // The paid facilities the guest asked for, priced by the hotel. A facility that is included in the room price
+        // costs nothing and is not stored; one the hotel doesn't offer at all is returned as missing.
+        private static (List<OrderExtra> Extras, HotelService? Missing) ChooseExtras(Core.Entities.Hotel hotel, IReadOnlyList<HotelService>? requested, int nights)
+        {
+            var extras = new List<OrderExtra>();
+
+            foreach (var type in (requested ?? []).Distinct())
+            {
+                var service = hotel.Services?.FirstOrDefault(s => s.Type == type);
+
+                if (service is null) return ([], type);
+
+                if (service.Price > 0) extras.Add(new OrderExtra { Type = type, Price = service.PriceForStay(nights) });
+            }
+
+            return (extras, null);
         }
 
         // Releases the room after a payment that certainly did not go through. A DB error here must

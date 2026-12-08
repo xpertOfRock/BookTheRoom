@@ -48,8 +48,6 @@ namespace Tests.ControllersTests
             Number: "+380000000000",
             FirstName: "John",
             LastName: "Doe",
-            MinibarIncluded: false,
-            MealsIncluded: false,
             CheckIn: DateTimeOffset.UtcNow.AddDays(1),
             CheckOut: DateTimeOffset.UtcNow.AddDays(4));
 
@@ -139,7 +137,9 @@ namespace Tests.ControllersTests
         {
             var orders = new List<UserOrdersDTO>
             {
-                new UserOrdersDTO(1, "Grand Hotel", 101, 315m, false, false,
+                new UserOrdersDTO(1, "Grand Hotel", 101, 375m,
+                    [new Core.Entities.OrderExtra { Type = HotelService.Breakfast, Price = 60m }],
+                    [HotelService.FreeWifi],
                     DateTimeOffset.UtcNow.AddDays(1), DateTimeOffset.UtcNow.AddDays(4),
                     "Kyiv, Ukraine", OrderStatus.Awaiting)
             };
@@ -152,7 +152,8 @@ namespace Tests.ControllersTests
                 new GetOrdersRequest(null, null, null));
 
             var ok = Assert.IsType<OkObjectResult>(result);
-            Assert.NotNull(ok.Value);
+            var response = Assert.IsType<Api.Contracts.Order.GetUserOrdersResponse>(ok.Value);
+            Assert.Equal(new Api.DTOs.OrderExtraDTO("Breakfast", 60m), Assert.Single(Assert.Single(response.Orders).Extras));
         }
 
         [Fact]

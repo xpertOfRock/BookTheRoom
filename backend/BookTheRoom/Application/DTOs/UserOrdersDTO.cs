@@ -6,8 +6,9 @@
         string HotelName,
         int RoomNumber,
         decimal OverallPrice,
-        bool MinibarIncluded,
-        bool MealsIncluded,
+        IReadOnlyList<OrderExtra> Extras,
+        // Facilities of the hotel that are included in the room price (as the hotel lists them now).
+        IReadOnlyList<HotelService> Included,
         DateTimeOffset CheckIn,
         DateTimeOffset CheckOut,
         string Address,

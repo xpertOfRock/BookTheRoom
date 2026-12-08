@@ -11,11 +11,13 @@ import {
   TagLeftIcon,
   Text,
   Tooltip,
+  useBreakpointValue,
 } from "@chakra-ui/react";
-import { FaBed, FaCalendarAlt, FaCocktail, FaHotel, FaMapMarkerAlt, FaUtensils } from "react-icons/fa";
+import { FaBed, FaCalendarAlt, FaHotel, FaMapMarkerAlt } from "react-icons/fa";
 import EmptyState from "../ui/EmptyState";
 import { ProfilePager, ProfileToolbar } from "./ProfileListControls";
 import { getOrderStatus } from "../../constants/orderStatuses";
+import { serviceInfo } from "../../constants/hotelServices";
 
 const SORT_OPTIONS = [
   { value: "date", label: "Booking date" },
@@ -25,6 +27,68 @@ const SORT_OPTIONS = [
 
 const nightsBetween = (checkIn, checkOut) =>
   Math.max(1, Math.round((new Date(checkOut) - new Date(checkIn)) / 86400000));
+
+// Everything the booking includes: the paid extras first, then the facilities included in the room price.
+// Only the first few are shown as tags; the rest are folded into "+n" with a tooltip that lists them.
+function OrderOptions({ extras = [], included = [] }) {
+  const maxVisible = useBreakpointValue({ base: 2, md: 4 }) ?? 4;
+
+  const options = [
+    ...extras.map(({ type, price }) => ({ type, paid: true, note: `$${Number(price).toFixed(2)} for the stay` })),
+    ...included.map((type) => ({ type, paid: false, note: "Included in the price" })),
+  ];
+  // Folding a single tag into "+1" would save no space.
+  const visible = options.length > maxVisible ? options.slice(0, maxVisible - 1) : options;
+  const hidden = options.slice(visible.length);
+
+  const tag = ({ type, paid }) => {
+    const { label, icon } = serviceInfo(type);
+    return (
+      <Tag size="sm" variant="subtle" colorScheme={paid ? "purple" : "green"}>
+        <TagLeftIcon as={icon} />
+        <TagLabel>{label}</TagLabel>
+      </Tag>
+    );
+  };
+
+  return (
+    <>
+      {visible.map((option) => (
+        <Tooltip key={option.type} label={option.note} hasArrow>
+          {tag(option)}
+        </Tooltip>
+      ))}
+      {hidden.length > 0 && (
+        <Tooltip
+          hasArrow
+          label={
+            <Stack spacing={0.5} py={1} fontSize="xs">
+              {hidden.filter((o) => o.paid).map(({ type, note }) => (
+                <Text key={type}>
+                  {serviceInfo(type).label} — {note}
+                </Text>
+              ))}
+              {hidden.some((o) => !o.paid) && (
+                <>
+                  <Text fontWeight="bold" mt={hidden.some((o) => o.paid) ? 1.5 : 0}>
+                    Included in the price
+                  </Text>
+                  {hidden.filter((o) => !o.paid).map(({ type }) => (
+                    <Text key={type}>{serviceInfo(type).label}</Text>
+                  ))}
+                </>
+              )}
+            </Stack>
+          }
+        >
+          <Tag size="sm" variant="outline" colorScheme="gray" cursor="default" tabIndex={0} aria-label={`${hidden.length} more options`}>
+            +{hidden.length}
+          </Tag>
+        </Tooltip>
+      )}
+    </>
+  );
+}
 
 function OrderCard({ order, formatDate }) {
   const status = getOrderStatus(order.status);
@@ -80,23 +144,12 @@ function OrderCard({ order, formatDate }) {
       </Flex>
 
       <Flex mt={4} justify="space-between" align="center" gap={3} wrap="wrap">
-        <HStack spacing={2}>
-          {order.mealsIncluded && (
-            <Tag size="sm" variant="subtle" colorScheme="green">
-              <TagLeftIcon as={FaUtensils} />
-              <TagLabel>Meals</TagLabel>
-            </Tag>
-          )}
-          {order.minibarIncluded && (
-            <Tag size="sm" variant="subtle" colorScheme="purple">
-              <TagLeftIcon as={FaCocktail} />
-              <TagLabel>Minibar</TagLabel>
-            </Tag>
-          )}
+        <Flex gap={2} wrap="wrap" align="center">
+          <OrderOptions extras={order.extras ?? []} included={order.included ?? []} />
           <Text fontSize="xs" color="gray.400">
             Order #{order.orderId}
           </Text>
-        </HStack>
+        </Flex>
         <Text fontWeight="bold" fontSize="lg" color="brand.700">
           ${Number(order.overallPrice).toFixed(2)}
         </Text>

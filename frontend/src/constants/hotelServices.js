@@ -38,4 +38,12 @@ export const HOTEL_SERVICE_TYPES = Object.keys(HOTEL_SERVICES);
 // An unknown type (a newer backend) is still shown, just without a nice label.
 export const serviceInfo = (type) => HOTEL_SERVICES[type] ?? { label: type, icon: FaConciergeBell };
 
-export const formatServicePrice = (price) => (Number(price) > 0 ? `+$${Number(price)}` : "Included");
+// Must match Service.PriceForStay on the backend: a paid facility is charged per night, the airport shuttle once per stay.
+export const chargedOncePerStay = (type) => type === "AirportShuttle";
+
+export const servicePriceForStay = (type, price, nights) => Number(price) * (chargedOncePerStay(type) ? 1 : nights);
+
+export const priceUnit = (type) => (chargedOncePerStay(type) ? "stay" : "night");
+
+export const formatServicePrice = (price, type) =>
+  Number(price) > 0 ? `+$${Number(price)} / ${priceUnit(type)}` : "Included";

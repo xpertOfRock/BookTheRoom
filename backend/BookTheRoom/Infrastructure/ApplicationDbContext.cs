@@ -15,6 +15,7 @@ namespace Infrastructure
         public DbSet<Hotel> Hotels { get; set; }
         public DbSet<Room> Rooms { get; set; }
         public DbSet<Order> Orders { get; set; }
+        public DbSet<OrderExtra> OrderExtras { get; set; }
         public DbSet<Comment> Comments { get; set; }
         public DbSet<Apartment> Apartments { get; set; }
         public DbSet<Service> Services { get; set; }
@@ -35,6 +36,7 @@ namespace Infrastructure
             modelBuilder.ApplyConfiguration(new CommentConfiguration());
             modelBuilder.ApplyConfiguration(new HotelConfiguration());
             modelBuilder.ApplyConfiguration(new OrderConfiguration());
+            modelBuilder.ApplyConfiguration(new OrderExtraConfiguration());
             modelBuilder.ApplyConfiguration(new DiscrepancyConfiguration());
             modelBuilder.ApplyConfiguration(new PartnerStatusConfiguration());
             modelBuilder.ApplyConfiguration(new DiscrepancyAnalysisConfiguration());

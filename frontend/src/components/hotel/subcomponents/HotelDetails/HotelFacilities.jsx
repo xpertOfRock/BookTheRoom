@@ -20,7 +20,7 @@ function HotelFacilities({ services = [] }) {
                   <Text fontSize="sm" noOfLines={1}>{label}</Text>
                 </HStack>
                 <Text fontSize="xs" color={paid ? "gray.600" : "green.600"} fontWeight="semibold" flexShrink={0}>
-                  {formatServicePrice(price)}
+                  {formatServicePrice(price, type)}
                 </Text>
               </HStack>
             </Tooltip>

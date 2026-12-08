@@ -365,5 +365,95 @@ namespace Tests.IntegrationTests
             var ours = result.Where(o => o.HotelId == hotel.Id).Select(o => o.Id).ToList();
             Assert.Equal(new[] { staleId }, ours);
         }
+
+        [Fact]
+        public async Task Extras_AreSavedWithTheOrder_AndReturnedByGetByIdAndUserOrders()
+        {
+            var (hotel, room) = await SeedHotelAndRoomAsync();
+            var userId = $"user-{Guid.NewGuid():N}";
+            var checkIn = DateTime.UtcNow.Date.AddDays(40);
+            var order = BuildOrder(hotel.Id, room.Number, checkIn, checkIn.AddDays(2));
+            order.UserId = userId;
+            order.Extras = [new OrderExtra { Type = HotelService.Breakfast, Price = 40m }, new OrderExtra { Type = HotelService.Parking, Price = 30m }];
+
+            await using (var ctx = _fixture.CreateContext())
+            {
+                Assert.True((await new OrderRepository(ctx).Add(order, CancellationToken.None)).IsSuccess);
+                await ctx.SaveChangesAsync();
+            }
+
+            await using var readCtx = _fixture.CreateContext();
+            var repo = new OrderRepository(readCtx);
+
+            var byId = await repo.GetById(order.Id);
+            Assert.Equal([HotelService.Breakfast, HotelService.Parking], byId.Extras.Select(e => e.Type).OrderBy(t => t.ToString()));
+
+            var userOrders = await repo.GetAllUserOrders(userId, new GetOrdersRequest(null, null, null));
+            var listed = Assert.Single(userOrders).Key;
+            Assert.Equal(70m, listed.Extras.Sum(e => e.Price));
+        }
+
+        [Fact]
+        public async Task Extras_SameTypeTwiceInOneOrder_IsRejectedByTheDatabase()
+        {
+            var (hotel, room) = await SeedHotelAndRoomAsync();
+            var checkIn = DateTime.UtcNow.Date.AddDays(50);
+            var order = BuildOrder(hotel.Id, room.Number, checkIn, checkIn.AddDays(1));
+            order.Extras = [new OrderExtra { Type = HotelService.Spa, Price = 10m }, new OrderExtra { Type = HotelService.Spa, Price = 10m }];
+
+            await using var ctx = _fixture.CreateContext();
+            ctx.Orders.Add(order);
+
+            await Assert.ThrowsAsync<DbUpdateException>(() => ctx.SaveChangesAsync());
+        }
+
+        [Fact]
+        public async Task GetAllUserOrders_LoadsTheFacilitiesOfTheHotel()
+        {
+            var (hotel, room) = await SeedHotelAndRoomAsync();
+            var userId = $"user-{Guid.NewGuid():N}";
+
+            await using (var ctx = _fixture.CreateContext())
+            {
+                ctx.Services.AddRange(
+                    new Service { HotelId = hotel.Id, Type = HotelService.FreeWifi, Price = 0 },
+                    new Service { HotelId = hotel.Id, Type = HotelService.Spa, Price = 25 });
+                var order = BuildOrder(hotel.Id, room.Number, DateTime.UtcNow.Date.AddDays(60), DateTime.UtcNow.Date.AddDays(61));
+                order.UserId = userId;
+                ctx.Orders.Add(order);
+                await ctx.SaveChangesAsync();
+            }
+
+            await using var readCtx = _fixture.CreateContext();
+            var (loadedHotel, _) = Assert.Single(await new OrderRepository(readCtx).GetAllUserOrders(userId, new GetOrdersRequest(null, null, null))).Value;
+
+            Assert.Equal([HotelService.FreeWifi, HotelService.Spa], loadedHotel.Services!.Select(s => s.Type).OrderBy(t => t));
+        }
+
+        [Theory]
+        [InlineData("lviv", 1)]          // city of the hotel, though no status contains it
+        [InlineData("TEST HOTEL", 1)]    // hotel name, any case
+        [InlineData("awaiting", 1)]      // status, as the enum names it
+        [InlineData("upcoming", 1)]      // status, as the profile shows it
+        [InlineData("cancelled", 0)]
+        [InlineData("no such thing", 0)]
+        public async Task GetAllUserOrders_SearchMatchesTheHotelOrTheStatus(string search, int expected)
+        {
+            var (hotel, room) = await SeedHotelAndRoomAsync();
+            var userId = $"user-{Guid.NewGuid():N}";
+
+            await using (var ctx = _fixture.CreateContext())
+            {
+                var order = BuildOrder(hotel.Id, room.Number, DateTime.UtcNow.Date.AddDays(70), DateTime.UtcNow.Date.AddDays(72));
+                order.UserId = userId;
+                ctx.Orders.Add(order);
+                await ctx.SaveChangesAsync();
+            }
+
+            await using var readCtx = _fixture.CreateContext();
+            var found = await new OrderRepository(readCtx).GetAllUserOrders(userId, new GetOrdersRequest(search, null, null));
+
+            Assert.Equal(expected, found.Count);
+        }
     }
 }

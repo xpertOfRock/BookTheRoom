@@ -11,8 +11,8 @@ namespace Core.Entities
         public string? Phone { get; set; } = null;
         public string FirstName {  get; set; }
         public string LastName { get; set; }
-        public bool MinibarIncluded { get; set; } = false;
-        public bool MealsIncluded { get; set; } = false;
+        // Paid facilities of the hotel chosen at checkout; the free ones are not stored.
+        public List<OrderExtra> Extras { get; set; } = [];
         public string? UserId { get; set; } = null;
         public int RoomNumber { get; set; }
         public int HotelId { get; set; }

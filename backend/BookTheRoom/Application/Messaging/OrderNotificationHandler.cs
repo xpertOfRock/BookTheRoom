@@ -34,6 +34,7 @@ namespace Application.Messaging
             $"Room No.: {order.RoomNumber}\n" +
             $"Check-in: {order.CheckIn:dd.MM.yyyy}\n" +
             $"Check-out: {order.CheckOut:dd.MM.yyyy}\n" +
+            (order.Extras.Count == 0 ? "" : $"Extras: {string.Join(", ", order.Extras.Select(e => $"{e.Type} ({Math.Round(e.Price, 2)})"))}\n") +
             $"Overall price: {Math.Round(order.OverallPrice, 2)}\n\n" +
             "Have a nice stay!");
 

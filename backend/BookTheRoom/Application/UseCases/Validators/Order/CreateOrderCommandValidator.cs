@@ -37,13 +37,13 @@ namespace Application.UseCases.Validators.Order
                 .NotEmpty()
                     .WithMessage("NonceString with encoded credit card and order data is required.");
 
-            RuleFor(x => x.Request.MealsIncluded)
-                 .NotNull()
-                    .WithMessage("MealsIncluded can be either TRUE or FALSE");
+            RuleForEach(x => x.Request.Extras)
+                .IsInEnum()
+                    .WithMessage("Unknown extra.");
 
-            RuleFor(x => x.Request.MinibarIncluded)
-                 .NotNull()
-                    .WithMessage("MinibarIncluded can be either TRUE or FALSE");
+            RuleFor(x => x.Request.Extras)
+                .Must(extras => extras is null || extras.Distinct().Count() == extras.Count)
+                    .WithMessage("Each extra can be chosen only once.");
 
             // UserId is intentionally not required: guests can book and pay without an account
             // (the endpoint is [AllowAnonymous] and Order.UserId is nullable).

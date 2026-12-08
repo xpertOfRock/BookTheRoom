@@ -1,5 +1,5 @@
 import { Box, Checkbox, HStack, Icon, Input, InputGroup, InputLeftAddon, SimpleGrid, Text } from "@chakra-ui/react";
-import { HOTEL_SERVICE_TYPES, serviceInfo } from "../../constants/hotelServices";
+import { HOTEL_SERVICE_TYPES, priceUnit, serviceInfo } from "../../constants/hotelServices";
 
 // Same limits as HotelServiceItemValidator on the backend.
 export const MAX_SERVICE_PRICE = 500;
@@ -53,7 +53,7 @@ function ServicesEditor({ value, onChange }) {
                     />
                   </InputGroup>
                   <Text fontSize="xs" color={error ? "red.500" : "gray.400"} mt={0.5}>
-                    {error ?? (Number(service.price) > 0 ? "Extra charge" : "Included")}
+                    {error ?? (Number(service.price) > 0 ? `Extra, per ${priceUnit(type)}` : "Included")}
                   </Text>
                 </Box>
                 <Input

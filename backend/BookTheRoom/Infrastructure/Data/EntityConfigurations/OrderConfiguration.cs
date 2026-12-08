@@ -47,6 +47,11 @@ namespace Infrastructure.Data.EntityConfigurations
 
             // One reservation of the channel can never become two orders.
             builder.HasIndex(o => o.ChannelReservationId).IsUnique();
+
+            builder.HasMany(o => o.Extras)
+                .WithOne()
+                .HasForeignKey(e => e.OrderId)
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

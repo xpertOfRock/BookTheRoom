@@ -13,5 +13,10 @@ namespace Core.Entities
         public decimal Price { get; set; }
         // Optional details, e.g. "Up to 2 pets, 15 USD per night".
         public string? Description { get; set; }
+
+        // A paid facility is charged for every night of the stay; the airport shuttle once per stay.
+        public static bool ChargedOncePerStay(HotelService type) => type == HotelService.AirportShuttle;
+
+        public decimal PriceForStay(int nights) => ChargedOncePerStay(Type) ? Price : Price * nights;
     }
 }

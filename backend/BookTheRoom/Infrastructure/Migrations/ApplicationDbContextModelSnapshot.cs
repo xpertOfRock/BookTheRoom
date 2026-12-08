@@ -452,12 +452,6 @@ namespace Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<bool>("MealsIncluded")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("MinibarIncluded")
-                        .HasColumnType("boolean");
-
                     b.Property<decimal>("OverallPrice")
                         .HasColumnType("decimal(18,2)");
 
@@ -488,6 +482,36 @@ namespace Infrastructure.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("Orders", (string)null);
+                });
+
+            modelBuilder.Entity("Core.Entities.OrderExtra", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Price")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId", "Type")
+                        .IsUnique();
+
+                    b.ToTable("OrderExtras", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_OrderExtras_Price", "\"Price\" >= 0");
+                        });
                 });
 
             modelBuilder.Entity("Core.Entities.PartnerStatus", b =>
@@ -996,6 +1020,15 @@ namespace Infrastructure.Migrations
                         .HasForeignKey("ApplicationUserId");
                 });
 
+            modelBuilder.Entity("Core.Entities.OrderExtra", b =>
+                {
+                    b.HasOne("Core.Entities.Order", null)
+                        .WithMany("Extras")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Core.Entities.Room", b =>
                 {
                     b.HasOne("Core.Entities.Hotel", null)
@@ -1084,6 +1117,11 @@ namespace Infrastructure.Migrations
                     b.Navigation("Rooms");
 
                     b.Navigation("Services");
+                });
+
+            modelBuilder.Entity("Core.Entities.Order", b =>
+                {
+                    b.Navigation("Extras");
                 });
 
             modelBuilder.Entity("Infrastructure.Identity.ApplicationUser", b =>
