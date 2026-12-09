@@ -34,5 +34,12 @@
     "noMatches": "No matches",
     "showLess": "Show less",
     "showAll": "Show all {{count}}"
+  },
+  "translation": {
+    "translating": "Translating…",
+    "translated": "Translated automatically",
+    "original": "Original text",
+    "showOriginal": "Show original",
+    "showTranslation": "Show translation"
   }
 }

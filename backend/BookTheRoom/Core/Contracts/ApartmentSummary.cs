@@ -1,4 +1,5 @@
-﻿using Core.ValueObjects;
+﻿using Core.Enums;
+using Core.ValueObjects;
 
 namespace Core.Contracts
 {
@@ -11,5 +12,6 @@ namespace Core.Contracts
         DateTime CreatedAt,
         string? Preview,
         // Null if nobody has rated the apartment yet.
-        double? UserScore);
+        double? UserScore,
+        IReadOnlyList<HotelService>? Amenities = null);
 }

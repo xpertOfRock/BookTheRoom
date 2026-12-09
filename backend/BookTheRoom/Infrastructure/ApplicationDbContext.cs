@@ -12,6 +12,8 @@ namespace Infrastructure
 
         public DbSet<Chat> Chats { get; set; }
         public DbSet<ChatMessage> Messages { get; set; }
+        public DbSet<ChatAttachment> ChatAttachments { get; set; }
+        public DbSet<ChatAttachmentContent> ChatAttachmentContents { get; set; }
         public DbSet<Hotel> Hotels { get; set; }
         public DbSet<Room> Rooms { get; set; }
         public DbSet<Order> Orders { get; set; }
@@ -33,6 +35,8 @@ namespace Infrastructure
             modelBuilder.ApplyConfiguration(new ApartmentConfiguration());
             modelBuilder.ApplyConfiguration(new ChatConfiguration());
             modelBuilder.ApplyConfiguration(new ChatMessageConfiguration());
+            modelBuilder.ApplyConfiguration(new ChatAttachmentConfiguration());
+            modelBuilder.ApplyConfiguration(new ChatAttachmentContentConfiguration());
             modelBuilder.ApplyConfiguration(new CommentConfiguration());
             modelBuilder.ApplyConfiguration(new HotelConfiguration());
             modelBuilder.ApplyConfiguration(new OrderConfiguration());

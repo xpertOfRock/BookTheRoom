@@ -1,19 +1,18 @@
 using System.Globalization;
+using Application.Translation;
 using Microsoft.AspNetCore.Localization;
 
 namespace Api.Extensions
 {
     internal static class LocalizationExtensions
     {
-        public static readonly string[] Languages = ["en", "uk"];
-
         /// <summary>
         /// The site sends its language as Accept-Language. Only the UI culture follows it: validation messages
         /// and the assistant's language. Numbers and dates are still parsed and written with the invariant culture.
         /// </summary>
         internal static IApplicationBuilder UseRequestLanguages(this IApplicationBuilder app)
         {
-            var uiCultures = Languages.Select(l => new CultureInfo(l)).ToList();
+            var uiCultures = SiteLanguages.All.Select(l => new CultureInfo(l)).ToList();
 
             return app.UseRequestLocalization(new RequestLocalizationOptions
             {

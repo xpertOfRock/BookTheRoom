@@ -103,7 +103,9 @@ namespace Api.Controllers
 
                 // The endpoint is anonymous: expose only the chats the caller participates in
                 // (for the owner that is the list of conversations with guests).
-                GetChatsVisibleTo(apartment.Chats, User.GetUserId())
+                GetChatsVisibleTo(apartment.Chats, User.GetUserId()),
+
+                apartment.Amenities.Order().ToList()
             );
 
 
@@ -166,7 +168,8 @@ namespace Api.Controllers
                 ),              
                 images,
                 form.Telegram,
-                form.Instagram
+                form.Instagram,
+                form.Amenities
             );
 
             var result = await _sender.Send(new CreateApartmentCommand(ownerId, fullName, email, phoneNumber, request));
@@ -222,7 +225,8 @@ namespace Api.Controllers
                 
                 images,
                 form.Telegram,
-                form.Instagram
+                form.Instagram,
+                form.Amenities
             );
 
             var result = await _sender.Send(new UpdateApartmentCommand(id, userId, request));
@@ -255,7 +259,8 @@ namespace Api.Controllers
                     a.Address.ToString(shortAddress),
                     a.CreatedAt,
                     a.Preview ?? "No Image",
-                    a.UserScore is double score ? (float)score : -1f))
+                    a.UserScore is double score ? (float)score : -1f,
+                    a.Amenities ?? []))
                 .ToList(),
                 page.Page, page.PageSize, page.TotalCount, page.TotalPages);
     }

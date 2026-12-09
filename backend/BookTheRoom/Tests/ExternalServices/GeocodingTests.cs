@@ -5,6 +5,7 @@ using Application.Interfaces;
 using Application.Settings;
 using Infrastructure.ExternalServices.Geocoding;
 using Microsoft.Extensions.Logging.Abstractions;
+using Tests.TestDoubles;
 
 namespace Tests.ExternalServices
 {
@@ -19,23 +20,6 @@ namespace Tests.ExternalServices
             {
                 Requests.Add(request);
                 return Task.FromResult(respond(request));
-            }
-        }
-
-        private sealed class InMemoryCache : ICacheService
-        {
-            private readonly Dictionary<string, object> _items = new();
-            public Task<T?> GetAsync<T>(string key, CancellationToken token = default) where T : class =>
-                Task.FromResult(_items.TryGetValue(key, out var v) ? (T?)v : null);
-            public Task SetAsync<T>(string key, T value, CancellationToken token = default) where T : class
-            {
-                _items[key] = value;
-                return Task.CompletedTask;
-            }
-            public Task RemoveAsync(string key, CancellationToken token = default)
-            {
-                _items.Remove(key);
-                return Task.CompletedTask;
             }
         }
 

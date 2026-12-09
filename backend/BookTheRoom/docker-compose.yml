@@ -10,6 +10,10 @@ services:
   rabbitmq:
     image: rabbitmq:4.1-management
 
+  libretranslate:
+    # Pinned like PostgreSQL: a new release may change the models or the API.
+    image: libretranslate/libretranslate:v1.7.2
+
   api:
     image: ${DOCKER_REGISTRY-}api
     build:
@@ -54,6 +58,7 @@ services:
       - api
 
 volumes:
+  libretranslate_models:
   rabbitmq_booktheroom:
   postgres_partner1:
   postgres_partner2:

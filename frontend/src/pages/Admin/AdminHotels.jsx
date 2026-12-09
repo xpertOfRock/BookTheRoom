@@ -28,6 +28,7 @@ import {
 } from "@chakra-ui/react";
 import { FaBed, FaExternalLinkAlt, FaHotel, FaPen, FaPlus, FaSearch, FaTrash } from "react-icons/fa";
 import { useTranslation } from "react-i18next";
+import { localizeAddress } from "../../i18n/names";
 import useAdminData from "./useAdminData";
 import HotelFormModal from "../../components/admin/HotelFormModal";
 import ConfirmDialog from "../../components/admin/ConfirmDialog";
@@ -54,7 +55,7 @@ function AdminHotels() {
   );
 
   const visible = hotels.filter((h) =>
-    `${h.name} ${h.address}`.toLowerCase().includes(search.trim().toLowerCase())
+    `${h.name} ${h.address} ${localizeAddress(h.address)}`.toLowerCase().includes(search.trim().toLowerCase())
   );
 
   const openCreate = () => {
@@ -173,7 +174,7 @@ function AdminHotels() {
                       </HStack>
                     </Td>
                     <Td color="gray.600" whiteSpace="nowrap">
-                      {h.address}
+                      {localizeAddress(h.address)}
                     </Td>
                     <Td>
                       <StarRating value={h.rating} />

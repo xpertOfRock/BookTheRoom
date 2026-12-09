@@ -4,7 +4,9 @@ using Application.Messaging;
 using Application.Settings;
 using Infrastructure;
 using Infrastructure.Ai;
+using Application.Translation;
 using Infrastructure.ExternalServices.Geocoding;
+using Infrastructure.ExternalServices.Translation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Shared.Messaging.RabbitMq;
@@ -13,7 +15,7 @@ namespace Api.Extensions
 {
     /// <summary>
     /// Connects the API to everything that runs outside it: PostgreSQL, Redis, RabbitMQ
-    /// and the third-party services (Cloudinary, Braintree, SMTP, OpenStreetMap, Claude).
+    /// and the third-party services (Cloudinary, Braintree, SMTP, OpenStreetMap, Claude, LibreTranslate).
     /// </summary>
     internal static class ExternalDependenciesExtensions
     {
@@ -81,6 +83,11 @@ namespace Api.Extensions
             // The language model: explains discrepancies to the administrator and talks to guests.
             services.Configure<ClaudeSettings>(configuration.GetSection("Claude"));
             services.AddHttpClient<IAiClient, ClaudeClient>(c => c.Timeout = TimeSpan.FromMinutes(2));
+
+            // Descriptions of hotels, rooms and apartments in the site's language: our own LibreTranslate container.
+            services.Configure<TranslationSettings>(configuration.GetSection("Translation"));
+            services.AddHttpClient<ITextTranslator, LibreTranslateClient>(c =>
+                c.Timeout = TimeSpan.FromSeconds(configuration.GetValue("Translation:TimeoutSeconds", 60)));
 
             services.AddHttpClient();
 

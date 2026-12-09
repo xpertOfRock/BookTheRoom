@@ -12,6 +12,8 @@
         string PostalCode,
         List<IFormFile>? Images,
         string? Telegram,
-        string? Instagram
+        string? Instagram,
+        // Sent as repeated "Amenities" fields; none clears the list.
+        List<Core.Enums.HotelService>? Amenities = null
     );
 }

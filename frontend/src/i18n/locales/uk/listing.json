@@ -38,5 +38,12 @@
     "noMatches": "Немає збігів",
     "showLess": "Згорнути",
     "showAll": "Показати всі ({{count}})"
+  },
+  "translation": {
+    "translating": "Перекладаємо…",
+    "translated": "Перекладено автоматично",
+    "original": "Оригінальний текст",
+    "showOriginal": "Показати оригінал",
+    "showTranslation": "Показати переклад"
   }
 }

@@ -23,7 +23,8 @@ namespace Application.UseCases.Handlers.CommandHandlers.Apartment
                     Description = command.Request.Description,
                     PriceForNight = command.Request.Price,
                     Address = command.Request.Address,
-                    Images = command.Request.Images
+                    Images = command.Request.Images,
+                    Amenities = command.Request.Amenities?.Distinct().ToList() ?? []
                 };
 
                 var result = await unitOfWork.Apartments.Add(apartment, cancellationToken);

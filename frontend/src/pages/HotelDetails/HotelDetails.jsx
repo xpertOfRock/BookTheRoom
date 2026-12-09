@@ -5,6 +5,8 @@ import "yet-another-react-lightbox/styles.css";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faChevronLeft } from "@fortawesome/free-solid-svg-icons";
 import { fetchHotel } from "../../services/hotels";
+import useTranslatedTexts from "../../hooks/useTranslatedTexts";
+import TranslationNote from "../../components/ui/TranslationNote";
 import { fetchRooms } from "../../services/rooms";
 import { postComment } from "../../services/comments";
 import { getCurrentUserId } from "../../services/auth";
@@ -30,6 +32,7 @@ import HotelMap from "../../components/map/HotelMap";
 import { hasPoint } from "../../components/map/leafletMap";
 import { FaMapMarkerAlt } from "react-icons/fa";
 import { useTranslation } from "react-i18next";
+import { localizeAddress } from "../../i18n/names";
 
 function HotelDetails() {
   const { t } = useTranslation();
@@ -99,6 +102,9 @@ function HotelDetails() {
   const handleImageClick = index => { setPhotoIndex(index); setIsLightboxOpen(true); };
   const addComment = async payload => { await postComment(payload); setHotel(await fetchHotel(id)); };
 
+  // The hotel name stays as it is; only the description is translated.
+  const texts = useTranslatedTexts(hotel ? `hotel/${hotel.id}` : null, { description: hotel?.description });
+
   if (loading) {
     return (
       <Box maxW="7xl" mx="auto" px={{ base: 4, md: 8 }} py={8}>
@@ -123,7 +129,8 @@ function HotelDetails() {
     );
   }
 
-  const { images = [], name, userScore, address, description } = hotel;
+  const { images = [], name, userScore } = hotel;
+  const address = localizeAddress(hotel.address);
   const slides = images.map(src => ({ src }));
   const hasMap = hasPoint(hotel.latitude, hotel.longitude);
 
@@ -197,7 +204,8 @@ function HotelDetails() {
             </HStack>
             <Box>
               <Heading size="sm" mb={2}>{t("hotels.about")}</Heading>
-              <Text color="gray.600" whiteSpace="pre-line">{description}</Text>
+              <Text color="gray.600" whiteSpace="pre-line">{texts.description}</Text>
+              <TranslationNote texts={texts} mt={2} />
             </Box>
             <HotelFacilities services={hotel.services} />
           </VStack>

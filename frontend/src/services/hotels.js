@@ -1,12 +1,13 @@
 import axios from "axios";
 import { getCurrentToken } from "./auth";
+import { searchTerm } from "../i18n/names";
 // "https://localhost:5286/api/hotel";
 const API_URL = "https://localhost:6061/api/hotel";
 
 export const fetchHotels = async (filter) => {
   try {
     const params = {
-      search: filter?.search,
+      search: searchTerm(filter?.search),
       sortItem: filter?.sortItem,
       sortOrder: filter?.sortOrder,
       countries: filter?.countries?.length > 0 ? filter.countries.join(",") : undefined,

@@ -1,5 +1,7 @@
 import { Box, Text } from "@chakra-ui/react";
 import { currentLocale } from "../../i18n";
+import LinkifiedText from "./LinkifiedText";
+import MessageAttachments from "./MessageAttachments";
 
 const formatTime = (date) =>
   date ? new Date(date).toLocaleTimeString(currentLocale(), { hour: "2-digit", minute: "2-digit" }) : "";
@@ -7,8 +9,9 @@ const formatTime = (date) =>
 /**
  * Chat bubble. Consecutive messages from the same author are grouped:
  * only the first one shows the author's name and gets a "tail" corner.
+ * Web addresses in the text become links; attached photos and documents are shown above the text.
  */
-function Message({ message, isOwn, isFirstInGroup = true }) {
+function Message({ message, chatId, isOwn, isFirstInGroup = true }) {
   return (
     <Box
       alignSelf={isOwn ? "flex-end" : "flex-start"}
@@ -32,9 +35,12 @@ function Message({ message, isOwn, isFirstInGroup = true }) {
         borderTopLeftRadius={!isOwn && isFirstInGroup ? "md" : "2xl"}
         boxShadow="sm"
       >
-        <Text whiteSpace="pre-wrap" wordBreak="break-word">
-          {message.message}
-        </Text>
+        <MessageAttachments chatId={chatId} attachments={message.attachments} isOwn={isOwn} />
+        {message.message && (
+          <Text whiteSpace="pre-wrap" wordBreak="break-word">
+            <LinkifiedText text={message.message} linkColor={isOwn ? "white" : "brand.600"} />
+          </Text>
+        )}
         <Text fontSize="2xs" mt={0.5} textAlign="right" opacity={0.7}>
           {formatTime(message.createdAt)}
         </Text>

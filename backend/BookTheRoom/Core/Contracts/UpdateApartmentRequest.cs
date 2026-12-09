@@ -1,4 +1,5 @@
-﻿using Core.Entities;
+﻿using Core.Enums;
+using Core.Entities;
 using Core.ValueObjects;
 
 namespace Core.Contracts
@@ -11,6 +12,8 @@ namespace Core.Contracts
         Address Address,
         List<string>? Images,
         string? Telegram,
-        string? Instagram
+        string? Instagram,
+        // The form always sends the full list, so the saved one is replaced; null clears it.
+        List<HotelService>? Amenities = null
     );
 }

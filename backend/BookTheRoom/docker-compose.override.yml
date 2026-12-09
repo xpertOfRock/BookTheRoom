@@ -32,6 +32,26 @@ services:
     volumes:
       - rabbitmq_booktheroom:/var/lib/rabbitmq
 
+  # Machine translation of hotel, room and apartment descriptions (open source, runs here, no key).
+  # Only English and Ukrainian are loaded: about 1-2 GB of RAM instead of 8+ GB for all languages.
+  # The models are downloaded on the first start (a few minutes) and kept in the volume.
+  libretranslate:
+    container_name: libretranslate
+    environment:
+      - LT_LOAD_ONLY=en,uk
+    restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "./venv/bin/python scripts/healthcheck.py"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 5m
+    ports:
+      # The API reaches it inside the Docker network; this port is only for trying it from this computer.
+      - "127.0.0.1:5000:5000"
+    volumes:
+      - libretranslate_models:/home/libretranslate/.local
+
   # External partners that sell the same rooms. Each is an independent system: its own service and its own database.
   # To add one more, copy both services and the volume, and add its name to RabbitMq:Partners in Api/appsettings.json.
   partner1-db:
@@ -120,6 +140,8 @@ services:
       - booktheroomdb
       - distributedcache
       - rabbitmq
+      # Not "service_healthy": the site works without translations while the models are loading.
+      - libretranslate
     ports:
       - "6001:8080"
       - "6061:8081"

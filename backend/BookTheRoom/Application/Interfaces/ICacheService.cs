@@ -6,6 +6,8 @@ namespace Application.Interfaces
     {
         Task<T?> GetAsync<T>(string key, CancellationToken token = default) where T : class;
         Task SetAsync<T>(string key, T value, CancellationToken token = default) where T : class;
+        /// <summary>For values that never become stale (e.g. keyed by a hash of their source): a longer lifetime.</summary>
+        Task SetAsync<T>(string key, T value, TimeSpan lifetime, CancellationToken token = default) where T : class;
         Task RemoveAsync(string key, CancellationToken token = default);
     }
 }

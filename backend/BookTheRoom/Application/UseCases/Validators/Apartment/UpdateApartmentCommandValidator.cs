@@ -24,6 +24,11 @@ namespace Application.UseCases.Validators.Apartment
                     .WithMessage("Address is required.")
                 .SetValidator(new AddressValidator());
 
+            // Model binding accepts any number for an enum, so "99" would get this far.
+            RuleForEach(x => x.Request.Amenities)
+                .IsInEnum()
+                    .WithMessage("Unknown amenity.");
+
             RuleFor(x => x.Request.Images)
                 .NotNull()
                     .WithMessage("Images are required.")

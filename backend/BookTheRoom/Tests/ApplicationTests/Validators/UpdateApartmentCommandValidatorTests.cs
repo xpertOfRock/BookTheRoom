@@ -1,4 +1,5 @@
 using Application.UseCases.Commands.Apartment;
+using Core.Enums;
 using Application.UseCases.Validators.Apartment;
 using Core.Contracts;
 using Core.ValueObjects;
@@ -109,6 +110,30 @@ namespace Tests.ApplicationTests.Validators
             var result = _validator.Validate(cmd);
             Assert.False(result.IsValid);
             Assert.Contains(result.Errors, e => e.PropertyName.Contains("Images"));
+        }
+
+        [Fact]
+        public void Validate_WithKnownAmenities_Passes()
+        {
+            var cmd = new UpdateApartmentCommand(1, "u", new UpdateApartmentRequest(
+                "Valid Title", "desc", 50m, ValidAddress, [], null, null,
+                [HotelService.FreeWifi, HotelService.PetsAllowed]));
+
+            Assert.True(_validator.Validate(cmd).IsValid);
+        }
+
+        [Fact]
+        public void Validate_WithUnknownAmenityNumber_Fails()
+        {
+            // The form binder turns "99" into (HotelService)99 without complaint.
+            var cmd = new UpdateApartmentCommand(1, "u", new UpdateApartmentRequest(
+                "Valid Title", "desc", 50m, ValidAddress, [], null, null,
+                [HotelService.FreeWifi, (HotelService)99]));
+
+            var result = _validator.Validate(cmd);
+
+            Assert.False(result.IsValid);
+            Assert.Contains(result.Errors, e => e.PropertyName.Contains("Amenities"));
         }
     }
 }

@@ -1,4 +1,5 @@
-﻿using Core.Interfaces;
+﻿using Core.Enums;
+using Core.Interfaces;
 using Core.ValueObjects;
 
 namespace Core.Entities
@@ -18,6 +19,8 @@ namespace Core.Entities
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
         public List<string> Images { get; set; }
+        // What the host offers, e.g. Wi-Fi or parking. Unlike hotel services they have no price.
+        public List<HotelService> Amenities { get; set; } = [];
         public List<Chat>? Chats { get; set; }
         public List<Comment>? Comments { get; set; }
         public Address Address { get; set; }

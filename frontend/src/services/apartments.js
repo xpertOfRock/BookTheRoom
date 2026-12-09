@@ -1,17 +1,19 @@
 import axios from "axios"
 import { getCurrentToken } from "./auth";
 import i18n from "../i18n";
+import { searchTerm } from "../i18n/names";
 const API_URL = "https://localhost:6061/api/apartment";
 
 export const fetchApartments = async (filter) => {
   try {
     const params = {
-      search:     filter?.search    ?? undefined,
+      search:     searchTerm(filter?.search) ?? undefined,
       sortItem:   filter?.sortItem  ?? undefined,
       sortOrder:  filter?.sortOrder ?? undefined,
       countries:  filter?.countries?.length > 0 ? filter.countries.join(",") : undefined,
       minPrice:   filter?.minPrice  ?? undefined,
       maxPrice:   filter?.maxPrice  ?? undefined,
+      amenities:  filter?.amenities?.length > 0 ? filter.amenities.join(",") : undefined,
       itemsCount: filter?.itemsCount ?? 9,
       page:       filter?.page       ?? 1,
     };
@@ -29,7 +31,7 @@ export const fetchUserApartments = async (filter) => {
       const token = getCurrentToken();
       
       const params = {
-        search: filter?.search ?? undefined,
+        search: searchTerm(filter?.search) ?? undefined,
         sortItem: filter?.sortItem ?? undefined,
         sortOrder: filter?.sortOrder ?? undefined,
         countries: filter?.countries.length > 0 ? filter.countries.join(",") : undefined,

@@ -1,7 +1,9 @@
 using Core.Contracts;
+using Core.Enums;
 using Core.Entities;
 using Core.ValueObjects;
 using Infrastructure.Data.Repositories;
+using Microsoft.EntityFrameworkCore;
 
 namespace Tests.IntegrationTests
 {
@@ -262,6 +264,67 @@ namespace Tests.IntegrationTests
 
             Assert.NotEmpty(apts.Items);
             Assert.All(apts.Items, a => Assert.Equal("Ukraine", a.Address.Country));
+        }
+
+        [Fact]
+        public async Task GetAll_WithAmenitiesFilter_ReturnsOnlyApartmentsOfferingAllOfThem()
+        {
+            // A country of its own keeps apartments of other tests out of the result.
+            var country = $"Amenityland {Guid.NewGuid():N}";
+            Apartment InCountry(params HotelService[] amenities)
+            {
+                var apt = BuildApartment();
+                apt.Address = new Address(country, "State", "City", $"Street {Guid.NewGuid():N}", "00001");
+                apt.Amenities = [.. amenities];
+                return apt;
+            }
+
+            var both = InCountry(HotelService.FreeWifi, HotelService.Parking, HotelService.PetsAllowed);
+            var wifiOnly = InCountry(HotelService.FreeWifi);
+            var none = InCountry();
+            await using (var seedCtx = _fixture.CreateContext())
+            {
+                seedCtx.Apartments.AddRange(both, wifiOnly, none);
+                await seedCtx.SaveChangesAsync();
+            }
+
+            await using var ctx = _fixture.CreateContext();
+            var repo = new ApartmentRepository(ctx);
+            GetApartmentsRequest Filter(string? amenities) => new(null, null, null, country, null, null, amenities);
+
+            var wifiAndParking = await repo.GetAll(Filter("FreeWifi,parking"), CancellationToken.None);
+            var wifi = await repo.GetAll(Filter("FreeWifi"), CancellationToken.None);
+            var unknownIgnored = await repo.GetAll(Filter("Teleporter"), CancellationToken.None);
+
+            var found = Assert.Single(wifiAndParking.Items);
+            Assert.Equal(both.Id, found.Id);
+            Assert.Equal([HotelService.FreeWifi, HotelService.Parking, HotelService.PetsAllowed], found.Amenities);
+            Assert.Equal([both.Id, wifiOnly.Id], wifi.Items.Select(a => a.Id).Order());
+            Assert.Equal(3, unknownIgnored.TotalCount);
+        }
+
+        [Fact]
+        public async Task Update_ReplacesAmenities()
+        {
+            var apt = BuildApartment();
+            apt.Amenities = [HotelService.Pool];
+            await using (var seedCtx = _fixture.CreateContext())
+            {
+                seedCtx.Apartments.Add(apt);
+                await seedCtx.SaveChangesAsync();
+            }
+
+            await using var ctx = _fixture.CreateContext();
+            var repo = new ApartmentRepository(ctx);
+            var request = new UpdateApartmentRequest("Flat", "desc", 50m, apt.Address, null, null, null,
+                [HotelService.Parking, HotelService.FreeWifi, HotelService.Parking]);
+
+            var result = await repo.Update(apt.Id, OwnerId, request, CancellationToken.None);
+
+            Assert.True(result.IsSuccess);
+            await using var verify = _fixture.CreateContext();
+            var saved = await verify.Apartments.AsNoTracking().FirstAsync(a => a.Id == apt.Id);
+            Assert.Equal([HotelService.FreeWifi, HotelService.Parking], saved.Amenities.Order());
         }
     }
 }

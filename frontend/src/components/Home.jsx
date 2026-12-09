@@ -62,6 +62,8 @@ function HeroSearch() {
       as="form"
       onSubmit={submit}
       bg="white"
+      // The hero around it has white text; without this the typed text and the caret are white too.
+      color="gray.800"
       borderRadius="2xl"
       boxShadow="2xl"
       p={{ base: 3, md: 4 }}

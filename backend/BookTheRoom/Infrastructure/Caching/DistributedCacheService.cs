@@ -36,13 +36,19 @@ namespace Infrastructure.Caching
             }
         }
 
-        public async Task SetAsync<T>(string key, T value, CancellationToken token = default) where T : class
+        public Task SetAsync<T>(string key, T value, CancellationToken token = default) where T : class =>
+            SetAsync(key, value, EntryOptions, token);
+
+        public Task SetAsync<T>(string key, T value, TimeSpan lifetime, CancellationToken token = default) where T : class =>
+            SetAsync(key, value, new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = lifetime }, token);
+
+        private async Task SetAsync<T>(string key, T value, DistributedCacheEntryOptions entryOptions, CancellationToken token) where T : class
         {
             try
             {
                 var json = JsonConvert.SerializeObject(value, SerializerSettings);
 
-                await distributedCache.SetStringAsync(key, json, EntryOptions, token);
+                await distributedCache.SetStringAsync(key, json, entryOptions, token);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

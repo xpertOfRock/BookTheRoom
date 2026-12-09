@@ -19,6 +19,7 @@ import { ProfilePager, ProfileToolbar } from "./ProfileListControls";
 import { getOrderStatus } from "../../constants/orderStatuses";
 import { serviceInfo } from "../../constants/hotelServices";
 import { useTranslation } from "react-i18next";
+import { localizeAddress } from "../../i18n/names";
 
 const SORT_OPTIONS = [
   { value: "date", label: "profile.orders.sort.date" },
@@ -119,7 +120,7 @@ function OrderCard({ order, formatDate }) {
           </HStack>
           <HStack spacing={1.5} color="gray.500" fontSize="sm" mt={1}>
             <Icon as={FaMapMarkerAlt} />
-            <Text noOfLines={1}>{order.address}</Text>
+            <Text noOfLines={1}>{localizeAddress(order.address)}</Text>
           </HStack>
         </Box>
         <Tooltip label={status.hint} hasArrow placement="top">

@@ -5,7 +5,11 @@
     "loginToWrite": "Log in to write a review",
     "outOf10": "out of 10",
     "showBucket": "Show “{{label}}” reviews",
-    "filter": { "all": "All", "rated": "With score", "mine": "Mine" },
+    "filter": {
+      "all": "All",
+      "rated": "With score",
+      "mine": "Mine"
+    },
     "sort": {
       "label": "Sort reviews",
       "newest": "Newest first",
@@ -81,6 +85,18 @@
     "details": "Apartment details",
     "quickStart": "Ask the host about dates, check-in or anything else. Pick a quick start:",
     "connectionLost": "Connection lost. Messages can’t be sent right now. Try reloading the page.",
-    "apartment": "Apartment"
+    "apartment": "Apartment",
+    "typing": "{{name}} is typing…",
+    "someoneTyping": "Typing…",
+    "attach": "Attach a photo or document",
+    "attachHint": "Photos (JPG, PNG, WebP) up to {{image}} MB, PDF up to {{pdf}} MB, TXT up to {{text}} MB",
+    "removeFile": "Remove {{name}}",
+    "fileType": "“{{name}}”: only photos (JPG, PNG, WebP), PDF and TXT files can be attached.",
+    "fileTooLarge": "“{{name}}” is too large: the limit for this type is {{max}} MB.",
+    "tooManyFiles": "At most {{count}} files can be attached to one message.",
+    "sendFilesFailed": "Couldn't send the files. Please try again.",
+    "fileLoadFailed": "Couldn't open the file.",
+    "photo": "Photo {{name}}",
+    "download": "Download {{name}}"
   }
 }

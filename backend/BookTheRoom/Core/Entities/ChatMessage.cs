@@ -11,5 +11,6 @@ namespace Core.Entities
         public string Message { get; set; }
         public string ConnectionId { get; set; }
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public List<ChatAttachment> Attachments { get; set; } = [];
     }
 }

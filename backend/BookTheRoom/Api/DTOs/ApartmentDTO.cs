@@ -18,6 +18,8 @@
         DateTime CreatedAt,
         List<string>? Images,
         List<Comment>? Comments,
-        List<Core.Entities.Chat> Chats
+        List<Core.Entities.Chat> Chats,
+        // Serialized by name, e.g. "FreeWifi".
+        List<Core.Enums.HotelService> Amenities
     );
 }

@@ -58,6 +58,12 @@ namespace Infrastructure.Data.EntityConfigurations
               .HasColumnType("decimal(18,2)")
               .IsRequired();
 
+            // A PostgreSQL text[] of names ("FreeWifi", "Parking"), like hotel services, which are stored as text too.
+            // The filter "has all chosen amenities" becomes 'Pool' = ANY("Amenities") in SQL.
+            builder.PrimitiveCollection(a => a.Amenities)
+                .IsRequired()
+                .ElementType(e => e.HasConversion<string>());
+
             builder.OwnsOne(h => h.Address, a =>
             {
                 a.Property(ad => ad.Street)

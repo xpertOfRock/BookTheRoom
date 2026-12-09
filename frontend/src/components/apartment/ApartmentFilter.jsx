@@ -10,6 +10,7 @@ import {
 } from "@chakra-ui/react";
 import { useTranslation } from "react-i18next";
 import CountryFilter from "../ui/CountryFilter";
+import ServicesFilter from "../ui/ServicesFilter";
 
 function ApartmentFilter({ filter, setFilter }) {
   const { t } = useTranslation();
@@ -52,6 +53,13 @@ function ApartmentFilter({ filter, setFilter }) {
           </Text>
         )}
       </Box>
+
+      <ServicesFilter
+        title={t("apartments.amenities")}
+        hint={t("apartments.amenitiesHint")}
+        value={filter.amenities}
+        onChange={(amenities) => setFilter({ ...filter, amenities })}
+      />
     </Stack>
   );
 }

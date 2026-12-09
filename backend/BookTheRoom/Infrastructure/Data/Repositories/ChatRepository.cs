@@ -28,7 +28,9 @@
         {
             var chat = await context.Chats
                 .AsNoTracking()
-                .Include(x => x.Messages)
+                .Include(x => x.Messages!.OrderBy(m => m.CreatedAt))
+                    .ThenInclude(m => m.Attachments)
+                .AsSplitQuery()
                 .FirstOrDefaultAsync(x => x.Id == chatId, token);
 
             if (chat is null) throw new EntityNotFoundException<Chat>();
@@ -36,16 +38,37 @@
             return chat;
         }
 
-        public async Task AddMessage(ChatMessage message, CancellationToken token = default)
+        public async Task AddMessage(ChatMessage message, IEnumerable<ChatAttachmentContent>? contents = null, CancellationToken token = default)
         {
             await context.Messages.AddAsync(message, token);
+
+            if (contents is not null) await context.ChatAttachmentContents.AddRangeAsync(contents, token);
+        }
+
+        public async Task<(ChatAttachment Attachment, byte[] Data)> GetAttachment(Guid chatId, Guid attachmentId, CancellationToken token = default)
+        {
+            // The attachment must belong to a message of this chat: an id from another chat finds nothing.
+            var found = await (
+                from attachment in context.ChatAttachments
+                join message in context.Messages on attachment.MessageId equals message.Id
+                join content in context.ChatAttachmentContents on attachment.Id equals content.AttachmentId
+                where attachment.Id == attachmentId && message.ChatId == chatId
+                select new { attachment, content.Data })
+                .AsNoTracking()
+                .FirstOrDefaultAsync(token);
+
+            if (found is null) throw new EntityNotFoundException<ChatAttachment>();
+
+            return (found.attachment, found.Data);
         }
 
         public async Task<Chat?> GetExistingChatByUserId(string userId, int apartmentId, CancellationToken token = default)
         {
             return await context.Chats
                 .AsNoTracking()
-                .Include(x => x.Messages)
+                .Include(x => x.Messages!.OrderBy(m => m.CreatedAt))
+                    .ThenInclude(m => m.Attachments)
+                .AsSplitQuery()
                 .FirstOrDefaultAsync(x =>
                     x.UsersId.Contains(userId) &&
                     x.ApartmentId != null &&

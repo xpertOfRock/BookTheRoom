@@ -12,6 +12,8 @@
         string PostalCode,
         List<IFormFile> Images,
         string? Telegram,
-        string? Instagram
+        string? Instagram,
+        // Sent as repeated "Amenities" fields; none means the apartment offers nothing from the list.
+        List<Core.Enums.HotelService>? Amenities = null
     );
 }

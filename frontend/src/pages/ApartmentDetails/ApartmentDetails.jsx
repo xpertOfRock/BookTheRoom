@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link as RouterLink, useLocation, useNavigate, useParams } from "react-router-dom";
+import useTranslatedTexts from "../../hooks/useTranslatedTexts";
+import TranslationNote from "../../components/ui/TranslationNote";
 import Lightbox from "yet-another-react-lightbox";
 import "yet-another-react-lightbox/styles.css";
 import {
@@ -13,6 +15,7 @@ import {
   HStack,
   Icon,
   Link,
+  SimpleGrid,
   Skeleton,
   SkeletonText,
   Stack,
@@ -41,6 +44,8 @@ import ChatList from "../../components/chat/ChatList";
 import ConfirmDialog from "../../components/admin/ConfirmDialog";
 import { scoreLabel } from "../../components/comment/scoreLabels";
 import { useTranslation } from "react-i18next";
+import { localizeAddress } from "../../i18n/names";
+import { serviceInfo } from "../../constants/hotelServices";
 
 const handleUrl = (kind, handle) => {
   const name = handle.replace(/^@/, "");
@@ -113,6 +118,8 @@ function ApartmentDetails() {
     setApartment(await fetchApartment(id));
   };
 
+  const texts = useTranslatedTexts(apartment ? `apartment/${apartment.id}` : null, { name: apartment?.title, description: apartment?.description });
+
   if (loading) {
     return (
       <Box maxW="7xl" mx="auto" px={{ base: 4, md: 8 }} py={8}>
@@ -156,11 +163,11 @@ function ApartmentDetails() {
       <Flex mb={8} direction={{ base: "column", md: "row" }} justify="space-between" align={{ md: "flex-end" }} gap={4}>
         <Box minW={0}>
           <Heading size="2xl" noOfLines={2}>
-            {apartment.title}
+            {texts.name}
           </Heading>
           <HStack mt={2} spacing={1.5} color="gray.500">
             <Icon as={FaMapMarkerAlt} />
-            <Text>{apartment.address}</Text>
+            <Text>{localizeAddress(apartment.address)}</Text>
           </HStack>
         </Box>
         <Text flexShrink={0} textAlign={{ md: "right" }}>
@@ -182,8 +189,29 @@ function ApartmentDetails() {
               {t("apartments.about")}
             </Heading>
             <Text color="gray.600" whiteSpace="pre-line">
-              {apartment.description}
+              {texts.description}
             </Text>
+            <TranslationNote texts={texts} mt={3} />
+
+            {apartment.amenities?.length > 0 && (
+              <>
+                <Divider my={6} />
+                <Heading size="sm" mb={3}>
+                  {t("apartments.amenities")}
+                </Heading>
+                <SimpleGrid columns={{ base: 1, sm: 2 }} spacingX={6} spacingY={2}>
+                  {apartment.amenities.map((type) => {
+                    const { label, icon } = serviceInfo(type);
+                    return (
+                      <HStack key={type} spacing={2}>
+                        <Icon as={icon} color="brand.500" flexShrink={0} />
+                        <Text fontSize="sm">{label}</Text>
+                      </HStack>
+                    );
+                  })}
+                </SimpleGrid>
+              </>
+            )}
           </Box>
 
           <CommentsSection

@@ -1,4 +1,5 @@
-﻿using Core.ValueObjects;
+﻿using Core.Enums;
+using Core.ValueObjects;
 
 namespace Core.Contracts
 {
@@ -10,6 +11,7 @@ namespace Core.Contracts
         Address Address,
         List<string> Images,
         string? Telegram,
-        string? Instagram
+        string? Instagram,
+        List<HotelService>? Amenities = null
     );
 }

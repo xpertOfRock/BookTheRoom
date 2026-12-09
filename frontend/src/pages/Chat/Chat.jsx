@@ -39,15 +39,20 @@ import {
   FaPhone,
   FaTelegramPlane,
 } from "react-icons/fa";
-import { fetchChatByApartmentId, fetchChatById } from "../../services/chats";
+import { fetchChatByApartmentId, fetchChatById, sendMessageWithFiles } from "../../services/chats";
 import { fetchApartment } from "../../services/apartments";
 import { getCurrentToken, getCurrentUserId, getUserById } from "../../services/auth";
 import { useTranslation } from "react-i18next";
+import { localizeAddress } from "../../i18n/names";
 import i18n, { currentLocale } from "../../i18n";
 import Message from "../../components/chat/Message";
 import CreateMessageForm from "../../components/chat/CreateMessageForm";
 
 const HUB_URL = "https://localhost:6061/chat";
+
+// How often "typing" is sent while the user types, and how long it is shown after the last one.
+const TYPING_SEND_EVERY_MS = 2500;
+const TYPING_SHOW_FOR_MS = 4000;
 
 const QUICK_REPLIES = ["chat.quick.dates", "chat.quick.evening", "chat.quick.pets"];
 
@@ -90,7 +95,7 @@ function ApartmentInfo({ apartment, apartmentId }) {
         <Heading size="md">{apartment.title}</Heading>
         <HStack spacing={1.5} color="gray.500" fontSize="sm" mt={1}>
           <Icon as={FaMapMarkerAlt} />
-          <Text>{apartment.address}</Text>
+          <Text>{localizeAddress(apartment.address)}</Text>
         </HStack>
       </Box>
       <Text>
@@ -141,6 +146,10 @@ function Chat() {
   const [connection, setConnection] = useState(null);
   const [status, setStatus] = useState("connecting");
   const [sending, setSending] = useState(false);
+  const [typingName, setTypingName] = useState("");
+
+  const typingTimerRef = useRef(null);
+  const lastTypingSentRef = useRef(0);
 
   const scrollRef = useRef(null);
   const formRef = useRef(null);
@@ -201,12 +210,17 @@ function Chat() {
       .withAutomaticReconnect()
       .build();
 
-    conn.on("ReceiveMessage", (id, userId, username, messageText, createdAt, connectionId) => {
-      setMessages((prev) =>
-        prev.some((m) => m.id === id)
-          ? prev
-          : [...prev, { id, userId, userName: username, message: messageText, createdAt, connectionId }]
-      );
+    conn.on("ReceiveMessage", (id, userId, username, messageText, createdAt, connectionId, attachments) => {
+      addMessage({ id, userId, userName: username, message: messageText, createdAt, connectionId, attachments: attachments || [] });
+      // The message has arrived, so its author is no longer typing.
+      if (userId !== currentUserId) stopTyping();
+    });
+    // The other participant is typing: show it for a few seconds; every new event extends the time.
+    conn.on("UserTyping", (_chatId, userId, username) => {
+      if (userId === currentUserId) return; // the same user in another tab
+      setTypingName(username || " ");
+      clearTimeout(typingTimerRef.current);
+      typingTimerRef.current = setTimeout(() => setTypingName(""), TYPING_SHOW_FOR_MS);
     });
     conn.onreconnecting(() => setStatus("reconnecting"));
     conn.onreconnected(async () => {
@@ -236,8 +250,11 @@ function Chat() {
     return () => {
       conn.stop();
       setConnection(null);
+      stopTyping();
     };
-  }, [chatId, loadError]);
+    // addMessage and stopTyping only use state setters and refs, so they never go stale.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chatId, loadError, currentUserId]);
 
   // Keep the newest message in view (scroll the message list, not the whole page).
   useEffect(() => {
@@ -245,13 +262,39 @@ function Chat() {
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [messages]);
 
-  const onSendMessage = async (text) => {
+  // Messages may come twice (from SignalR and from the upload answer): the id decides.
+  function addMessage(message) {
+    setMessages((prev) => (prev.some((m) => m.id === message.id) ? prev : [...prev, message]));
+  }
+
+  function stopTyping() {
+    clearTimeout(typingTimerRef.current);
+    setTypingName("");
+  }
+
+  // Tells the other participant that we are typing, at most once every few seconds.
+  const onTyping = () => {
+    const now = Date.now();
+    if (!connection || now - lastTypingSentRef.current < TYPING_SEND_EVERY_MS) return;
+    lastTypingSentRef.current = now;
+    connection.invoke("Typing", chatId).catch(() => {});
+  };
+
+  // Text goes through SignalR; files are uploaded over HTTP and the server then delivers the message through SignalR.
+  // Returns true, false (connection problem) or an error text to show under the input.
+  const onSendMessage = async (text, files = []) => {
     if (!connection) return false;
     setSending(true);
     try {
-      await connection.invoke("SendMessage", { chatId, message: text });
+      if (files.length > 0) {
+        addMessage(await sendMessageWithFiles(chatId, text, files));
+      } else {
+        await connection.invoke("SendMessage", { chatId, message: text });
+      }
+      lastTypingSentRef.current = 0;
       return true;
     } catch (error) {
+      if (files.length > 0) return error.message;
       setStatus(connection.state === "Connected" ? "connected" : "error");
       return false;
     } finally {
@@ -303,10 +346,16 @@ function Chat() {
               </Text>
               <HStack spacing={1.5}>
                 <Circle size="8px" bg={statusInfo.color} />
-                <Text fontSize="xs" color="gray.500" noOfLines={1}>
-                  {t(statusInfo.text)}
-                  {apartment ? ` · ${apartment.title}` : ""}
-                </Text>
+                {typingName ? (
+                  <Text fontSize="xs" color="brand.500" fontWeight="semibold" noOfLines={1} aria-live="polite">
+                    {typingName.trim() ? t("chat.typing", { name: typingName }) : t("chat.someoneTyping")}
+                  </Text>
+                ) : (
+                  <Text fontSize="xs" color="gray.500" noOfLines={1}>
+                    {t(statusInfo.text)}
+                    {apartment ? ` · ${apartment.title}` : ""}
+                  </Text>
+                )}
               </HStack>
             </Box>
             <Tooltip label={t("chat.details")} hasArrow>
@@ -361,7 +410,7 @@ function Chat() {
                       <Divider />
                     </Flex>
                   )}
-                  <Message message={msg} isOwn={msg.userId === currentUserId} isFirstInGroup={isFirstInGroup} />
+                  <Message message={msg} chatId={chatId} isOwn={msg.userId === currentUserId} isFirstInGroup={isFirstInGroup} />
                 </Fragment>
               ))
             )}
@@ -377,6 +426,7 @@ function Chat() {
             <CreateMessageForm
               ref={formRef}
               onSend={onSendMessage}
+              onTyping={onTyping}
               isSending={sending}
               isDisabled={!connection || Boolean(loadError)}
               placeholder={status === "connected" ? t("chat.placeholder") : t(statusInfo.text)}

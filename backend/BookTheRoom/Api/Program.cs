@@ -51,7 +51,7 @@ builder.Services.AddSwaggerGen();
 
 builder.Services.AddExceptionHandler<CustomExceptionHandler>();
 
-builder.Services.AddSignalR();
+builder.Services.AddChat(builder.Configuration);
 
 var app = builder.Build();
 

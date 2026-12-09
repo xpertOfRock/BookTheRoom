@@ -10,6 +10,7 @@ import usePageFor from "../../hooks/usePageFor";
 import { fetchApartments } from "../../services/apartments";
 import { isAuthorized } from "../../services/auth";
 import { countryName } from "../../i18n/names";
+import { serviceInfo } from "../../constants/hotelServices";
 import { useTranslation } from "react-i18next";
 
 // Values must match the backend sort keys ("price", not the entity property name).
@@ -19,7 +20,7 @@ const SORT_OPTIONS = [
   { value: "price", label: "apartments.sort.price" },
 ];
 
-const EMPTY_FILTERS = { countries: [], minPrice: undefined, maxPrice: undefined };
+const EMPTY_FILTERS = { countries: [], minPrice: undefined, maxPrice: undefined, amenities: [] };
 
 function Apartments() {
   const { t } = useTranslation();
@@ -77,6 +78,11 @@ function Apartments() {
     ...(filterBy.maxPrice !== undefined
       ? [{ key: "max", label: t("apartments.upTo", { price: filterBy.maxPrice }), onRemove: () => setFilterBy((f) => ({ ...f, maxPrice: undefined })) }]
       : []),
+    ...filterBy.amenities.map((a) => ({
+      key: `amenity-${a}`,
+      label: serviceInfo(a).label,
+      onRemove: () => setFilterBy((f) => ({ ...f, amenities: f.amenities.filter((x) => x !== a) })),
+    })),
   ];
 
   const resetFilters = () => {
@@ -131,6 +137,7 @@ function Apartments() {
           userScore={apt.userScore}
           createdAt={apt.createdAt}
           price={apt.price}
+          amenities={apt.amenities}
         />
       ))}
     </ListingLayout>

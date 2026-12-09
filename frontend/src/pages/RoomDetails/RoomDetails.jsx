@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import useTranslatedTexts from "../../hooks/useTranslatedTexts";
+import TranslationNote from "../../components/ui/TranslationNote";
 import Lightbox from "yet-another-react-lightbox";
 import "yet-another-react-lightbox/styles.css";
 import {
@@ -97,6 +99,8 @@ function RoomDetails() {
     }
   };
 
+  const texts = useTranslatedTexts(room ? `hotel/${id}/room/${number}` : null, { name: room?.name, description: room?.description });
+
   if (loading) {
     return (
       <Box maxW="7xl" mx="auto" px={{ base: 4, md: 8 }} py={8}>
@@ -122,7 +126,7 @@ function RoomDetails() {
     );
   }
 
-  const { images = [], name, description, price, category } = room;
+  const { images = [], name, price, category } = room;
   const hotelName = state?.hotel;
   const nightsTotal = datesValid ? price * nights : 0;
 
@@ -149,7 +153,7 @@ function RoomDetails() {
       <Flex mb={6} align="flex-end" justify="space-between" gap={3} wrap="wrap">
         <Box minW={0}>
           <Heading size="2xl" noOfLines={2}>
-            {name}
+            {texts.name}
           </Heading>
           <HStack mt={2} spacing={3}>
             <Badge colorScheme="brand" borderRadius="full" px={2.5} py={0.5} textTransform="none">
@@ -168,8 +172,9 @@ function RoomDetails() {
               {t("rooms.about")}
             </Heading>
             <Text color="gray.600" whiteSpace="pre-line">
-              {description}
+              {texts.description}
             </Text>
+            <TranslationNote texts={texts} mt={3} />
           </Box>
         </Stack>
 

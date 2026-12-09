@@ -8,6 +8,7 @@
         string Address,
         DateTime CreatedAt,
         string? Preview,
-        float? UserScore
+        float? UserScore,
+        IReadOnlyList<Core.Enums.HotelService> Amenities
     );
 }

@@ -11,5 +11,6 @@ import profile from "./profile.json";
 import help from "./help.json";
 import countries from "./countries.json";
 import admin from "./admin.json";
+import places from "./places.json";
 
-export default merge(nav, home, auth, listing, hotels, apartments, social, checkout, profile, help, countries, admin);
+export default merge(nav, home, auth, listing, hotels, apartments, social, checkout, profile, help, countries, admin, places);

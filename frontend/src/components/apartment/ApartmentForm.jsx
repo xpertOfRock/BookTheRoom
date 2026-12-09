@@ -5,6 +5,8 @@ import {
   AlertIcon,
   Box,
   Button,
+  Checkbox,
+  CheckboxGroup,
   Flex,
   FormControl,
   FormErrorMessage,
@@ -32,6 +34,7 @@ import ImagePicker from "../admin/ImagePicker";
 import i18n from "../../i18n";
 import { countryName } from "../../i18n/names";
 import { COUNTRIES } from "../../constants/countries";
+import { HOTEL_SERVICE_TYPES, serviceInfo } from "../../constants/hotelServices";
 import { fetchApartment, saveApartment } from "../../services/apartments";
 import { getCurrentUser, getCurrentUserId, isAuthorized } from "../../services/auth";
 
@@ -46,6 +49,7 @@ const EMPTY = {
   postalCode: "",
   telegram: "",
   instagram: "",
+  amenities: [],
 };
 
 const HANDLE_RE = /^@[A-Za-z0-9_.]{2,}$/;
@@ -128,6 +132,7 @@ function ApartmentForm({ apartmentId }) {
         postalCode: a.PostalCode ?? "",
         telegram: data.telegram ?? "",
         instagram: data.instagram ?? "",
+        amenities: data.amenities ?? [],
       });
       setExistingImages((data.images ?? []).filter(Boolean));
       // Saved values that break today's rules (e.g. an Instagram link) are shown right away.
@@ -168,6 +173,8 @@ function ApartmentForm({ apartmentId }) {
     data.append("PostalCode", values.postalCode.trim());
     if (values.telegram) data.append("Telegram", values.telegram.trim());
     if (values.instagram) data.append("Instagram", values.instagram.trim());
+    // The full list every time: the backend replaces the saved one, so unticking works too.
+    values.amenities.forEach((a) => data.append("Amenities", a));
     files.forEach((f) => data.append("Images", f));
 
     setSaving(true);
@@ -278,6 +285,24 @@ function ApartmentForm({ apartmentId }) {
               <Input {...field("street")} maxLength={200} />
               <FormErrorMessage>{errors.street}</FormErrorMessage>
             </FormControl>
+          </Section>
+
+          <Section title={t("apartments.amenities")} description={t("apartments.form.amenitiesHint")}>
+            <CheckboxGroup value={values.amenities} onChange={(amenities) => setValues((v) => ({ ...v, amenities }))}>
+              <SimpleGrid columns={{ base: 1, sm: 2, md: 3 }} spacingX={4} spacingY={3}>
+                {HOTEL_SERVICE_TYPES.map((type) => {
+                  const { label, icon } = serviceInfo(type);
+                  return (
+                    <Checkbox key={type} value={type}>
+                      <HStack spacing={2}>
+                        <Icon as={icon} color="gray.500" boxSize={3.5} />
+                        <Text fontSize="sm">{label}</Text>
+                      </HStack>
+                    </Checkbox>
+                  );
+                })}
+              </SimpleGrid>
+            </CheckboxGroup>
           </Section>
 
           <Section title={t("forms.photos")} description={t("apartments.form.photosHint")}>

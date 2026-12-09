@@ -104,6 +104,12 @@
                 query = query.Where(x => x.PriceForNight <= request.MaxPrice);
             }
 
+            // Like the hotel filter: a guest who ticks "Wi-Fi" and "pets" needs both.
+            foreach (var amenity in RepositoryHelpers.ParseEnums<HotelService>(request.Amenities))
+            {
+                query = query.Where(a => a.Amenities.Contains(amenity));
+            }
+
             Expression<Func<Apartment, object>> sortKey = request.SortItem?.ToLower() switch
             {
                 "title" => apartment => apartment.Title,
@@ -122,12 +128,13 @@
                     a.Address,
                     a.CreatedAt,
                     a.Images,
+                    a.Amenities,
                     Score = a.Comments!.Where(c => c.UserScore > 0).Average(c => (double?)c.UserScore)
                 })
                 .ToPagedResultAsync(request.Page, request.ItemsCount, token);
 
             var apartments = page.Items
-                .Select(a => new ApartmentSummary(a.Id, a.Title, a.PriceForNight, a.Address, a.CreatedAt, a.Images?.FirstOrDefault(), a.Score))
+                .Select(a => new ApartmentSummary(a.Id, a.Title, a.PriceForNight, a.Address, a.CreatedAt, a.Images?.FirstOrDefault(), a.Score, a.Amenities.Order().ToList()))
                 .ToList();
 
             return new PagedResult<ApartmentSummary>(apartments, page.TotalCount, page.Page, page.PageSize);
@@ -169,6 +176,7 @@
             }
 
             int affectedRows;
+            var amenities = request.Amenities?.Distinct().ToList() ?? [];
 
             if (request.Images is not null && request.Images.Count > 0)
             {
@@ -192,7 +200,8 @@
                 .SetProperty(a => a.Address.Street, request.Address.Street)
                 .SetProperty(a => a.Address.PostalCode, request.Address.PostalCode)
                 .SetProperty(a => a.Telegram, request.Telegram)
-                .SetProperty(a => a.Instagram, request.Instagram),token);
+                .SetProperty(a => a.Instagram, request.Instagram)
+                .SetProperty(a => a.Amenities, amenities), token);
 
             return affectedRows == 0
                 ? new Fail("Entity 'Apartment' was not found.", ErrorStatuses.NotFoundError)
