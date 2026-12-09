@@ -1,16 +1,8 @@
 using Api.Chat.Hubs;
 using Api.Exceptions.ExceptionHandler;
 using Application.DependencyInjection;
-using Application.Settings;
-using Infrastructure;
 using Infrastructure.DependencyInjection;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.IdentityModel.Tokens;
 using Prometheus;
-using System.Text;
 
 // Numbers in forms and query strings (coordinates, prices) always use "." as the decimal separator,
 // whatever the culture of the machine the API runs on.
@@ -33,75 +25,14 @@ builder.Services.Configure<HostOptions>(options =>
     options.ServicesStopConcurrently = true;
 });
 
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-{
-    options.UseNpgsql(builder.Configuration.GetConnectionString("Database"))
-        .ConfigureWarnings(warnings =>
-        {
-            warnings.Ignore(RelationalEventId.CommandExecuting);
-            warnings.Ignore(RelationalEventId.CommandExecuted);
-        });
-});
+// PostgreSQL, Redis, RabbitMQ and the third-party services.
+builder.Services.AddExternalDependencies(builder.Configuration);
 
-builder.Services.AddStackExchangeRedisCache(options =>
-{
-    options.Configuration = builder.Configuration.GetConnectionString("Redis");
-});
-
-builder.Services.AddIdentity<ApplicationUser, IdentityRole>(config =>
-{
-    config.Password.RequiredLength = 5;
-    config.Password.RequireDigit = false;
-    config.Password.RequireNonAlphanumeric = false;
-    config.Password.RequireUppercase = false;
-})
-    .AddEntityFrameworkStores<ApplicationDbContext>()
-    .AddDefaultTokenProviders();
-
-builder.Services.AddHttpClient();
-
-
+builder.Services.AddAuthenticationServices(builder.Configuration);
 
 builder.Services.AddResponseCompressionServices();
 
 builder.Services.AddRateLimiterServices();
-
-builder.Services.AddAuthentication(options =>
-{
-    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-})
-    .AddJwtBearer(options =>
-    { 
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidateAudience = true,      
-            ValidateLifetime = true,       
-            ValidateIssuerSigningKey = true,      
-            ValidIssuer = builder.Configuration["Jwt:Issuer"],       
-            ValidAudience = builder.Configuration["Jwt:Audience"],       
-            // Must use the same encoding as AuthService, which signs the tokens.
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
-        };
-
-        options.Events = new JwtBearerEvents
-        {
-            OnMessageReceived = context =>
-            {
-                var accessToken = context.Request.Query["access_token"];
-
-                var path = context.HttpContext.Request.Path;
-                if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/chat"))
-                {
-                    context.Token = accessToken;
-                }
-                return Task.CompletedTask;
-            }
-        };
-    });
-
-builder.Services.AddAuthorization();
 
 builder.Services.AddCors(options =>
 
@@ -113,19 +44,6 @@ builder.Services.AddCors(options =>
         policy.AllowCredentials();
     })
 );
-
-builder.Services.Configure<CloudinarySettings>(builder.Configuration.GetSection("CloudinarySettings"));
-
-builder.Services.Configure<BraintreeSettings>(builder.Configuration.GetSection("BraintreeGateway"));
-
-builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("EmailSettings"));
-
-builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("Jwt"));
-
-// Address <-> coordinates via OpenStreetMap: free, no key.
-builder.Services.Configure<GeocodingSettings>(builder.Configuration.GetSection("Geocoding"));
-
-builder.Services.Configure<ClaudeSettings>(builder.Configuration.GetSection("Claude"));
 
 builder.Services.AddEndpointsApiExplorer();
 
@@ -164,6 +82,9 @@ if (app.Environment.IsDevelopment())
 //        logger.LogError(ex, "An error occurred during seeding the database.");
 //    }
 //}
+
+// Accept-Language from the site: messages and the assistant answer in its language.
+app.UseRequestLanguages();
 
 app.UseRouting();
 

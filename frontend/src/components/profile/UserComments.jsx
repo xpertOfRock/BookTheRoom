@@ -1,15 +1,17 @@
 import { Link as RouterLink } from "react-router-dom";
 import { Box, Button, Flex, HStack, Icon, Skeleton, Stack, Text } from "@chakra-ui/react";
 import { FaArrowRight, FaCommentDots, FaHome, FaHotel, FaStar } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
 import EmptyState from "../ui/EmptyState";
 import { ProfilePager, ProfileToolbar } from "./ProfileListControls";
 
 const SORT_OPTIONS = [
-  { value: "date", label: "Date" },
-  { value: "rating", label: "Rating" },
+  { value: "date", label: "profile.reviews.sort.date" },
+  { value: "rating", label: "profile.reviews.sort.rating" },
 ];
 
 function ReviewCard({ comment, formatDate }) {
+  const { t } = useTranslation();
   const isHotel = Boolean(comment.hotelId);
   const link = isHotel ? `/hotels/${comment.hotelId}` : `/apartments/${comment.apartmentId}`;
 
@@ -18,13 +20,13 @@ function ReviewCard({ comment, formatDate }) {
       <Flex justify="space-between" align="center" gap={3} mb={2}>
         <HStack spacing={2} color="gray.500" fontSize="sm">
           <Icon as={isHotel ? FaHotel : FaHome} />
-          <Text>{isHotel ? "Hotel review" : "Apartment review"}</Text>
+          <Text>{isHotel ? t("profile.reviews.hotel") : t("profile.reviews.apartment")}</Text>
           <Text>·</Text>
           <Text>{formatDate(comment.createdAt)}</Text>
         </HStack>
         {/* Review scores use a 1–10 scale (10 stars in the review form). */}
         {comment.userScore > 0 && (
-          <HStack spacing={1} px={2} py={0.5} borderRadius="md" bg="accent.50" aria-label={`${comment.userScore} of 10`}>
+          <HStack spacing={1} px={2} py={0.5} borderRadius="md" bg="accent.50" aria-label={t("comments.form.scoreOf", { score: comment.userScore })}>
             <Icon as={FaStar} boxSize={3.5} color="accent.400" />
             <Text fontSize="sm" fontWeight="bold" color="accent.700">
               {comment.userScore}/10
@@ -43,19 +45,21 @@ function ReviewCard({ comment, formatDate }) {
         mt={3}
         rightIcon={<FaArrowRight />}
       >
-        Open {isHotel ? "hotel" : "apartment"}
+        {isHotel ? t("profile.reviews.openHotel") : t("profile.reviews.openApartment")}
       </Button>
     </Box>
   );
 }
 
-const UserComments = ({ commentFilter, setCommentFilter, comments, loading, formatDate }) => (
+function UserComments({ commentFilter, setCommentFilter, comments, loading, formatDate }) {
+  const { t } = useTranslation();
+  return (
   <Box>
     <ProfileToolbar
       filter={commentFilter}
       setFilter={setCommentFilter}
-      sortOptions={SORT_OPTIONS}
-      searchPlaceholder="Search in your reviews"
+      sortOptions={SORT_OPTIONS.map((o) => ({ ...o, label: t(o.label) }))}
+      searchPlaceholder={t("profile.reviews.search")}
     />
 
     {loading ? (
@@ -67,15 +71,15 @@ const UserComments = ({ commentFilter, setCommentFilter, comments, loading, form
     ) : comments.length === 0 ? (
       commentFilter.search ? (
         <EmptyState
-          title="No reviews match your search"
-          actionLabel="Clear search"
+          title={t("profile.reviews.noneMatch")}
+          actionLabel={t("listing.clearSearch")}
           onAction={() => setCommentFilter((f) => ({ ...f, search: "", page: 1 }))}
         />
       ) : (
         <EmptyState
           icon={FaCommentDots}
-          title="You haven’t written any reviews yet"
-          description="After a stay, share your impressions on the hotel or apartment page."
+          title={t("profile.reviews.none")}
+          description={t("profile.reviews.noneText")}
         />
       )
     ) : (
@@ -88,6 +92,7 @@ const UserComments = ({ commentFilter, setCommentFilter, comments, loading, form
 
     {!loading && <ProfilePager filter={commentFilter} setFilter={setCommentFilter} itemCount={comments.length} />}
   </Box>
-);
+  );
+}
 
 export default UserComments;

@@ -1,0 +1,46 @@
+{
+  "profile": {
+    "tabs": { "bookings": "Bookings", "reviews": "Reviews", "apartments": "My apartments" },
+    "updated": "Profile updated",
+    "role": { "admin": "admin", "user": "user" },
+    "memberSince": "Member since {{date}}",
+    "edit": "Edit profile",
+    "newestFirst": "Newest / highest first",
+    "oldestFirst": "Oldest / lowest first",
+    "toggleOrder": "Toggle sort order",
+    "previous": "Previous",
+    "page": "Page {{page}}",
+    "next": "Next",
+    "saveFailed": "Could not save your profile. Please try again.",
+    "changePhoto": "Change photo",
+    "clickPhoto": "Click the photo to change it",
+    "orders": {
+      "sort": { "date": "Booking date", "status": "Status" },
+      "moreOptions_one": "{{count}} more option",
+      "moreOptions_other": "{{count}} more options",
+      "order": "Order #{{id}}",
+      "search": "Hotel, city, country or status",
+      "noneMatch": "No bookings match your search",
+      "none": "No bookings yet",
+      "noneText": "When you book a room, it will appear here with its status and dates.",
+      "findHotel": "Find a hotel"
+    },
+    "reviews": {
+      "sort": { "date": "Date", "rating": "Rating" },
+      "hotel": "Hotel review",
+      "apartment": "Apartment review",
+      "openHotel": "Open hotel",
+      "openApartment": "Open apartment",
+      "search": "Search in your reviews",
+      "noneMatch": "No reviews match your search",
+      "none": "You haven’t written any reviews yet",
+      "noneText": "After a stay, share your impressions on the hotel or apartment page."
+    },
+    "apartments": {
+      "search": "Title, city or country",
+      "add": "Add apartment",
+      "none": "You haven’t listed any apartments",
+      "noneText": "List your apartment for free and chat with guests right on BookTheRoom."
+    }
+  }
+}

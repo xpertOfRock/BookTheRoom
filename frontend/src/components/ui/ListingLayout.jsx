@@ -29,6 +29,7 @@ import {
   WrapItem,
 } from "@chakra-ui/react";
 import { FaExclamationTriangle, FaSearch, FaSlidersH, FaSortAmountDown, FaSortAmountUp, FaTimes } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
 import EmptyState from "./EmptyState";
 import Pagination from "./Pagination";
 import { PropertyCardSkeleton } from "./PropertyCard";
@@ -45,7 +46,7 @@ function ListingLayout({
   filters,
   search,
   onSearchChange,
-  searchPlaceholder = "Search…",
+  searchPlaceholder,
   sortOptions,
   sortItem,
   onSortItemChange,
@@ -64,10 +65,11 @@ function ListingLayout({
   totalPages,
   totalCount,
   onPageChange,
-  emptyTitle = "Nothing found",
-  emptyDescription = "Try a different search or remove some filters.",
+  emptyTitle,
+  emptyDescription,
   children,
 }) {
+  const { t } = useTranslation();
   const filtersDrawer = useDisclosure();
   const hasActiveFilters = activeFilters.length > 0 || Boolean(search);
   const isDesc = sortOrder === "desc";
@@ -104,10 +106,10 @@ function ListingLayout({
           p={5}
         >
           <Flex justify="space-between" align="center" mb={4}>
-            <Heading size="sm">Filters</Heading>
+            <Heading size="sm">{t("listing.filters")}</Heading>
             {hasActiveFilters && (
               <Button size="xs" variant="ghost" onClick={onResetFilters}>
-                Reset all
+                {t("listing.resetAll")}
               </Button>
             )}
           </Flex>
@@ -132,10 +134,10 @@ function ListingLayout({
               <Input
                 value={search}
                 onChange={(e) => onSearchChange(e.target.value)}
-                placeholder={searchPlaceholder}
+                placeholder={searchPlaceholder ?? t("listing.searchPlaceholder")}
                 bg="gray.50"
                 border="none"
-                aria-label="Search"
+                aria-label={t("common.search")}
               />
               {search && (
                 <InputRightElement>
@@ -143,7 +145,7 @@ function ListingLayout({
                     size="xs"
                     variant="ghost"
                     icon={<FaTimes />}
-                    aria-label="Clear search"
+                    aria-label={t("listing.clearSearch")}
                     onClick={() => onSearchChange("")}
                   />
                 </InputRightElement>
@@ -157,7 +159,7 @@ function ListingLayout({
                 variant="outline"
                 onClick={filtersDrawer.onOpen}
               >
-                Filters{activeFilters.length > 0 ? ` (${activeFilters.length})` : ""}
+                {t("listing.filters")}{activeFilters.length > 0 ? ` (${activeFilters.length})` : ""}
               </Button>
 
               <Select
@@ -166,19 +168,19 @@ function ListingLayout({
                 minW="150px"
                 bg="gray.50"
                 border="none"
-                aria-label="Sort by"
+                aria-label={t("listing.sortBy")}
               >
                 {sortOptions.map((o) => (
                   <option key={o.value} value={o.value}>
-                    Sort: {o.label}
+                    {t("listing.sortOption", { label: o.label })}
                   </option>
                 ))}
               </Select>
 
-              <Tooltip label={isDesc ? "Descending" : "Ascending"} hasArrow>
+              <Tooltip label={isDesc ? t("listing.descending") : t("listing.ascending")} hasArrow>
                 <IconButton
                   variant="outline"
-                  aria-label={`Sort order: ${isDesc ? "descending" : "ascending"}`}
+                  aria-label={t("listing.sortOrder", { order: isDesc ? t("listing.descending") : t("listing.ascending") })}
                   icon={isDesc ? <FaSortAmountDown /> : <FaSortAmountUp />}
                   onClick={() => onSortOrderChange(isDesc ? "asc" : "desc")}
                 />
@@ -194,7 +196,7 @@ function ListingLayout({
                   display={{ base: "none", sm: "block" }}
                   bg="gray.50"
                   border="none"
-                  aria-label="Items per page"
+                  aria-label={t("listing.perPage")}
                 >
                   {[6, 9, 12, 15].map((n) => (
                     <option key={n} value={n}>
@@ -227,7 +229,7 @@ function ListingLayout({
               ))}
               <WrapItem>
                 <Button size="sm" variant="link" onClick={onResetFilters}>
-                  Clear all
+                  {t("listing.clearAll")}
                 </Button>
               </WrapItem>
             </Wrap>
@@ -236,8 +238,8 @@ function ListingLayout({
           {!loading && itemCount > 0 && (
             <Text color="gray.500" fontSize="sm" mt={4}>
               {totalCount !== undefined && page && pageSize
-                ? `Showing ${(page - 1) * pageSize + 1}–${(page - 1) * pageSize + itemCount} of ${totalCount} ${totalCount === 1 ? "result" : "results"}`
-                : `Showing ${itemCount} ${itemCount === 1 ? "result" : "results"}`}
+                ? t("listing.showingRange", { from: (page - 1) * pageSize + 1, to: (page - 1) * pageSize + itemCount, count: totalCount })
+                : t("listing.showing", { count: itemCount })}
             </Text>
           )}
 
@@ -252,9 +254,9 @@ function ListingLayout({
               // A failed request must not look like "nothing matches your search".
               <EmptyState
                 icon={FaExclamationTriangle}
-                title="We couldn’t load the list"
-                description="The server is not responding. Check your connection and try again."
-                actionLabel="Try again"
+                title={t("listing.loadErrorTitle")}
+                description={t("listing.loadErrorText")}
+                actionLabel={t("common.tryAgain")}
                 onAction={onRetry}
               />
             ) : itemCount > 0 ? (
@@ -266,9 +268,9 @@ function ListingLayout({
               </>
             ) : (
               <EmptyState
-                title={emptyTitle}
-                description={emptyDescription}
-                actionLabel={hasActiveFilters ? "Reset filters" : undefined}
+                title={emptyTitle ?? t("listing.emptyTitle")}
+                description={emptyDescription ?? t("listing.emptyText")}
+                actionLabel={hasActiveFilters ? t("listing.resetFilters") : undefined}
                 onAction={onResetFilters}
               />
             )}
@@ -281,13 +283,13 @@ function ListingLayout({
         <DrawerOverlay />
         <DrawerContent>
           <DrawerCloseButton />
-          <DrawerHeader>Filters</DrawerHeader>
+          <DrawerHeader>{t("listing.filters")}</DrawerHeader>
           <DrawerBody>{filters}</DrawerBody>
           <DrawerFooter gap={2}>
             <Button variant="ghost" onClick={onResetFilters}>
-              Reset
+              {t("listing.reset")}
             </Button>
-            <Button onClick={filtersDrawer.onClose}>Show results</Button>
+            <Button onClick={filtersDrawer.onClose}>{t("listing.showResults")}</Button>
           </DrawerFooter>
         </DrawerContent>
       </Drawer>

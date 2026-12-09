@@ -11,19 +11,18 @@ import ProfileEditForm from "../../components/profile/ProfileEditForm";
 import UserOrders from "../../components/profile/UserOrders";
 import UserComments from "../../components/profile/UserComments";
 import UserApartments from "../../components/profile/UserApartments";
+import { formatDate as formatLocalDate } from "../../i18n/names";
+import { useTranslation } from "react-i18next";
 
 const TABS = [
-  { key: "bookings", label: "Bookings", icon: FaSuitcase },
-  { key: "reviews", label: "Reviews", icon: FaCommentDots },
-  { key: "apartments", label: "My apartments", icon: FaHome },
+  { key: "bookings", label: "profile.tabs.bookings", icon: FaSuitcase },
+  { key: "reviews", label: "profile.tabs.reviews", icon: FaCommentDots },
+  { key: "apartments", label: "profile.tabs.apartments", icon: FaHome },
 ];
 
 const PAGE_SIZE = 5;
 
-const formatDate = (dateStr) =>
-  dateStr
-    ? new Date(dateStr).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })
-    : "—";
+const formatDate = (dateStr) => formatLocalDate(dateStr) || "—";
 
 /** Loads a paged list whenever its filter changes; ignores responses of outdated requests. */
 function usePagedList(fetcher, filter) {
@@ -46,13 +45,14 @@ function usePagedList(fetcher, filter) {
 }
 
 function Profile() {
+  const { t } = useTranslation();
   const [user, setUser] = useState(() => getCurrentUser());
   const editModal = useDisclosure();
   const toast = useToast();
 
   // ?tab=reviews etc. lets other pages link straight to a tab.
   const [searchParams, setSearchParams] = useSearchParams();
-  const tabIndex = Math.max(0, TABS.findIndex((t) => t.key === searchParams.get("tab")));
+  const tabIndex = Math.max(0, TABS.findIndex((tab) => tab.key === searchParams.get("tab")));
 
   const [orderFilter, setOrderFilter] = useState({
     search: "",
@@ -94,7 +94,7 @@ function Profile() {
     // Throws with the server's message; the modal shows it and stays open.
     const updated = await updateUser(data);
     setUser(updated);
-    toast({ title: "Profile updated", status: "success", duration: 3000, isClosable: true });
+    toast({ title: t("profile.updated"), status: "success", duration: 3000, isClosable: true });
   };
 
   return (
@@ -109,11 +109,11 @@ function Profile() {
           isLazy
         >
           <TabList overflowX="auto" pb={2} gap={1}>
-            {TABS.map((t) => (
-              <Tab key={t.key} flexShrink={0}>
+            {TABS.map((tab) => (
+              <Tab key={tab.key} flexShrink={0}>
                 <HStack spacing={2}>
-                  <Icon as={t.icon} />
-                  <Text>{t.label}</Text>
+                  <Icon as={tab.icon} />
+                  <Text>{t(tab.label)}</Text>
                 </HStack>
               </Tab>
             ))}

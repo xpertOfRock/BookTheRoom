@@ -28,10 +28,12 @@ import RoomFormModal from "../../components/admin/RoomFormModal";
 import ConfirmDialog from "../../components/admin/ConfirmDialog";
 import EmptyState from "../../components/ui/EmptyState";
 import { StarRating } from "../../components/ui/PropertyCard";
-import { ROOM_CATEGORIES } from "../../components/rooms/subcomponents/Rooms/Room";
+import { useTranslation } from "react-i18next";
+import { ROOM_CATEGORY_IDS, roomCategoryName } from "../../i18n/names";
 import { adminDeleteRoom, adminGetHotel, adminGetRoom, adminListRooms } from "../../services/admin";
 
 function AdminHotelRooms() {
+  const { t } = useTranslation();
   const { id } = useParams();
   const hotelId = Number(id);
   const toast = useToast();
@@ -80,7 +82,7 @@ function AdminHotelRooms() {
     const result = await adminGetRoom(hotelId, number);
     setLoadingEdit(null);
     if (!result.ok) {
-      toast({ title: "Couldn't open the room", description: result.message, status: "error" });
+      toast({ title: t("admin.rooms.openFailed"), description: result.message, status: "error" });
       return;
     }
     setEditing(result.data);
@@ -97,10 +99,10 @@ function AdminHotelRooms() {
     const result = await adminDeleteRoom(hotelId, deleting.number);
     setDeleteBusy(false);
     if (!result.ok) {
-      toast({ title: "Couldn't delete the room", description: result.message, status: "error" });
+      toast({ title: t("admin.rooms.deleteFailed"), description: result.message, status: "error" });
       return;
     }
-    toast({ title: `Room №${deleting.number} deleted`, status: "success", duration: 3000 });
+    toast({ title: t("admin.rooms.deleted", { number: deleting.number }), status: "success", duration: 3000 });
     setDeleting(null);
     load();
   };
@@ -109,7 +111,7 @@ function AdminHotelRooms() {
     <Stack spacing={6}>
       <Box>
         <Button as={RouterLink} to="/admin/hotels" variant="ghost" size="sm" leftIcon={<FaArrowLeft />} ml={-3} mb={2}>
-          All hotels
+          {t("hotels.all")}
         </Button>
         <Flex justify="space-between" align={{ base: "flex-start", sm: "flex-end" }} direction={{ base: "column", sm: "row" }} gap={3}>
           <Box minW={0}>
@@ -129,7 +131,7 @@ function AdminHotelRooms() {
           </Box>
           <HStack>
             <Button as={RouterLink} to={`/hotels/${hotelId}`} target="_blank" variant="outline" leftIcon={<FaExternalLinkAlt />}>
-              Public page
+              {t("admin.rooms.publicPage")}
             </Button>
             <Button
               leftIcon={<FaPlus />}
@@ -140,7 +142,7 @@ function AdminHotelRooms() {
               }}
               isDisabled={!hotel}
             >
-              Add room
+              {t("admin.overview.addRoom")}
             </Button>
           </HStack>
         </Flex>
@@ -164,9 +166,9 @@ function AdminHotelRooms() {
           <Box p={6}>
             <EmptyState
               icon={FaBed}
-              title="No rooms yet"
-              description="Guests can't book this hotel until it has at least one room."
-              actionLabel="Add the first room"
+              title={t("admin.rooms.none")}
+              description={t("admin.rooms.noneText")}
+              actionLabel={t("admin.rooms.addFirst")}
               onAction={() => {
                 setEditing(null);
                 setFormOpen(true);
@@ -177,10 +179,10 @@ function AdminHotelRooms() {
           <Table size="sm">
             <Thead>
               <Tr>
-                <Th py={4}>Room</Th>
-                <Th>Category</Th>
-                <Th isNumeric>Price / night</Th>
-                <Th textAlign="right">Actions</Th>
+                <Th py={4}>{t("admin.rooms.columns.room")}</Th>
+                <Th>{t("admin.rooms.columns.category")}</Th>
+                <Th isNumeric>{t("admin.rooms.columns.price")}</Th>
+                <Th textAlign="right">{t("admin.columns.actions")}</Th>
               </Tr>
             </Thead>
             <Tbody>
@@ -197,14 +199,14 @@ function AdminHotelRooms() {
                     </HStack>
                   </Td>
                   <Td>
-                    {ROOM_CATEGORIES.has(r.category) ? (
+                    {ROOM_CATEGORY_IDS.includes(r.category) ? (
                       <Badge colorScheme="brand" borderRadius="full" px={2} textTransform="none">
-                        {ROOM_CATEGORIES.get(r.category)}
+                        {roomCategoryName(r.category)}
                       </Badge>
                     ) : (
-                      <Tooltip label="Invalid category in the data. Edit the room to fix it." hasArrow>
+                      <Tooltip label={t("admin.rooms.invalidCategory")} hasArrow>
                         <Badge colorScheme="orange" borderRadius="full" px={2} textTransform="none">
-                          not set
+                          {t("admin.rooms.notSet")}
                         </Badge>
                       </Tooltip>
                     )}
@@ -214,14 +216,14 @@ function AdminHotelRooms() {
                   </Td>
                   <Td>
                     <HStack spacing={1} justify="flex-end">
-                      <Tooltip label="Edit room" hasArrow>
-                        <IconButton size="sm" variant="ghost" icon={<FaPen />} aria-label={`Edit room ${r.number}`} isLoading={loadingEdit === r.number} onClick={() => openEdit(r.number)} />
+                      <Tooltip label={t("admin.rooms.edit")} hasArrow>
+                        <IconButton size="sm" variant="ghost" icon={<FaPen />} aria-label={t("admin.rooms.editNumber", { number: r.number })} isLoading={loadingEdit === r.number} onClick={() => openEdit(r.number)} />
                       </Tooltip>
-                      <Tooltip label="Open public page" hasArrow>
-                        <IconButton as={RouterLink} to={`/hotels/${hotelId}/room/${r.number}`} target="_blank" size="sm" variant="ghost" icon={<FaExternalLinkAlt />} aria-label={`Open room ${r.number}`} />
+                      <Tooltip label={t("admin.hotels.openPublic")} hasArrow>
+                        <IconButton as={RouterLink} to={`/hotels/${hotelId}/room/${r.number}`} target="_blank" size="sm" variant="ghost" icon={<FaExternalLinkAlt />} aria-label={t("admin.rooms.openNumber", { number: r.number })} />
                       </Tooltip>
-                      <Tooltip label="Delete room" hasArrow>
-                        <IconButton size="sm" variant="ghost" colorScheme="red" icon={<FaTrash />} aria-label={`Delete room ${r.number}`} onClick={() => setDeleting(r)} />
+                      <Tooltip label={t("admin.rooms.delete")} hasArrow>
+                        <IconButton size="sm" variant="ghost" colorScheme="red" icon={<FaTrash />} aria-label={t("admin.rooms.deleteNumber", { number: r.number })} onClick={() => setDeleting(r)} />
                       </Tooltip>
                     </HStack>
                   </Td>
@@ -246,11 +248,10 @@ function AdminHotelRooms() {
         onClose={() => setDeleting(null)}
         onConfirm={confirmDelete}
         isLoading={deleteBusy}
-        title={`Delete room №${deleting?.number}?`}
-        confirmLabel="Delete room"
+        title={t("admin.rooms.deleteTitle", { number: deleting?.number })}
+        confirmLabel={t("admin.rooms.delete")}
       >
-        “{deleting?.name}” and its photos will be deleted permanently. This can’t be undone. A room with upcoming or current
-        bookings can’t be deleted until they’re completed or cancelled.
+        {t("admin.rooms.deleteText", { name: deleting?.name })}
       </ConfirmDialog>
     </Stack>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Box, Flex, Icon, IconButton, Image, SimpleGrid, Text } from "@chakra-ui/react";
 import { FaCloudUploadAlt, FaTimes } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
 
 export const MAX_IMAGES = 20;
 
@@ -9,6 +10,7 @@ export const MAX_IMAGES = 20;
  * The backend replaces ALL photos when new ones are uploaded, which the hint makes clear.
  */
 function ImagePicker({ files, onChange, existing = [], isInvalid }) {
+  const { t } = useTranslation();
   const input = useRef(null);
   const [dragging, setDragging] = useState(false);
 
@@ -50,12 +52,12 @@ function ImagePicker({ files, onChange, existing = [], isInvalid }) {
           add(e.dataTransfer.files);
         }}
         role="button"
-        aria-label="Upload photos"
+        aria-label={t("images.upload")}
       >
         <Icon as={FaCloudUploadAlt} boxSize={8} color="brand.400" />
-        <Text fontWeight="semibold">Drop photos here or click to choose</Text>
+        <Text fontWeight="semibold">{t("images.drop")}</Text>
         <Text fontSize="xs" color="gray.500">
-          JPG, PNG or WEBP · up to {MAX_IMAGES} photos · the first one is the cover
+          {t("images.formats", { count: MAX_IMAGES })}
         </Text>
         <input
           ref={input}
@@ -73,8 +75,8 @@ function ImagePicker({ files, onChange, existing = [], isInvalid }) {
       {existing.length > 0 && (
         <Text fontSize="xs" color={files.length ? "orange.500" : "gray.500"} mt={2}>
           {files.length
-            ? `The ${existing.length} current photo(s) will be replaced by the new ones.`
-            : "Current photos are kept unless you upload new ones."}
+            ? t("images.willReplace", { count: existing.length })
+            : t("images.kept")}
         </Text>
       )}
 
@@ -86,7 +88,7 @@ function ImagePicker({ files, onChange, existing = [], isInvalid }) {
                 <Image src={src} alt="" w="full" h="full" objectFit="cover" />
                 {i === 0 && (
                   <Text position="absolute" bottom={0} left={0} right={0} fontSize="2xs" bg="blackAlpha.600" color="white" textAlign="center">
-                    Cover
+                    {t("images.cover")}
                   </Text>
                 )}
               </Box>
@@ -96,11 +98,11 @@ function ImagePicker({ files, onChange, existing = [], isInvalid }) {
               <Image src={p.url} alt={p.file.name} w="full" h="full" objectFit="cover" />
               {i === 0 && (
                 <Text position="absolute" bottom={0} left={0} right={0} fontSize="2xs" bg="blackAlpha.600" color="white" textAlign="center">
-                  Cover
+                  {t("images.cover")}
                 </Text>
               )}
               <IconButton
-                aria-label={`Remove ${p.file.name}`}
+                aria-label={t("images.remove", { name: p.file.name })}
                 icon={<FaTimes />}
                 size="xs"
                 position="absolute"

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { adminListHotels, adminListRooms } from "../../services/admin";
+import i18n from "../../i18n";
 
 /** Hotels + all rooms for the admin pages, with a reload() after create/update/delete. */
 export default function useAdminData() {
@@ -13,7 +14,7 @@ export default function useAdminData() {
     setError("");
     const [h, r] = await Promise.all([adminListHotels(), adminListRooms()]);
     if (!h.ok || !r.ok) {
-      setError((!h.ok ? h.message : r.message) || "Could not load data.");
+      setError((!h.ok ? h.message : r.message) || i18n.t("admin.loadFailed"));
     } else {
       setHotels(h.data.hotels ?? []);
       setRooms(r.data.rooms ?? []);

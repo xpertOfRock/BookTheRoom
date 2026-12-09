@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import L from "leaflet";
+import { useTranslation } from "react-i18next";
 import {
   Box,
   Button,
@@ -31,6 +32,7 @@ const round = (n) => Math.round(n * 1e7) / 1e7;
  * value = { latitude, longitude } | null; onChange(point | null); onAddressFound(geocodedAddress)
  */
 function LocationPicker({ value, onChange, onAddressFound, height = "300px" }) {
+  const { t } = useTranslation();
   const point = value && hasPoint(value.latitude, value.longitude) ? value : null;
   const { containerRef, mapRef } = useLeafletMap(
     point ? { center: [point.latitude, point.longitude], zoom: 16 } : WORLD
@@ -121,7 +123,7 @@ function LocationPicker({ value, onChange, onAddressFound, height = "300px" }) {
   const runSearch = async () => {
     const q = query.trim();
     if (q.length < 3) {
-      setMessage({ status: "error", text: "Type at least 3 characters." });
+      setMessage({ status: "error", text: t("map.minChars") });
       return;
     }
     setSearching(true);
@@ -135,7 +137,7 @@ function LocationPicker({ value, onChange, onAddressFound, height = "300px" }) {
     }
     setResults(result.data);
     if (result.data.length === 0) {
-      setMessage({ status: "error", text: "Nothing found. Try the street and city, or click the map." });
+      setMessage({ status: "error", text: t("map.nothingFound") });
     } else if (result.data.length === 1) {
       pickResult(result.data[0]);
     }
@@ -157,7 +159,7 @@ function LocationPicker({ value, onChange, onAddressFound, height = "300px" }) {
     }
     const parsed = parseCoordinates(coordsText);
     if (!parsed) {
-      setCoordsError("Use “latitude, longitude” (e.g. 34.0944, -118.3744) or paste a Google Maps link.");
+      setCoordsError(t("map.coordsInvalid"));
       return;
     }
     setCoordsError("");
@@ -183,12 +185,12 @@ function LocationPicker({ value, onChange, onAddressFound, height = "300px" }) {
                 }
                 if (e.key === "Escape") setResults(null);
               }}
-              placeholder="Search: hotel name, street and city"
-              aria-label="Search for an address"
+              placeholder={t("map.searchPlaceholder")}
+              aria-label={t("map.searchLabel")}
             />
           </InputGroup>
           <Button onClick={runSearch} isLoading={searching} flexShrink={0}>
-            Find
+            {t("map.find")}
           </Button>
         </HStack>
 
@@ -254,7 +256,7 @@ function LocationPicker({ value, onChange, onAddressFound, height = "300px" }) {
             whiteSpace="nowrap"
           >
             <Icon as={FaCrosshairs} color="brand.500" />
-            Click the map to put the pin
+            {t("map.clickToPin")}
           </Flex>
         )}
       </Box>
@@ -262,13 +264,13 @@ function LocationPicker({ value, onChange, onAddressFound, height = "300px" }) {
       {(looking || message) && (
         <HStack fontSize="sm" color={message?.status === "error" ? "red.500" : "gray.600"} align="start">
           {looking ? <Spinner size="xs" mt={1} /> : <Icon as={FaMapMarkerAlt} mt={0.5} flexShrink={0} />}
-          <Text>{looking ? "Looking up the address…" : message.text}</Text>
+          <Text>{looking ? t("map.lookingUp") : message.text}</Text>
         </HStack>
       )}
 
       <FormControl isInvalid={Boolean(coordsError)}>
         <FormLabel fontSize="sm" mb={1}>
-          Coordinates
+          {t("map.coordinates")}
         </FormLabel>
         <HStack>
           <Input
@@ -296,14 +298,14 @@ function LocationPicker({ value, onChange, onAddressFound, height = "300px" }) {
                 callbacks.current.onChange(null);
               }}
             >
-              Remove pin
+              {t("map.removePin")}
             </Button>
           )}
         </HStack>
         {coordsError ? (
           <FormErrorMessage>{coordsError}</FormErrorMessage>
         ) : (
-          <FormHelperText>Latitude, longitude — or paste a link from Google Maps.</FormHelperText>
+          <FormHelperText>{t("map.coordsHint")}</FormHelperText>
         )}
       </FormControl>
     </Stack>

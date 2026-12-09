@@ -1,35 +1,37 @@
 import { Box, Container, Flex, Heading, HStack, Icon, Link, SimpleGrid, Stack, Text } from "@chakra-ui/react";
 import { Link as RouterLink } from "react-router-dom";
 import { FaHotel } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
 
 // Only routes that exist in the app (the old /about, /contact, /privacy links led to blank pages).
 const COLUMNS = [
   {
-    title: "Explore",
+    title: "footer.explore",
     links: [
-      { to: "/hotels", label: "Hotels" },
-      { to: "/apartments", label: "Apartments" },
-      { to: "/apartments/create", label: "List your apartment" },
+      { to: "/hotels", label: "nav.hotels" },
+      { to: "/apartments", label: "nav.apartments" },
+      { to: "/apartments/create", label: "footer.listYourApartment" },
     ],
   },
   {
-    title: "Help",
+    title: "footer.help",
     links: [
-      { to: "/faq", label: "FAQ" },
-      { to: "/support", label: "Support" },
+      { to: "/faq", label: "nav.faq" },
+      { to: "/support", label: "nav.support" },
     ],
   },
   {
-    title: "Account",
+    title: "footer.account",
     links: [
-      { to: "/profile", label: "My bookings" },
-      { to: "/login", label: "Log in" },
-      { to: "/register", label: "Sign up" },
+      { to: "/profile", label: "footer.myBookings" },
+      { to: "/login", label: "nav.login" },
+      { to: "/register", label: "nav.signup" },
     ],
   },
 ];
 
 function Footer() {
+  const { t } = useTranslation();
   return (
     <Box bg="brand.900" color="whiteAlpha.800" mt={16}>
       <Container maxW="7xl" py={12} px={{ base: 4, md: 8 }}>
@@ -44,14 +46,14 @@ function Footer() {
               </Text>
             </HStack>
             <Text fontSize="sm" maxW="240px">
-              Book rooms in hotels and private apartments quickly and securely.
+              {t("footer.tagline")}
             </Text>
           </Stack>
 
           {COLUMNS.map((col) => (
             <Stack key={col.title} spacing={2}>
               <Heading size="xs" color="white" textTransform="uppercase" letterSpacing="wider" mb={1}>
-                {col.title}
+                {t(col.title)}
               </Heading>
               {col.links.map((l) => (
                 <Link
@@ -61,7 +63,7 @@ function Footer() {
                   fontSize="sm"
                   _hover={{ color: "white", textDecoration: "none" }}
                 >
-                  {l.label}
+                  {t(l.label)}
                 </Link>
               ))}
             </Stack>
@@ -71,7 +73,7 @@ function Footer() {
       <Box borderTopWidth="1px" borderColor="whiteAlpha.200">
         <Container maxW="7xl" py={5} px={{ base: 4, md: 8 }}>
           <Text fontSize="sm" color="whiteAlpha.600">
-            © {new Date().getFullYear()} BookTheRoom. All rights reserved.
+            {t("footer.rights", { year: new Date().getFullYear() })}
           </Text>
         </Container>
       </Box>

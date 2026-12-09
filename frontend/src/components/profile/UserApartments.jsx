@@ -1,6 +1,7 @@
 import { Link as RouterLink } from "react-router-dom";
 import { Box, Button, Flex, SimpleGrid } from "@chakra-ui/react";
 import { FaHome, FaPlus } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
 import ApartmentCard from "../apartment/ApartmentCard";
 import EmptyState from "../ui/EmptyState";
 import { PropertyCardSkeleton } from "../ui/PropertyCard";
@@ -8,24 +9,26 @@ import { ProfilePager, ProfileToolbar } from "./ProfileListControls";
 
 // Values must match the backend sort keys.
 const SORT_OPTIONS = [
-  { value: "id", label: "Newest" },
-  { value: "title", label: "Title" },
-  { value: "price", label: "Price" },
+  { value: "id", label: "hotels.sort.newest" },
+  { value: "title", label: "apartments.sort.title" },
+  { value: "price", label: "apartments.sort.price" },
 ];
 
-const UserApartments = ({ aptFilter, setAptFilter, apartments, loading }) => (
+function UserApartments({ aptFilter, setAptFilter, apartments, loading }) {
+  const { t } = useTranslation();
+  return (
   <Box>
     <Flex gap={3} align={{ sm: "flex-start" }} direction={{ base: "column", sm: "row" }}>
       <Box flex="1">
         <ProfileToolbar
           filter={aptFilter}
           setFilter={setAptFilter}
-          sortOptions={SORT_OPTIONS}
-          searchPlaceholder="Title, city or country"
+          sortOptions={SORT_OPTIONS.map((o) => ({ ...o, label: t(o.label) }))}
+          searchPlaceholder={t("profile.apartments.search")}
         />
       </Box>
       <Button as={RouterLink} to="/apartments/create" size="sm" leftIcon={<FaPlus />} colorScheme="accent">
-        Add apartment
+        {t("profile.apartments.add")}
       </Button>
     </Flex>
 
@@ -38,16 +41,16 @@ const UserApartments = ({ aptFilter, setAptFilter, apartments, loading }) => (
     ) : apartments.length === 0 ? (
       aptFilter.search ? (
         <EmptyState
-          title="No apartments match your search"
-          actionLabel="Clear search"
+          title={t("apartments.empty")}
+          actionLabel={t("listing.clearSearch")}
           onAction={() => setAptFilter((f) => ({ ...f, search: "", page: 1 }))}
         />
       ) : (
         <EmptyState
           icon={FaHome}
-          title="You haven’t listed any apartments"
-          description="List your apartment for free and chat with guests right on BookTheRoom."
-          actionLabel="List an apartment"
+          title={t("profile.apartments.none")}
+          description={t("profile.apartments.noneText")}
+          actionLabel={t("nav.listApartment")}
           actionTo="/apartments/create"
         />
       )
@@ -70,6 +73,7 @@ const UserApartments = ({ aptFilter, setAptFilter, apartments, loading }) => (
 
     {!loading && <ProfilePager filter={aptFilter} setFilter={setAptFilter} itemCount={apartments.length} />}
   </Box>
-);
+  );
+}
 
 export default UserApartments;

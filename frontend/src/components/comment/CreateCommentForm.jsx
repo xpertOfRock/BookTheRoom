@@ -15,18 +15,20 @@ import {
   useToast,
 } from "@chakra-ui/react";
 import { FaStar } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
 import { scoreLabel } from "./scoreLabels";
 
 const MAX_LENGTH = 2000;
 
 /** 1–10 star picker with hover preview and a word label ("8 · Very good"). */
 function ScorePicker({ value, onChange }) {
+  const { t } = useTranslation();
   const [hover, setHover] = useState(0);
   const shown = hover || value;
 
   return (
     <Box>
-      <Flex wrap="wrap" gap={0.5} onMouseLeave={() => setHover(0)} role="radiogroup" aria-label="Your score from 1 to 10">
+      <Flex wrap="wrap" gap={0.5} onMouseLeave={() => setHover(0)} role="radiogroup" aria-label={t("comments.form.scoreGroup")}>
         {Array.from({ length: 10 }, (_, i) => {
           const score = i + 1;
           return (
@@ -36,7 +38,7 @@ function ScorePicker({ value, onChange }) {
               key={score}
               role="radio"
               aria-checked={value === score}
-              aria-label={`${score} of 10`}
+              aria-label={t("comments.form.scoreOf", { score })}
               p={0.5}
               onMouseEnter={() => setHover(score)}
               onFocus={() => setHover(score)}
@@ -51,10 +53,10 @@ function ScorePicker({ value, onChange }) {
         })}
       </Flex>
       <Text fontSize="sm" mt={1} color={shown ? "gray.700" : "gray.400"} minH="20px">
-        {shown ? `${shown} · ${scoreLabel(shown)}` : "Optional: tap a star to rate"}
+        {shown ? `${shown} · ${scoreLabel(shown)}` : t("comments.form.optional")}
         {value > 0 && !hover && (
           <Button variant="link" size="xs" ml={3} onClick={() => onChange(0)}>
-            clear
+            {t("comments.form.clear")}
           </Button>
         )}
       </Text>
@@ -62,7 +64,8 @@ function ScorePicker({ value, onChange }) {
   );
 }
 
-function CreateCommentForm({ propertyId, hasRatedComments, onAddComment, propertyType, propertyLabel = "place", onCancel }) {
+function CreateCommentForm({ propertyId, hasRatedComments, onAddComment, propertyType, propertyKind, onCancel }) {
+  const { t } = useTranslation();
   const toast = useToast();
   const [description, setDescription] = useState("");
   const [rating, setRating] = useState(0);
@@ -72,7 +75,7 @@ function CreateCommentForm({ propertyId, hasRatedComments, onAddComment, propert
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!description.trim()) {
-      setError("Write a few words about your stay.");
+      setError(t("comments.form.writeFew"));
       return;
     }
 
@@ -87,10 +90,10 @@ function CreateCommentForm({ propertyId, hasRatedComments, onAddComment, propert
       });
       setDescription("");
       setRating(0);
-      toast({ title: "Thanks for your review!", status: "success", duration: 3000 });
+      toast({ title: t("comments.form.thanks"), status: "success", duration: 3000 });
       onCancel?.();
     } catch (err) {
-      setError(err?.message || "Couldn't post your review. Please try again.");
+      setError(err?.message || t("comments.form.failed"));
     } finally {
       setLoading(false);
     }
@@ -101,19 +104,19 @@ function CreateCommentForm({ propertyId, hasRatedComments, onAddComment, propert
       {!hasRatedComments ? (
         <FormControl mb={4}>
           <FormLabel fontSize="sm" mb={1}>
-            Your score
+            {t("comments.form.yourScore")}
           </FormLabel>
           <ScorePicker value={rating} onChange={setRating} />
         </FormControl>
       ) : (
         <Text fontSize="sm" color="gray.500" mb={4}>
-          You’ve already rated this {propertyLabel}. You can still write another review.
+          {t("comments.form.alreadyRated", { context: propertyKind })}
         </Text>
       )}
 
       <FormControl isInvalid={Boolean(error)}>
         <FormLabel fontSize="sm" mb={1}>
-          Your review
+          {t("comments.form.yourReview")}
         </FormLabel>
         <Textarea
           value={description}
@@ -121,7 +124,7 @@ function CreateCommentForm({ propertyId, hasRatedComments, onAddComment, propert
             setDescription(e.target.value);
             if (error) setError("");
           }}
-          placeholder={`What did you like about this ${propertyLabel}? What could be better?`}
+          placeholder={t("comments.form.placeholder", { context: propertyKind })}
           rows={4}
           maxLength={MAX_LENGTH}
           bg="white"
@@ -143,11 +146,11 @@ function CreateCommentForm({ propertyId, hasRatedComments, onAddComment, propert
       <HStack justify="flex-end" mt={3} spacing={2}>
         {onCancel && (
           <Button variant="ghost" onClick={onCancel} isDisabled={loading}>
-            Cancel
+            {t("common.cancel")}
           </Button>
         )}
-        <Button type="submit" isLoading={loading} loadingText="Posting…" isDisabled={!description.trim()}>
-          Post review
+        <Button type="submit" isLoading={loading} loadingText={t("comments.form.posting")} isDisabled={!description.trim()}>
+          {t("comments.form.post")}
         </Button>
       </HStack>
     </Box>

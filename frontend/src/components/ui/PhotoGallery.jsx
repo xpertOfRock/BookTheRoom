@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Badge, Box, Flex, HStack, Icon, IconButton, Image, Text } from "@chakra-ui/react";
 import { FaChevronLeft, FaChevronRight, FaExpand, FaImage } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
 
 /**
  * Main photo with arrows + a scrollable strip of thumbnails.
@@ -8,6 +9,7 @@ import { FaChevronLeft, FaChevronRight, FaExpand, FaImage } from "react-icons/fa
  * "More images" grid. Clicking the main photo calls onOpen(index) (lightbox).
  */
 function PhotoGallery({ images = [], alt = "", onOpen, height = { base: "260px", md: "432px" } }) {
+  const { t } = useTranslation();
   const photos = images.filter(Boolean);
   const [index, setIndex] = useState(0);
 
@@ -17,7 +19,7 @@ function PhotoGallery({ images = [], alt = "", onOpen, height = { base: "260px",
     return (
       <Flex h={height} bg="brand.50" borderRadius="card" align="center" justify="center" direction="column" color="brand.300" gap={2}>
         <Icon as={FaImage} boxSize={12} />
-        <Text>No photos yet</Text>
+        <Text>{t("listing.noPhotos")}</Text>
       </Flex>
     );
   }
@@ -39,11 +41,11 @@ function PhotoGallery({ images = [], alt = "", onOpen, height = { base: "260px",
           if (e.key === "ArrowLeft") go(-1);
           if (e.key === "ArrowRight") go(1);
         }}
-        aria-label="Photo gallery, use arrow keys to switch photos"
+        aria-label={t("images.gallery")}
       >
         <Image
           src={photos[index]}
-          alt={`${alt} — photo ${index + 1}`}
+          alt={t("images.photoAlt", { alt, number: index + 1 })}
           w="full"
           h="full"
           objectFit="cover"
@@ -54,7 +56,7 @@ function PhotoGallery({ images = [], alt = "", onOpen, height = { base: "260px",
         {photos.length > 1 && (
           <>
             <IconButton
-              aria-label="Previous photo"
+              aria-label={t("images.previous")}
               icon={<FaChevronLeft />}
               position="absolute"
               left={3}
@@ -69,7 +71,7 @@ function PhotoGallery({ images = [], alt = "", onOpen, height = { base: "260px",
               onClick={() => go(-1)}
             />
             <IconButton
-              aria-label="Next photo"
+              aria-label={t("images.next")}
               icon={<FaChevronRight />}
               position="absolute"
               right={3}
@@ -92,7 +94,7 @@ function PhotoGallery({ images = [], alt = "", onOpen, height = { base: "260px",
           </Badge>
           {onOpen && (
             <IconButton
-              aria-label="Open full screen"
+              aria-label={t("images.fullScreen")}
               icon={<FaExpand />}
               size="xs"
               bg="blackAlpha.700"
@@ -122,7 +124,7 @@ function PhotoGallery({ images = [], alt = "", onOpen, height = { base: "260px",
               _hover={{ opacity: 1 }}
               transition="all 0.15s"
               onClick={() => setIndex(i)}
-              aria-label={`Show photo ${i + 1}`}
+              aria-label={t("images.show", { number: i + 1 })}
             >
               <Image src={src} alt="" w="full" h="full" objectFit="cover" loading="lazy" />
             </Box>

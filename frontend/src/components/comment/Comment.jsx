@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { Avatar, Badge, Box, Button, Flex, HStack, Icon, Text, Tooltip } from "@chakra-ui/react";
 import { FaStar } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
 import { scoreColor, scoreLabel, timeAgo } from "./scoreLabels";
+import { currentLocale } from "../../i18n";
 
 const LONG_REVIEW = 280;
 
 /** One review: author, relative date, 1–10 score with a word label and expandable text. */
 function Comment({ username, description, createdAt, isCurrentUser, userScore }) {
+  const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const isLong = (description?.length ?? 0) > LONG_REVIEW;
   const hasScore = userScore !== undefined && userScore !== null && userScore > 0;
@@ -28,11 +31,11 @@ function Comment({ username, description, createdAt, isCurrentUser, userScore })
             </Text>
             {isCurrentUser && (
               <Badge colorScheme="brand" borderRadius="full" px={2} textTransform="none">
-                You
+                {t("comments.you")}
               </Badge>
             )}
           </HStack>
-          <Tooltip label={new Date(createdAt).toLocaleString("en-US")} hasArrow openDelay={400}>
+          <Tooltip label={new Date(createdAt).toLocaleString(currentLocale())} hasArrow openDelay={400}>
             <Text fontSize="xs" color="gray.500" w="fit-content">
               {timeAgo(createdAt)}
             </Text>
@@ -47,7 +50,7 @@ function Comment({ username, description, createdAt, isCurrentUser, userScore })
             bg={`${scoreColor(userScore)}.50`}
             color={`${scoreColor(userScore)}.700`}
             flexShrink={0}
-            aria-label={`Score ${userScore} of 10`}
+            aria-label={t("comments.scoreOf10", { score: userScore })}
           >
             <Icon as={FaStar} boxSize={3} color="accent.400" />
             <Text fontWeight="bold" fontSize="sm">
@@ -65,7 +68,7 @@ function Comment({ username, description, createdAt, isCurrentUser, userScore })
       </Text>
       {isLong && (
         <Button variant="link" size="sm" mt={1} onClick={() => setExpanded((v) => !v)}>
-          {expanded ? "Show less" : "Read more"}
+          {expanded ? t("listing.showLess") : t("comments.readMore")}
         </Button>
       )}
     </Box>

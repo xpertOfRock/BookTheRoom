@@ -27,6 +27,7 @@ import {
   useToast,
 } from "@chakra-ui/react";
 import { FaBed, FaExternalLinkAlt, FaHotel, FaPen, FaPlus, FaSearch, FaTrash } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
 import useAdminData from "./useAdminData";
 import HotelFormModal from "../../components/admin/HotelFormModal";
 import ConfirmDialog from "../../components/admin/ConfirmDialog";
@@ -35,6 +36,7 @@ import { StarRating } from "../../components/ui/PropertyCard";
 import { adminDeleteHotel, adminGetHotel } from "../../services/admin";
 
 function AdminHotels() {
+  const { t } = useTranslation();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const { hotels, rooms, loading, error, reload } = useAdminData();
@@ -65,7 +67,7 @@ function AdminHotels() {
     const result = await adminGetHotel(id);
     setLoadingEditId(null);
     if (!result.ok) {
-      toast({ title: "Couldn't open the hotel", description: result.message, status: "error" });
+      toast({ title: t("admin.hotels.openFailed"), description: result.message, status: "error" });
       return;
     }
     setEditing(result.data);
@@ -90,10 +92,10 @@ function AdminHotels() {
     const result = await adminDeleteHotel(deleting.id);
     setDeleteBusy(false);
     if (!result.ok) {
-      toast({ title: "Couldn't delete the hotel", description: result.message, status: "error" });
+      toast({ title: t("admin.hotels.deleteFailed"), description: result.message, status: "error" });
       return;
     }
-    toast({ title: `“${deleting.name}” deleted`, status: "success", duration: 3000 });
+    toast({ title: t("admin.deleted", { name: deleting.name }), status: "success", duration: 3000 });
     setDeleting(null);
     reload();
   };
@@ -102,11 +104,11 @@ function AdminHotels() {
     <Stack spacing={6}>
       <Flex justify="space-between" align={{ base: "flex-start", sm: "center" }} direction={{ base: "column", sm: "row" }} gap={3}>
         <Box>
-          <Heading size="lg">Hotels & rooms</Heading>
-          <Text color="gray.500">Create, edit and delete hotels. Open a hotel to manage its rooms.</Text>
+          <Heading size="lg">{t("admin.nav.hotels")}</Heading>
+          <Text color="gray.500">{t("admin.hotels.subtitle")}</Text>
         </Box>
         <Button leftIcon={<FaPlus />} colorScheme="accent" onClick={openCreate}>
-          Add hotel
+          {t("admin.hotels.add")}
         </Button>
       </Flex>
 
@@ -114,7 +116,7 @@ function AdminHotels() {
         <InputLeftElement pointerEvents="none" color="gray.400">
           <FaSearch />
         </InputLeftElement>
-        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Find a hotel by name or location" bg="white" />
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("admin.hotels.search")} bg="white" />
       </InputGroup>
 
       {error && (
@@ -135,9 +137,9 @@ function AdminHotels() {
           <Box p={6}>
             <EmptyState
               icon={FaHotel}
-              title={search ? "No hotels match your search" : "No hotels yet"}
-              description={search ? undefined : "Add the first hotel, then its rooms."}
-              actionLabel={search ? "Clear search" : "Add hotel"}
+              title={search ? t("hotels.empty") : t("admin.hotels.none")}
+              description={search ? undefined : t("admin.hotels.noneText")}
+              actionLabel={search ? t("listing.clearSearch") : t("admin.hotels.add")}
               onAction={search ? () => setSearch("") : openCreate}
             />
           </Box>
@@ -145,11 +147,11 @@ function AdminHotels() {
           <Table size="sm" variant="simple">
             <Thead>
               <Tr>
-                <Th py={4}>Hotel</Th>
-                <Th>Location</Th>
-                <Th>Class</Th>
-                <Th isNumeric>Rooms</Th>
-                <Th textAlign="right">Actions</Th>
+                <Th py={4}>{t("admin.hotels.columns.hotel")}</Th>
+                <Th>{t("hotels.location")}</Th>
+                <Th>{t("admin.hotels.columns.class")}</Th>
+                <Th isNumeric>{t("admin.overview.rooms")}</Th>
+                <Th textAlign="right">{t("admin.columns.actions")}</Th>
               </Tr>
             </Thead>
             <Tbody>
@@ -177,21 +179,21 @@ function AdminHotels() {
                       <StarRating value={h.rating} />
                     </Td>
                     <Td isNumeric>
-                      {count > 0 ? count : <Badge colorScheme="orange">none</Badge>}
+                      {count > 0 ? count : <Badge colorScheme="orange">{t("admin.hotels.noRoomsBadge")}</Badge>}
                     </Td>
                     <Td>
                       <HStack spacing={1} justify="flex-end">
                         <Button as={RouterLink} to={`/admin/hotels/${h.id}/rooms`} size="sm" variant="outline" leftIcon={<FaBed />}>
-                          Rooms
+                          {t("admin.overview.rooms")}
                         </Button>
-                        <Tooltip label="Edit hotel" hasArrow>
-                          <IconButton size="sm" variant="ghost" icon={<FaPen />} aria-label={`Edit ${h.name}`} isLoading={loadingEditId === h.id} onClick={() => openEdit(h.id)} />
+                        <Tooltip label={t("admin.hotels.edit")} hasArrow>
+                          <IconButton size="sm" variant="ghost" icon={<FaPen />} aria-label={t("admin.editName", { name: h.name })} isLoading={loadingEditId === h.id} onClick={() => openEdit(h.id)} />
                         </Tooltip>
-                        <Tooltip label="Open public page" hasArrow>
-                          <IconButton as={RouterLink} to={`/hotels/${h.id}`} target="_blank" size="sm" variant="ghost" icon={<FaExternalLinkAlt />} aria-label={`Open ${h.name}`} />
+                        <Tooltip label={t("admin.hotels.openPublic")} hasArrow>
+                          <IconButton as={RouterLink} to={`/hotels/${h.id}`} target="_blank" size="sm" variant="ghost" icon={<FaExternalLinkAlt />} aria-label={t("admin.openName", { name: h.name })} />
                         </Tooltip>
-                        <Tooltip label="Delete hotel" hasArrow>
-                          <IconButton size="sm" variant="ghost" colorScheme="red" icon={<FaTrash />} aria-label={`Delete ${h.name}`} onClick={() => setDeleting({ ...h, roomCount: count })} />
+                        <Tooltip label={t("admin.hotels.delete")} hasArrow>
+                          <IconButton size="sm" variant="ghost" colorScheme="red" icon={<FaTrash />} aria-label={t("admin.deleteName", { name: h.name })} onClick={() => setDeleting({ ...h, roomCount: count })} />
                         </Tooltip>
                       </HStack>
                     </Td>
@@ -210,12 +212,10 @@ function AdminHotels() {
         onClose={() => setDeleting(null)}
         onConfirm={confirmDelete}
         isLoading={deleteBusy}
-        title={`Delete “${deleting?.name}”?`}
-        confirmLabel="Delete hotel"
+        title={t("apartments.deleteTitle", { title: deleting?.name })}
+        confirmLabel={t("admin.hotels.delete")}
       >
-        This permanently deletes the hotel{deleting?.roomCount ? ` and its ${deleting.roomCount} room(s)` : ""}, together with
-        its photos. This can’t be undone. A hotel with upcoming or current bookings can’t be deleted until they’re completed
-        or cancelled.
+        {deleting?.roomCount ? t("admin.hotels.deleteTextRooms", { count: deleting.roomCount }) : t("admin.hotels.deleteText")}
       </ConfirmDialog>
     </Stack>
   );

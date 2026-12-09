@@ -1,0 +1,31 @@
+{
+  "home": {
+    "searchHotels": "Where are you going? City, country or hotel",
+    "searchApartments": "City or country",
+    "destination": "Destination",
+    "badge": "Hotels & private apartments in one place",
+    "title": "Find your next stay",
+    "titleAccent": "in minutes",
+    "subtitle": "Compare hotels, chat with apartment owners and book securely online.",
+    "popular": "Popular:",
+    "browseHotels": "Browse hotels",
+    "browseHotelsText": "Rooms with fixed prices, instant booking.",
+    "browseApartments": "Browse apartments",
+    "browseApartmentsText": "Private homes from hosts, chat before you book.",
+    "why": "Why BookTheRoom",
+    "whyTitle": "Everything you need for a smooth trip",
+    "features": {
+      "easyBooking": { "title": "Easy booking", "text": "Find a hotel room or a private apartment and book it in a few clicks." },
+      "securePayment": { "title": "Secure payment", "text": "Card payments are processed by Braintree. We never store your card details." },
+      "support": { "title": "24/7 support", "text": "Questions about a booking? Our support team is here to help anytime." }
+    },
+    "howItWorks": "How it works",
+    "steps": {
+      "search": { "title": "Search", "text": "Filter by country, price, hotel class and dates." },
+      "book": { "title": "Book", "text": "Pick a room and pay securely online in minutes." },
+      "enjoy": { "title": "Enjoy", "text": "Get a confirmation e-mail and enjoy your stay." }
+    },
+    "hostTitle": "Have an apartment to rent out?",
+    "hostText": "List it for free and talk to guests in the built-in chat."
+  }
+}

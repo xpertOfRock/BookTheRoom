@@ -1,5 +1,6 @@
 import axios from "axios";
 import { getCurrentToken } from "./auth";
+import i18n from "../i18n";
 
 // Address <-> coordinates (the backend talks to OpenStreetMap and caches the answers).
 const API = "https://localhost:6061/api/address";
@@ -13,16 +14,16 @@ const call = async (request) => {
     const data = error.response?.data;
     const message =
       status === 404
-        ? typeof data === "string" ? data : "Nothing found here."
+        ? typeof data === "string" ? data : i18n.t("errors.nothingHere")
         : status === 503
-          ? data?.detail || "The map service is not available right now. Try again in a minute."
+          ? data?.detail || i18n.t("errors.mapUnavailable")
           : status === 401
-            ? "Your session has expired. Please log in again."
+            ? i18n.t("errors.sessionExpired")
             : status === 429
-              ? "Too many requests. Wait a few seconds and try again."
+              ? i18n.t("errors.tooMany")
               : typeof data === "string" && data
                 ? data
-                : "Couldn't reach the map service.";
+                : i18n.t("errors.mapUnreachable");
     return { ok: false, status, message };
   }
 };

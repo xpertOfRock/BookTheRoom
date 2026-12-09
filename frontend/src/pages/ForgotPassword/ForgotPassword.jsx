@@ -19,6 +19,7 @@ import {
   Text,
 } from "@chakra-ui/react";
 import { FaArrowLeft } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
 import AuthLayout from "../../components/authorization/AuthLayout";
 import PasswordInput, { PasswordStrengthMeter } from "../../components/ui/PasswordInput";
 import { requestPasswordReset, resetPassword, verifyPasswordResetCode } from "../../services/auth";
@@ -26,16 +27,17 @@ import { requestPasswordReset, resetPassword, verifyPasswordResetCode } from "..
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD = 5; // backend Identity policy (RequiredLength = 5)
 
-const STEPS = ["E-mail", "Code", "New password"];
+const STEPS = ["email", "code", "newPassword"];
 
 function StepIndicator({ step }) {
+  const { t } = useTranslation();
   return (
     <HStack spacing={2} mb={6}>
       {STEPS.map((label, i) => (
         <Box key={label} flex="1">
           <Box h="4px" borderRadius="full" bg={i <= step ? "brand.500" : "gray.200"} transition="background 0.2s" />
           <Text mt={1} fontSize="xs" color={i <= step ? "brand.600" : "gray.400"} fontWeight={i === step ? "bold" : "normal"}>
-            {label}
+            {t(`auth.reset.steps.${label}`)}
           </Text>
         </Box>
       ))}
@@ -44,6 +46,7 @@ function StepIndicator({ step }) {
 }
 
 function ForgotPassword() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { state } = useLocation();
 
@@ -82,16 +85,16 @@ function ForgotPassword() {
     if (result.status === 429) {
       setResendIn(result.data.retryAfterSeconds ?? 60);
       setStep(1);
-      setInfo("We've already sent you a code. Check your inbox (and the spam folder).");
+      setInfo(t("auth.reset.alreadySent"));
       return;
     }
-    setError(result.data.message || "Something went wrong. Please try again.");
+    setError(result.data.message || t("common.errorTryAgain"));
   };
 
   const submitEmail = (e) => {
     e.preventDefault();
     if (!EMAIL_RE.test(email.trim())) {
-      setError("Enter a valid e-mail.");
+      setError(t("auth.register.errors.email"));
       return;
     }
     sendCode();
@@ -110,20 +113,20 @@ function ForgotPassword() {
       return;
     }
     setCode("");
-    setError(result.data.message || "Wrong code.");
+    setError(result.data.message || t("auth.reset.wrongCode"));
   };
 
   const passwordError =
     password && password.length < MIN_PASSWORD
-      ? `Use at least ${MIN_PASSWORD} characters.`
+      ? t("auth.reset.useAtLeast", { count: MIN_PASSWORD })
       : confirm && confirm !== password
-        ? "Passwords don't match."
+        ? t("auth.register.errors.confirm")
         : "";
 
   const submitPassword = async (e) => {
     e.preventDefault();
     if (!password || passwordError || password !== confirm) {
-      setError(passwordError || "Repeat the new password.");
+      setError(passwordError || t("auth.reset.repeatNew"));
       return;
     }
     setLoading(true);
@@ -139,18 +142,18 @@ function ForgotPassword() {
     if ((result.data.message || "").toLowerCase().includes("expired")) {
       setStep(0);
     }
-    setError(result.data.message || "Could not change the password.");
+    setError(result.data.message || t("auth.reset.failed"));
   };
 
   return (
     <AuthLayout
-      title="Reset your password"
+      title={t("auth.reset.title")}
       subtitle={
         step === 0
-          ? "Enter the e-mail of your account and we'll send you a 6-digit code."
+          ? t("auth.reset.subtitleEmail")
           : step === 1
-            ? `Enter the code we sent to ${email.trim()}.`
-            : "Choose a new password for your account."
+            ? t("auth.reset.subtitleCode", { email: email.trim() })
+            : t("auth.reset.subtitlePassword")
       }
     >
       <StepIndicator step={step} />
@@ -171,11 +174,11 @@ function ForgotPassword() {
       {step === 0 && (
         <Stack as="form" spacing={5} onSubmit={submitEmail} noValidate>
           <FormControl>
-            <FormLabel fontSize="sm">E-mail</FormLabel>
+            <FormLabel fontSize="sm">{t("auth.email")}</FormLabel>
             <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" autoFocus />
           </FormControl>
-          <Button type="submit" size="lg" isLoading={loading} loadingText="Sending">
-            Send code
+          <Button type="submit" size="lg" isLoading={loading} loadingText={t("auth.reset.sending")}>
+            {t("auth.reset.sendCode")}
           </Button>
         </Stack>
       )}
@@ -199,22 +202,22 @@ function ForgotPassword() {
             </PinInput>
           </HStack>
           <Button size="lg" onClick={() => submitCode()} isLoading={loading} isDisabled={code.length !== 6}>
-            Verify code
+            {t("auth.reset.verify")}
           </Button>
           <Flex justify="space-between" fontSize="sm" color="gray.500" wrap="wrap" gap={2}>
             <Link onClick={() => { setStep(0); setError(""); }} color="brand.600">
-              Change e-mail
+              {t("auth.reset.changeEmail")}
             </Link>
             {resendIn > 0 ? (
-              <Text>Send a new code in {resendIn} s</Text>
+              <Text>{t("auth.reset.resendIn", { seconds: resendIn })}</Text>
             ) : (
               <Link onClick={sendCode} color="brand.600" fontWeight="semibold">
-                Send a new code
+                {t("auth.reset.resend")}
               </Link>
             )}
           </Flex>
           <Text fontSize="xs" color="gray.400" textAlign="center">
-            The code is valid for 10 minutes. Didn’t get it? Check the spam folder.
+            {t("auth.reset.codeHint")}
           </Text>
         </Stack>
       )}
@@ -222,28 +225,28 @@ function ForgotPassword() {
       {step === 2 && (
         <Stack as="form" spacing={5} onSubmit={submitPassword} noValidate>
           <FormControl isInvalid={Boolean(password) && password.length < MIN_PASSWORD}>
-            <FormLabel fontSize="sm">New password</FormLabel>
+            <FormLabel fontSize="sm">{t("auth.reset.steps.newPassword")}</FormLabel>
             <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" autoFocus />
             <PasswordStrengthMeter password={password} />
-            <FormErrorMessage>Use at least {MIN_PASSWORD} characters.</FormErrorMessage>
-            {!password && <FormHelperText>At least {MIN_PASSWORD} characters. Longer is safer.</FormHelperText>}
+            <FormErrorMessage>{t("auth.reset.useAtLeast", { count: MIN_PASSWORD })}</FormErrorMessage>
+            {!password && <FormHelperText>{t("auth.reset.passwordHelper", { count: MIN_PASSWORD })}</FormHelperText>}
           </FormControl>
           <FormControl isInvalid={Boolean(confirm) && confirm !== password}>
-            <FormLabel fontSize="sm">Repeat new password</FormLabel>
+            <FormLabel fontSize="sm">{t("auth.reset.repeatNewLabel")}</FormLabel>
             <PasswordInput value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
-            <FormErrorMessage>Passwords don’t match.</FormErrorMessage>
+            <FormErrorMessage>{t("auth.register.errors.confirm")}</FormErrorMessage>
           </FormControl>
-          <Button type="submit" size="lg" isLoading={loading} loadingText="Saving">
-            Change password
+          <Button type="submit" size="lg" isLoading={loading} loadingText={t("common.saving")}>
+            {t("auth.reset.change")}
           </Button>
           <Text fontSize="xs" color="gray.400" textAlign="center">
-            You’ll be signed out on all devices.
+            {t("auth.reset.signedOut")}
           </Text>
         </Stack>
       )}
 
       <Button as={RouterLink} to="/login" variant="link" size="sm" leftIcon={<FaArrowLeft />} mt={8}>
-        Back to log in
+        {t("auth.reset.back")}
       </Button>
     </AuthLayout>
   );

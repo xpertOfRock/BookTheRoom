@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import L from "leaflet";
+import { useTranslation } from "react-i18next";
 import { Box, Button, Flex, HStack, Icon, Text } from "@chakra-ui/react";
 import { FaDirections, FaExternalLinkAlt, FaMapMarkerAlt } from "react-icons/fa";
 import { directionsUrl, googleMapsUrl, pinIcon, useLeafletMap } from "./leafletMap";
 
 /** Read-only map with the hotel's pin, plus links that open the place in Google Maps. */
 function HotelMap({ latitude, longitude, name, address, height = "260px" }) {
+  const { t } = useTranslation();
   const { containerRef, mapRef } = useLeafletMap({
     center: [latitude, longitude],
     zoom: 15,
@@ -39,7 +41,7 @@ function HotelMap({ latitude, longitude, name, address, height = "260px" }) {
         zIndex={0}
         onClick={() => setActive(true)}
         onMouseLeave={() => setActive(false)}
-        aria-label={`Map showing ${name || "the location"}`}
+        aria-label={name ? t("map.showing", { name }) : t("map.showingPlace")}
         role="region"
       />
       <Flex p={4} gap={3} direction="column">
@@ -59,7 +61,7 @@ function HotelMap({ latitude, longitude, name, address, height = "260px" }) {
             leftIcon={<FaDirections />}
             flex="1"
           >
-            Directions
+            {t("map.directions")}
           </Button>
           <Button
             as="a"

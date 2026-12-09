@@ -20,7 +20,8 @@ import {
   WrapItem,
 } from "@chakra-ui/react";
 import { FaChevronDown, FaChevronUp, FaSearch } from "react-icons/fa";
-import { ROOM_CATEGORIES } from "./Room";
+import { useTranslation } from "react-i18next";
+import { ROOM_CATEGORY_IDS, roomCategoryName } from "../../../../i18n/names";
 
 const isoDay = (offset) => new Date(Date.now() + offset * 86400000).toISOString().split("T")[0];
 const nextDay = (iso) => {
@@ -32,6 +33,7 @@ const nightsBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 8640000
 
 /** Dates first (they decide availability), everything else under "More filters". */
 function RoomsFilter({ filter, setFilter, onApplyFilters }) {
+  const { t } = useTranslation();
   const more = useDisclosure();
 
   // Default dates: tomorrow → the day after.
@@ -67,7 +69,7 @@ function RoomsFilter({ filter, setFilter, onApplyFilters }) {
       <Flex gap={3} direction={{ base: "column", md: "row" }} align={{ md: "flex-end" }}>
         <FormControl isInvalid={datesInvalid}>
           <FormLabel fontSize="xs" textTransform="uppercase" color="gray.500" mb={1}>
-            Check-in
+            {t("rooms.checkIn")}
           </FormLabel>
           <Input
             type="date"
@@ -82,7 +84,7 @@ function RoomsFilter({ filter, setFilter, onApplyFilters }) {
         </FormControl>
         <FormControl isInvalid={datesInvalid}>
           <FormLabel fontSize="xs" textTransform="uppercase" color="gray.500" mb={1}>
-            Check-out
+            {t("rooms.checkOut")}
           </FormLabel>
           <Input
             type="date"
@@ -93,13 +95,13 @@ function RoomsFilter({ filter, setFilter, onApplyFilters }) {
           />
         </FormControl>
         <Button type="submit" px={8} flexShrink={0} leftIcon={<FaSearch />} isDisabled={datesInvalid || priceInvalid}>
-          Search
+          {t("common.search")}
         </Button>
       </Flex>
 
       <Flex justify="space-between" align="center" mt={3} gap={3} wrap="wrap">
         <Text fontSize="sm" color={datesInvalid ? "red.500" : "gray.500"}>
-          {datesInvalid ? "Check-out must be after check-in." : `${nights} night${nights === 1 ? "" : "s"}`}
+          {datesInvalid ? t("rooms.datesInvalid") : t("rooms.nights", { count: nights })}
         </Text>
         <Button
           variant="link"
@@ -107,7 +109,7 @@ function RoomsFilter({ filter, setFilter, onApplyFilters }) {
           onClick={more.onToggle}
           rightIcon={more.isOpen ? <FaChevronUp /> : <FaChevronDown />}
         >
-          More filters
+          {t("rooms.moreFilters")}
           {extraFilters > 0 && (
             <Badge ml={2} colorScheme="brand" borderRadius="full">
               {extraFilters}
@@ -119,16 +121,16 @@ function RoomsFilter({ filter, setFilter, onApplyFilters }) {
       <Collapse in={more.isOpen} animateOpacity>
         <Box pt={5}>
           <Text fontSize="xs" textTransform="uppercase" color="gray.500" mb={2}>
-            Room type
+            {t("rooms.type")}
           </Text>
           <Wrap spacing={2} mb={5}>
-            {[...ROOM_CATEGORIES].map(([id, label]) => {
+            {ROOM_CATEGORY_IDS.map((id) => {
               const value = String(id);
               const active = filter.categories.includes(value);
               return (
                 <WrapItem key={value}>
                   <Button size="sm" borderRadius="full" variant={active ? "solid" : "outline"} onClick={() => toggleCategory(value)} aria-pressed={active}>
-                    {label}
+                    {roomCategoryName(id)}
                   </Button>
                 </WrapItem>
               );
@@ -138,29 +140,29 @@ function RoomsFilter({ filter, setFilter, onApplyFilters }) {
           <SimpleGrid columns={{ base: 1, md: 3 }} spacing={4}>
             <FormControl>
               <FormLabel fontSize="xs" textTransform="uppercase" color="gray.500" mb={1}>
-                Room name
+                {t("rooms.name")}
               </FormLabel>
               <InputGroup>
                 <InputLeftElement pointerEvents="none" color="gray.400">
                   <FaSearch />
                 </InputLeftElement>
-                <Input bg="white" value={filter.search || ""} onChange={(e) => set({ search: e.target.value })} placeholder="e.g. Deluxe" />
+                <Input bg="white" value={filter.search || ""} onChange={(e) => set({ search: e.target.value })} placeholder={t("rooms.namePlaceholder")} />
               </InputGroup>
             </FormControl>
             <FormControl isInvalid={priceInvalid}>
               <FormLabel fontSize="xs" textTransform="uppercase" color="gray.500" mb={1}>
-                Price per night, $
+                {t("rooms.pricePerNight")}
               </FormLabel>
               <HStack>
-                <Input bg="white" type="number" min={0} placeholder="Min" value={filter.minPrice ?? ""} onChange={(e) => set({ minPrice: e.target.value })} />
+                <Input bg="white" type="number" min={0} placeholder={t("rooms.min")} value={filter.minPrice ?? ""} onChange={(e) => set({ minPrice: e.target.value })} />
                 <Text color="gray.400">–</Text>
-                <Input bg="white" type="number" min={0} placeholder="Max" value={filter.maxPrice ?? ""} onChange={(e) => set({ maxPrice: e.target.value })} />
+                <Input bg="white" type="number" min={0} placeholder={t("rooms.max")} value={filter.maxPrice ?? ""} onChange={(e) => set({ maxPrice: e.target.value })} />
               </HStack>
-              <FormErrorMessage>Max price is lower than min price.</FormErrorMessage>
+              <FormErrorMessage>{t("rooms.priceInvalid")}</FormErrorMessage>
             </FormControl>
             <FormControl>
               <FormLabel fontSize="xs" textTransform="uppercase" color="gray.500" mb={1}>
-                Sort by
+                {t("listing.sortBy")}
               </FormLabel>
               <Select
                 bg="white"
@@ -170,10 +172,10 @@ function RoomsFilter({ filter, setFilter, onApplyFilters }) {
                   set({ sortItem, sortOrder });
                 }}
               >
-                <option value="price:asc">Price: low to high</option>
-                <option value="price:desc">Price: high to low</option>
-                <option value="name:asc">Name</option>
-                <option value="number:asc">Room number</option>
+                <option value="price:asc">{t("rooms.sort.priceAsc")}</option>
+                <option value="price:desc">{t("rooms.sort.priceDesc")}</option>
+                <option value="name:asc">{t("rooms.sort.name")}</option>
+                <option value="number:asc">{t("rooms.sort.number")}</option>
               </Select>
             </FormControl>
           </SimpleGrid>

@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import { Avatar, Box, Flex, Icon, SkeletonText, Text } from "@chakra-ui/react";
 import { FaChevronRight } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
 import { getCurrentUserId, getUserById } from "../../services/auth";
 
 // One conversation in the owner's list: guest avatar, name and a link to the chat.
 function ChatCard({ chat }) {
+  const { t } = useTranslation();
   const [otherUser, setOtherUser] = useState(null);
   const currentUserId = getCurrentUserId();
   const userId = chat.usersId?.find((id) => id !== currentUserId);
@@ -44,10 +46,10 @@ function ChatCard({ chat }) {
         )}
         <Text fontSize="sm" color="gray.500">
           {messageCount === null
-            ? "Open conversation"
+            ? t("chat.open")
             : messageCount > 0
-              ? `${messageCount} message${messageCount === 1 ? "" : "s"}`
-              : "No messages yet"}
+              ? t("chat.messages", { count: messageCount })
+              : t("chat.noMessages")}
         </Text>
       </Box>
       <Icon as={FaChevronRight} color="gray.400" _groupHover={{ color: "brand.500" }} />

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Application.Ai;
 using Application.Assistant;
 
@@ -17,6 +18,13 @@ namespace Api.Controllers
         private const int MaxQuestionLength = 1000;
         private const int MaxAnswerLength = 4000;
 
+        // The site's languages; the request culture comes from Accept-Language (see UseRequestLanguages).
+        private static readonly Dictionary<string, (string NoQuestion, string TooLong)> Errors = new()
+        {
+            ["en"] = ("Write a question first.", "A message can't be longer than {0} characters."),
+            ["uk"] = ("Спочатку напишіть запитання.", "Повідомлення не може бути довшим за {0} символів."),
+        };
+
         [HttpGet]
         public IActionResult Get() => Ok(new { assistant.IsAvailable });
 
@@ -28,6 +36,9 @@ namespace Api.Controllers
             // A token that was sent but is not valid usually has expired: 401 makes the site refresh it and repeat.
             if (User.Identity?.IsAuthenticated != true && Request.Headers.ContainsKey("Authorization")) return Unauthorized();
 
+            var language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+            var errors = Errors.GetValueOrDefault(language, Errors["en"]);
+
             var history = (form.Messages ?? []).TakeLast(MaxMessages)
                 .Where(m => !string.IsNullOrWhiteSpace(m.Text))
                 // The conversation must start with the guest.
@@ -35,13 +46,13 @@ namespace Api.Controllers
                 .Select(m => new AiMessage(m.Role == "user", m.Text.Trim()))
                 .ToList();
 
-            if (history.Count == 0 || !history[^1].IsUser) return BadRequest(new { message = "Write a question first." });
+            if (history.Count == 0 || !history[^1].IsUser) return BadRequest(new { message = errors.NoQuestion });
 
             if (history.Any(m => m.Text.Length > (m.IsUser ? MaxQuestionLength : MaxAnswerLength)))
-                return BadRequest(new { message = $"A message can't be longer than {MaxQuestionLength} characters." });
+                return BadRequest(new { message = string.Format(errors.TooLong, MaxQuestionLength) });
 
             var userId = User.Identity?.IsAuthenticated == true ? User.GetUserId() : null;
-            var reply = await assistant.ReplyAsync(history, userId, token);
+            var reply = await assistant.ReplyAsync(history, userId, language, token);
 
             return Ok(new
             {

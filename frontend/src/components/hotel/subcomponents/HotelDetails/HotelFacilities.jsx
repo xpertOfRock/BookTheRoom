@@ -1,13 +1,15 @@
 import { Box, Heading, HStack, Icon, SimpleGrid, Text, Tooltip } from "@chakra-ui/react";
+import { useTranslation } from "react-i18next";
 import { formatServicePrice, serviceInfo } from "../../../../constants/hotelServices";
 
 // Facilities of a hotel: included in the price or for a small extra charge.
 function HotelFacilities({ services = [] }) {
+  const { t } = useTranslation();
   if (services.length === 0) return null;
 
   return (
     <Box>
-      <Heading size="sm" mb={3}>Facilities</Heading>
+      <Heading size="sm" mb={3}>{t("hotels.facilities")}</Heading>
       <SimpleGrid columns={{ base: 1, sm: 2 }} spacingX={6} spacingY={2}>
         {services.map(({ type, price, description }) => {
           const { label, icon } = serviceInfo(type);

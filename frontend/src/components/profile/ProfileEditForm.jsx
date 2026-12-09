@@ -22,6 +22,7 @@ import {
   Text,
 } from "@chakra-ui/react";
 import { FiCamera } from "react-icons/fi";
+import { useTranslation } from "react-i18next";
 
 const emptyForm = (user) => ({
   email: user.email || "",
@@ -33,6 +34,7 @@ const emptyForm = (user) => ({
 
 // Edit profile in a modal instead of swapping the whole profile card.
 const ProfileEditForm = ({ user, isOpen, onClose, onSave }) => {
+  const { t } = useTranslation();
   const [formData, setFormData] = useState(() => emptyForm(user));
   const [preview, setPreview] = useState(user.image || "");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -72,7 +74,7 @@ const ProfileEditForm = ({ user, isOpen, onClose, onSave }) => {
       await onSave(formData);
       onClose();
     } catch (err) {
-      setError(err?.message || "Could not save your profile. Please try again.");
+      setError(err?.message || t("profile.saveFailed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -84,7 +86,7 @@ const ProfileEditForm = ({ user, isOpen, onClose, onSave }) => {
     <Modal isOpen={isOpen} onClose={onClose} size="lg" isCentered>
       <ModalOverlay backdropFilter="blur(2px)" />
       <ModalContent as="form" onSubmit={handleSubmit} borderRadius="2xl">
-        <ModalHeader>Edit profile</ModalHeader>
+        <ModalHeader>{t("profile.edit")}</ModalHeader>
         <ModalCloseButton />
         <ModalBody>
           <Stack spacing={5}>
@@ -94,7 +96,7 @@ const ProfileEditForm = ({ user, isOpen, onClose, onSave }) => {
                 role="group"
                 cursor="pointer"
                 onClick={() => fileInput.current?.click()}
-                aria-label="Change photo"
+                aria-label={t("profile.changePhoto")}
               >
                 <Avatar size="xl" name={fullName} src={preview} />
                 <Center
@@ -111,27 +113,27 @@ const ProfileEditForm = ({ user, isOpen, onClose, onSave }) => {
                 </Center>
               </Box>
               <Text fontSize="sm" color="gray.500">
-                Click the photo to change it
+                {t("profile.clickPhoto")}
               </Text>
               <input ref={fileInput} type="file" name="image" accept="image/*" onChange={handleChange} hidden />
             </Center>
 
             <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={4}>
               <FormControl isRequired>
-                <FormLabel fontSize="sm">First name</FormLabel>
+                <FormLabel fontSize="sm">{t("auth.firstName")}</FormLabel>
                 <Input name="firstName" value={formData.firstName} onChange={handleChange} />
               </FormControl>
               <FormControl isRequired>
-                <FormLabel fontSize="sm">Last name</FormLabel>
+                <FormLabel fontSize="sm">{t("auth.lastName")}</FormLabel>
                 <Input name="lastName" value={formData.lastName} onChange={handleChange} />
               </FormControl>
             </SimpleGrid>
             <FormControl isRequired>
-              <FormLabel fontSize="sm">Email</FormLabel>
+              <FormLabel fontSize="sm">{t("auth.email")}</FormLabel>
               <Input name="email" type="email" value={formData.email} onChange={handleChange} />
             </FormControl>
             <FormControl>
-              <FormLabel fontSize="sm">Phone</FormLabel>
+              <FormLabel fontSize="sm">{t("auth.phone")}</FormLabel>
               <Input name="phoneNumber" type="tel" value={formData.phoneNumber} onChange={handleChange} />
             </FormControl>
 
@@ -145,10 +147,10 @@ const ProfileEditForm = ({ user, isOpen, onClose, onSave }) => {
         </ModalBody>
         <ModalFooter gap={3}>
           <Button variant="ghost" onClick={onClose} isDisabled={isSubmitting}>
-            Cancel
+            {t("common.cancel")}
           </Button>
-          <Button type="submit" isLoading={isSubmitting} loadingText="Saving">
-            Save changes
+          <Button type="submit" isLoading={isSubmitting} loadingText={t("common.saving")}>
+            {t("forms.saveChanges")}
           </Button>
         </ModalFooter>
       </ModalContent>

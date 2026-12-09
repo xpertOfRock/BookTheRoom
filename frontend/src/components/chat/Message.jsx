@@ -1,7 +1,8 @@
 import { Box, Text } from "@chakra-ui/react";
+import { currentLocale } from "../../i18n";
 
 const formatTime = (date) =>
-  date ? new Date(date).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : "";
+  date ? new Date(date).toLocaleTimeString(currentLocale(), { hour: "2-digit", minute: "2-digit" }) : "";
 
 /**
  * Chat bubble. Consecutive messages from the same author are grouped:

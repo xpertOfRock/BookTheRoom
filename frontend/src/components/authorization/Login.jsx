@@ -15,11 +15,13 @@ import {
   Text,
 } from "@chakra-ui/react";
 import { FaUser } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
 import { login, USER_UPDATED_EVENT } from "../../services/auth";
 import AuthLayout from "./AuthLayout";
 import PasswordInput from "../ui/PasswordInput";
 
 function Login() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { state } = useLocation();
 
@@ -31,7 +33,7 @@ function Login() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!emailOrUsername.trim() || !password) {
-      setError("Enter your e-mail or username and password.");
+      setError(t("auth.login.enterCredentials"));
       return;
     }
 
@@ -43,14 +45,14 @@ function Login() {
       window.dispatchEvent(new Event(USER_UPDATED_EVENT));
       navigate(state?.from ?? "/", { replace: true });
     } catch (err) {
-      setError(err.message || "Login failed. Please check your credentials.");
+      setError(err.message || t("auth.login.failed"));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <AuthLayout title="Welcome back" subtitle="Log in to manage your bookings and chats.">
+    <AuthLayout title={t("auth.login.title")} subtitle={t("auth.login.subtitle")}>
       {state?.notice && (
         <Alert status="success" borderRadius="md" mb={5}>
           <AlertIcon />
@@ -60,7 +62,7 @@ function Login() {
 
       <Stack as="form" spacing={5} onSubmit={handleSubmit} noValidate>
         <FormControl>
-          <FormLabel fontSize="sm">E-mail or username</FormLabel>
+          <FormLabel fontSize="sm">{t("auth.login.emailOrUsername")}</FormLabel>
           <InputGroup>
             <InputLeftElement pointerEvents="none" color="gray.400">
               <FaUser />
@@ -76,9 +78,9 @@ function Login() {
 
         <FormControl>
           <Flex justify="space-between" align="baseline">
-            <FormLabel fontSize="sm">Password</FormLabel>
+            <FormLabel fontSize="sm">{t("auth.password")}</FormLabel>
             <Link as={RouterLink} to="/forgot-password" state={{ email: emailOrUsername.includes("@") ? emailOrUsername : "" }} fontSize="sm" color="brand.600">
-              Forgot password?
+              {t("auth.login.forgot")}
             </Link>
           </Flex>
           <PasswordInput
@@ -96,14 +98,14 @@ function Login() {
           </Alert>
         )}
 
-        <Button type="submit" size="lg" isLoading={loading} loadingText="Logging in">
-          Log in
+        <Button type="submit" size="lg" isLoading={loading} loadingText={t("auth.login.loading")}>
+          {t("nav.login")}
         </Button>
 
         <Text textAlign="center" color="gray.500" fontSize="sm">
-          New to BookTheRoom?{" "}
+          {t("auth.login.new")}{" "}
           <Link as={RouterLink} to="/register" color="brand.600" fontWeight="semibold">
-            Create an account
+            {t("auth.login.createAccount")}
           </Link>
         </Text>
       </Stack>

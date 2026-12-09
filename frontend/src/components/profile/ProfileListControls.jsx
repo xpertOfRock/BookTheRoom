@@ -12,10 +12,12 @@ import {
   Tooltip,
 } from "@chakra-ui/react";
 import { FaChevronLeft, FaChevronRight, FaSearch, FaSortAmountDown, FaSortAmountUp } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
 import useDebounce from "../../hooks/useDebounce";
 
 /** Search + sort toolbar used by every profile tab. Search is debounced. */
-export function ProfileToolbar({ filter, setFilter, sortOptions, searchPlaceholder = "Search" }) {
+export function ProfileToolbar({ filter, setFilter, sortOptions, searchPlaceholder }) {
+  const { t } = useTranslation();
   const [search, setSearch] = useState(filter.search ?? "");
   const debounced = useDebounce(search);
 
@@ -37,10 +39,10 @@ export function ProfileToolbar({ filter, setFilter, sortOptions, searchPlacehold
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder={searchPlaceholder}
+          placeholder={searchPlaceholder ?? t("common.search")}
           borderRadius="md"
           bg="gray.50"
-          aria-label="Search"
+          aria-label={t("common.search")}
         />
       </InputGroup>
       <HStack spacing={2}>
@@ -50,19 +52,19 @@ export function ProfileToolbar({ filter, setFilter, sortOptions, searchPlacehold
           bg="gray.50"
           value={filter.sortItem}
           onChange={(e) => setFilter((f) => ({ ...f, sortItem: e.target.value, page: 1 }))}
-          aria-label="Sort by"
+          aria-label={t("listing.sortBy")}
         >
           {sortOptions.map((o) => (
             <option key={o.value} value={o.value}>
-              Sort: {o.label}
+              {t("listing.sortOption", { label: o.label })}
             </option>
           ))}
         </Select>
-        <Tooltip label={isDesc ? "Newest / highest first" : "Oldest / lowest first"} hasArrow>
+        <Tooltip label={isDesc ? t("profile.newestFirst") : t("profile.oldestFirst")} hasArrow>
           <IconButton
             size="sm"
             variant="outline"
-            aria-label="Toggle sort order"
+            aria-label={t("profile.toggleOrder")}
             icon={isDesc ? <FaSortAmountDown /> : <FaSortAmountUp />}
             onClick={() => setFilter((f) => ({ ...f, sortOrder: isDesc ? "asc" : "desc", page: 1 }))}
           />
@@ -77,6 +79,7 @@ export function ProfileToolbar({ filter, setFilter, sortOptions, searchPlacehold
  * only when the current page is full (the old "Next" button led to empty pages).
  */
 export function ProfilePager({ filter, setFilter, itemCount }) {
+  const { t } = useTranslation();
   const hasPrev = filter.page > 1;
   const hasNext = itemCount >= filter.itemsCount;
 
@@ -91,10 +94,10 @@ export function ProfilePager({ filter, setFilter, itemCount }) {
         isDisabled={!hasPrev}
         onClick={() => setFilter((f) => ({ ...f, page: f.page - 1 }))}
       >
-        Previous
+        {t("profile.previous")}
       </Button>
       <Text fontSize="sm" color="gray.500">
-        Page {filter.page}
+        {t("profile.page", { page: filter.page })}
       </Text>
       <Button
         size="sm"
@@ -103,7 +106,7 @@ export function ProfilePager({ filter, setFilter, itemCount }) {
         isDisabled={!hasNext}
         onClick={() => setFilter((f) => ({ ...f, page: f.page + 1 }))}
       >
-        Next
+        {t("profile.next")}
       </Button>
     </Flex>
   );

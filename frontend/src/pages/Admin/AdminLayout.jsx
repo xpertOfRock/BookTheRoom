@@ -2,16 +2,18 @@ import { Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
 import { Badge, Box, Flex, Grid, HStack, Icon, Link, Stack, Text } from "@chakra-ui/react";
 import { FaBalanceScale, FaChartPie, FaHotel, FaLock } from "react-icons/fa";
 import { isAdmin, isAuthorized } from "../../services/auth";
+import { useTranslation } from "react-i18next";
 import EmptyState from "../../components/ui/EmptyState";
 
 const NAV = [
-  { to: "/admin", label: "Overview", icon: FaChartPie, end: true },
-  { to: "/admin/hotels", label: "Hotels & rooms", icon: FaHotel },
-  { to: "/admin/consistency", label: "Consistency", icon: FaBalanceScale },
+  { to: "/admin", label: "admin.nav.overview", icon: FaChartPie, end: true },
+  { to: "/admin/hotels", label: "admin.nav.hotels", icon: FaHotel },
+  { to: "/admin/consistency", label: "admin.nav.consistency", icon: FaBalanceScale },
 ];
 
 /** Admin area shell: access guard + sidebar navigation. */
 function AdminLayout() {
+  const { t } = useTranslation();
   const location = useLocation();
 
   if (!isAuthorized()) {
@@ -24,9 +26,9 @@ function AdminLayout() {
       <Box maxW="xl" mx="auto" py={20} px={4}>
         <EmptyState
           icon={FaLock}
-          title="Admins only"
-          description="Your account doesn't have access to the admin panel."
-          actionLabel="Go home"
+          title={t("admin.onlyAdmins")}
+          description={t("admin.noAccess")}
+          actionLabel={t("checkout.goHome")}
           actionTo="/"
         />
       </Box>
@@ -39,10 +41,10 @@ function AdminLayout() {
         <Box position={{ lg: "sticky" }} top="88px">
           <HStack mb={4} spacing={2}>
             <Text fontWeight="extrabold" fontSize="lg">
-              Admin panel
+              {t("nav.adminPanel")}
             </Text>
             <Badge colorScheme="accent" borderRadius="full" px={2}>
-              admin
+              {t("profile.role.admin")}
             </Badge>
           </HStack>
           <Stack direction={{ base: "row", lg: "column" }} spacing={1} overflowX="auto">
@@ -63,7 +65,7 @@ function AdminLayout() {
               >
                 <Flex align="center" gap={3}>
                   <Icon as={item.icon} />
-                  {item.label}
+                  {t(item.label)}
                 </Flex>
               </Link>
             ))}

@@ -1,5 +1,6 @@
 import axios from 'axios';
 import Cookies from 'js-cookie';
+import i18n from "../i18n";
 
 axios.interceptors.response.use(
   (response) => response,
@@ -27,6 +28,7 @@ axios.interceptors.response.use(
         Cookies.remove('accessToken');
         Cookies.remove('refreshToken');
         Cookies.remove('user');
+        rememberTabAccount();
         window.location.href = '/login';
         return Promise.reject(refreshError);
       }
@@ -54,7 +56,7 @@ const postResetStep = async (path, body) => {
     return {
       ok: false,
       status: error.response?.status,
-      data: error.response?.data ?? { message: 'The server is not responding. Please try again.' },
+      data: error.response?.data ?? { message: i18n.t("errors.noServer") },
     };
   }
 };
@@ -93,12 +95,13 @@ export const login = async (emailOrUsername, password) => {
       Cookies.set('accessToken', response.data.token, cookieOptions);
       Cookies.set('refreshToken', response.data.refreshToken, cookieOptions);
       Cookies.set('user', JSON.stringify(response.data.user), cookieOptions);
+      rememberTabAccount();
     }
 
     return response.data;
   } catch (error) {
     console.error('Login failed:', error.response?.data || error.message);
-    throw new Error(error.response?.data?.message || 'Login failed. Please try again.');
+    throw new Error(error.response?.data?.message || i18n.t("errors.loginFailed"));
   }
 };
 
@@ -110,12 +113,13 @@ export const register = async (userData) => {
       Cookies.set('accessToken', response.data.token, cookieOptions);
       Cookies.set('refreshToken', response.data.refreshToken, cookieOptions);
       Cookies.set('user', JSON.stringify(response.data.newUser), cookieOptions);
+      rememberTabAccount();
     }
 
     return response.data;
   } catch (error) {
     console.error('Registration failed:', error.response?.data || error.message);
-    throw new Error(error.response?.data?.message || 'Registration failed. Please try again.');
+    throw new Error(error.response?.data?.message || i18n.t("errors.registerFailed"));
   }
 };
 
@@ -135,9 +139,10 @@ export const logout = async () => {
     Cookies.remove('accessToken');
     Cookies.remove('refreshToken');
     Cookies.remove('user');
+    rememberTabAccount();
   } catch (error) {
     console.error('Logout failed:', error.response?.data || error.message);
-    throw new Error(error.response?.data?.message || 'Logout failed. Please try again.');
+    throw new Error(error.response?.data?.message || i18n.t("errors.logoutFailed"));
   }
 };
 
@@ -160,7 +165,7 @@ export const updateUser = async (formData) => {
   } catch (error) {
     console.error(error);
     // Surface the server's reason (e.g. "Email is already registered.") to the form.
-    throw new Error(error.response?.data?.message || 'Could not save your profile. Please try again.');
+    throw new Error(error.response?.data?.message || i18n.t("errors.profileFailed"));
   }
 }
 
@@ -223,6 +228,17 @@ export const getCurrentUserId = () => {
     }
 };
 
+// The account this tab shows. Cookies are shared by all tabs, so another tab can sign in
+// as someone else; useAccountSwitchReload compares the two and reloads the tab.
+// Every sign-in and sign-out made in this tab updates it, so this tab is not reloaded by its own change.
+let tabAccountId = null;
+
+export const rememberTabAccount = () => {
+  tabAccountId = getCurrentUserId();
+};
+
+export const accountChangedElsewhere = () => getCurrentUserId() !== tabAccountId;
+
 export const refreshToken = async () => {
   try {
     const refreshToken = Cookies.get('refreshToken');
@@ -245,6 +261,6 @@ export const refreshToken = async () => {
     return response.data;
   } catch (error) {
     console.error('Token refresh failed:', error.response?.data || error.message);
-    throw new Error(error.response?.data?.message || 'Token refresh failed. Please login again.');
+    throw new Error(error.response?.data?.message || i18n.t("errors.sessionExpired"));
   }
 };

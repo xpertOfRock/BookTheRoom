@@ -8,9 +8,11 @@ import {
   Stack,
   Text,
 } from "@chakra-ui/react";
+import { useTranslation } from "react-i18next";
 import CountryFilter from "../ui/CountryFilter";
 
 function ApartmentFilter({ filter, setFilter }) {
+  const { t } = useTranslation();
   const setPrice = (key) => (valueAsString) => {
     setFilter({ ...filter, [key]: valueAsString === "" ? undefined : parseFloat(valueAsString) });
   };
@@ -27,11 +29,11 @@ function ApartmentFilter({ filter, setFilter }) {
 
       <Box>
         <Heading size="xs" textTransform="uppercase" color="gray.500" letterSpacing="wider" mb={3}>
-          Price per night, $
+          {t("rooms.pricePerNight")}
         </Heading>
         <HStack spacing={2}>
           <NumberInput size="sm" min={0} value={filter.minPrice ?? ""} onChange={setPrice("minPrice")}>
-            <NumberInputField placeholder="Min" borderRadius="md" />
+            <NumberInputField placeholder={t("rooms.min")} borderRadius="md" />
           </NumberInput>
           <Text color="gray.400">–</Text>
           <NumberInput
@@ -41,12 +43,12 @@ function ApartmentFilter({ filter, setFilter }) {
             onChange={setPrice("maxPrice")}
             isInvalid={invalidRange}
           >
-            <NumberInputField placeholder="Max" borderRadius="md" />
+            <NumberInputField placeholder={t("rooms.max")} borderRadius="md" />
           </NumberInput>
         </HStack>
         {invalidRange && (
           <Text color="red.500" fontSize="xs" mt={2}>
-            Max price is lower than min price.
+            {t("rooms.priceInvalid")}
           </Text>
         )}
       </Box>

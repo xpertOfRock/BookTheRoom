@@ -1,5 +1,6 @@
 import axios from "axios";
 import { getCurrentToken } from "./auth";
+import i18n from "../i18n";
 
 const API_URL = "https://localhost:6061/api/Chat";
 
@@ -47,9 +48,9 @@ export const fetchChatById = async (id) => {
     // Throw a readable reason instead of returning undefined (which used to surface as
     // "Cannot read properties of undefined" in the chat page).
     const status = e.response?.status;
-    if (status === 401) throw new Error("Please log in to see this conversation.");
-    if (status === 403) throw new Error("You are not a participant of this conversation.");
-    if (status === 404) throw new Error("This conversation does not exist.");
-    throw new Error("Failed to load the conversation. Please try again.");
+    if (status === 401) throw new Error(i18n.t("errors.chatLogin"));
+    if (status === 403) throw new Error(i18n.t("errors.chatForbidden"));
+    if (status === 404) throw new Error(i18n.t("errors.chatNotFound"));
+    throw new Error(i18n.t("errors.chatFailed"));
   }
 };

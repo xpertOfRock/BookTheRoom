@@ -18,12 +18,13 @@ import {
   WrapItem,
 } from "@chakra-ui/react";
 import { FaHotel, FaPaperPlane, FaRedo, FaRobot, FaTimes } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
 import { ASSISTANT_OPEN_EVENT, askAssistant, isAssistantAvailable } from "../../services/assistant";
+import { currentLocale } from "../../i18n";
 
 const STORAGE_KEY = "assistant-chat";
 const MAX_LENGTH = 1000;
-const GREETING = "Hi! Tell me where and when you would like to go, and I’ll find free rooms. I can also answer questions about bookings and payments.";
-const EXAMPLES = ["A room by the sea for next weekend", "Something unusual in Sweden in January, up to $400", "How do I get a refund?"];
+const EXAMPLES = ["assistant.examples.sea", "assistant.examples.sweden", "assistant.examples.refund"];
 
 // The conversation survives a page reload, but not closing the tab.
 const load = () => {
@@ -35,9 +36,10 @@ const load = () => {
   }
 };
 
-const shortDate = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const shortDate = (iso) => new Date(iso).toLocaleDateString(currentLocale(), { day: "numeric", month: "short", timeZone: "UTC" });
 
 function RoomSuggestion({ room, onOpen }) {
+  const { t } = useTranslation();
   return (
     <LinkBox borderWidth="1px" borderRadius="lg" overflow="hidden" bg="white" _hover={{ borderColor: "brand.400" }} _focusWithin={{ borderColor: "brand.400" }}>
       <Flex>
@@ -66,7 +68,7 @@ function RoomSuggestion({ room, onOpen }) {
             {room.hotelName}
           </LinkOverlay>
           <Text fontSize="xs" color="gray.500">
-            {room.roomName}, {room.city}. {shortDate(room.checkIn)} to {shortDate(room.checkOut)}
+            {t("assistant.card", { room: room.roomName, city: room.city, from: shortDate(room.checkIn), to: shortDate(room.checkOut) })}
           </Text>
           {room.reason && (
             <Text fontSize="xs" mt={1}>
@@ -76,7 +78,7 @@ function RoomSuggestion({ room, onOpen }) {
           <Text fontSize="sm" mt={1}>
             <b>${room.total}</b>{" "}
             <Text as="span" color="gray.500" fontSize="xs">
-              for {room.nights} night{room.nights === 1 ? "" : "s"}
+              {t("assistant.forNights", { count: room.nights })}
             </Text>
           </Text>
         </Box>
@@ -87,6 +89,7 @@ function RoomSuggestion({ room, onOpen }) {
 
 /** Floating chat with the AI assistant, on every page except the admin panel. */
 function AssistantWidget() {
+  const { t } = useTranslation();
   const { pathname } = useLocation();
   const [available, setAvailable] = useState(false);
   const [open, setOpen] = useState(false);
@@ -179,7 +182,7 @@ function AssistantWidget() {
           setTimeout(() => input.current?.focus(), 50);
         }}
       >
-        Ask the assistant
+        {t("assistant.open")}
       </Button>
     );
   }
@@ -187,7 +190,7 @@ function AssistantWidget() {
   return (
     <Flex
       role="dialog"
-      aria-label="AI assistant"
+      aria-label={t("assistant.dialog")}
       direction="column"
       position="fixed"
       zIndex="popover"
@@ -206,30 +209,30 @@ function AssistantWidget() {
           <Icon as={FaRobot} boxSize={5} />
           <Box>
             <Text fontWeight="bold" lineHeight="short">
-              Assistant
+              {t("assistant.title")}
             </Text>
             <Text fontSize="xs" color="whiteAlpha.800">
-              AI, can make mistakes
+              {t("assistant.disclaimer")}
             </Text>
           </Box>
         </HStack>
         <HStack spacing={1}>
-          {messages.length > 0 && <IconButton aria-label="Start a new conversation" title="Start a new conversation" icon={<FaRedo />} size="sm" variant="ghost" color="white" _hover={{ bg: "whiteAlpha.200" }} onClick={clear} />}
-          <IconButton aria-label="Close the assistant" icon={<FaTimes />} size="sm" variant="ghost" color="white" _hover={{ bg: "whiteAlpha.200" }} onClick={() => setOpen(false)} />
+          {messages.length > 0 && <IconButton aria-label={t("assistant.newConversation")} title={t("assistant.newConversation")} icon={<FaRedo />} size="sm" variant="ghost" color="white" _hover={{ bg: "whiteAlpha.200" }} onClick={clear} />}
+          <IconButton aria-label={t("assistant.close")} icon={<FaTimes />} size="sm" variant="ghost" color="white" _hover={{ bg: "whiteAlpha.200" }} onClick={() => setOpen(false)} />
         </HStack>
       </HStack>
 
       <Stack flex="1" overflowY="auto" p={4} spacing={3} aria-live="polite">
         <Box bg="white" borderRadius="xl" px={4} py={3} alignSelf="flex-start" maxW="90%" fontSize="sm" boxShadow="sm">
-          {GREETING}
+          {t("assistant.greeting")}
         </Box>
 
         {messages.length === 0 && (
           <Wrap spacing={2}>
             {EXAMPLES.map((example) => (
               <WrapItem key={example}>
-                <Button size="sm" variant="outline" bg="white" h="auto" py={2} whiteSpace="normal" textAlign="left" fontWeight="medium" onClick={() => ask(example)}>
-                  {example}
+                <Button size="sm" variant="outline" bg="white" h="auto" py={2} whiteSpace="normal" textAlign="left" fontWeight="medium" onClick={() => ask(t(example))}>
+                  {t(example)}
                 </Button>
               </WrapItem>
             ))}
@@ -257,7 +260,7 @@ function AssistantWidget() {
         {busy && (
           <HStack color="gray.500" fontSize="sm">
             <Spinner size="sm" />
-            <Text>Looking for an answer…</Text>
+            <Text>{t("assistant.thinking")}</Text>
           </HStack>
         )}
         {error && (
@@ -265,7 +268,7 @@ function AssistantWidget() {
             <Text>{error}</Text>
             {messages[messages.length - 1]?.role === "user" && (
               <Button size="sm" variant="link" mt={1} onClick={() => send(messages)}>
-                Try again
+                {t("common.tryAgain")}
               </Button>
             )}
           </Box>
@@ -298,10 +301,10 @@ function AssistantWidget() {
           rows={2}
           resize="none"
           fontSize="sm"
-          placeholder="Ask about rooms, dates or bookings"
-          aria-label="Your question"
+          placeholder={t("assistant.placeholder")}
+          aria-label={t("assistant.question")}
         />
-        <IconButton type="submit" aria-label="Send" icon={<FaPaperPlane />} isDisabled={!draft.trim() || busy} />
+        <IconButton type="submit" aria-label={t("common.send")} icon={<FaPaperPlane />} isDisabled={!draft.trim() || busy} />
       </HStack>
     </Flex>
   );

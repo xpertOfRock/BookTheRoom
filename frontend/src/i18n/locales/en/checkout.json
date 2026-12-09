@@ -1,0 +1,52 @@
+{
+  "checkout": {
+    "room": "Room",
+    "paymentFormFailed": "The payment form could not be loaded. Please refresh the page.",
+    "errors": {
+      "email": "Enter a valid e-mail — we’ll send the confirmation there",
+      "phone": "Enter a phone number"
+    },
+    "checkDetails": "Check your details",
+    "formLoading": "Payment form is still loading",
+    "checkCard": "Check your card details",
+    "completeCard": "Please complete the card form.",
+    "ourSide": "Something went wrong on our side. Your card was not charged.",
+    "backToRoom": "Back to the room",
+    "title": "Confirm and pay",
+    "guestDetails": "Guest details",
+    "fromProfile": "Filled in from your profile. Change anything if you’re booking for someone else.",
+    "extras": "Facilities and extras",
+    "noFacilities": "The hotel has not listed its facilities yet.",
+    "includedInPrice": "Included in the price",
+    "addToStay": "Add to your stay",
+    "forStay": "${{amount}} for your stay",
+    "payment": "Payment",
+    "cardSafe": "Card details go straight to Braintree; we never see or store them.",
+    "serviceFee": "Service fee (5%)",
+    "included": "Included: {{list}}",
+    "total": "Total",
+    "processing": "Processing payment…",
+    "pay": "Pay ${{amount}}",
+    "agree": "By paying you agree that the room is booked for the dates above.",
+    "contactSupport": "Contact support",
+    "goHome": "Go home",
+    "fail": {
+      "title": "The booking was not completed",
+      "another": "Choose another room",
+      "text": "Your card was not charged. Please check the details and try again."
+    },
+    "pending": {
+      "title": "We’re confirming your payment",
+      "check": "Check my bookings",
+      "noAnswer": "We didn’t get a final answer from the payment provider. Please",
+      "dontPay": "don’t pay again for the same room.",
+      "text": "If the payment went through, the booking will be confirmed automatically in about 15–20 minutes. Otherwise the room will be released and your card won’t be charged."
+    },
+    "success": {
+      "title": "Your room is booked!",
+      "view": "View my bookings",
+      "more": "Browse more hotels",
+      "text": "Payment was successful. We’ve sent a confirmation with all the details to your e-mail."
+    }
+  }
+}

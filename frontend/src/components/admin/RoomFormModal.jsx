@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Alert,
   AlertIcon,
@@ -23,29 +24,30 @@ import {
   Textarea,
 } from "@chakra-ui/react";
 import ImagePicker from "./ImagePicker";
-import { ROOM_CATEGORIES } from "../rooms/subcomponents/Rooms/Room";
+import { ROOM_CATEGORY_IDS, roomCategoryName } from "../../i18n/names";
 import { adminCreateRoom, adminUpdateRoom } from "../../services/admin";
 
 const EMPTY = { name: "", description: "", number: "", price: "", category: "1" };
 
 // Same limits as Create/UpdateRoomCommandValidator on the backend.
-const validate = (v, isEdit, fileCount, takenNumbers) => ({
+const validate = (v, isEdit, fileCount, takenNumbers, t) => ({
   name:
-    (!v.name.trim() && "Enter the room name") ||
-    (v.name.trim().length < 3 && "At least 3 characters") ||
-    (v.name.length > 100 && "Max 100 characters"),
-  description: (!v.description.trim() && "Describe the room") || (v.description.length > 3000 && "Max 3000 characters"),
+    (!v.name.trim() && t("admin.rooms.form.errors.name")) ||
+    (v.name.trim().length < 3 && t("forms.minChars", { count: 3 })) ||
+    (v.name.length > 100 && t("forms.maxChars", { count: 100 })),
+  description: (!v.description.trim() && t("admin.rooms.form.errors.description")) || (v.description.length > 3000 && t("forms.maxChars", { count: 3000 })),
   number:
     !isEdit &&
-    ((!(Number(v.number) > 0) && "Enter a room number greater than 0") ||
-      (!Number.isInteger(Number(v.number)) && "Whole numbers only") ||
-      (takenNumbers.includes(Number(v.number)) && `Room №${v.number} already exists in this hotel`)),
-  price: !(Number(v.price) > 0) && "Enter a price greater than 0",
-  images: !isEdit && fileCount === 0 && "Add at least one photo",
+    ((!(Number(v.number) > 0) && t("admin.rooms.form.errors.number")) ||
+      (!Number.isInteger(Number(v.number)) && t("admin.rooms.form.errors.whole")) ||
+      (takenNumbers.includes(Number(v.number)) && t("admin.rooms.form.errors.taken", { number: v.number }))),
+  price: !(Number(v.price) > 0) && t("forms.pricePositive"),
+  images: !isEdit && fileCount === 0 && t("forms.addPhoto"),
 });
 
 /** Create a room (room = null) or edit one (room = API room details). */
 function RoomFormModal({ isOpen, onClose, hotelId, room, takenNumbers = [], onSaved }) {
+  const { t } = useTranslation();
   const isEdit = Boolean(room);
   const [values, setValues] = useState(EMPTY);
   const [files, setFiles] = useState([]);
@@ -63,7 +65,7 @@ function RoomFormModal({ isOpen, onClose, hotelId, room, takenNumbers = [], onSa
             number: String(room.number),
             price: String(room.price),
             // Category 0 exists in old data but isn't a valid enum value: default to "One bed".
-            category: String(ROOM_CATEGORIES.has(room.category) ? room.category : 1),
+            category: String(ROOM_CATEGORY_IDS.includes(room.category) ? room.category : 1),
           }
         : EMPTY
     );
@@ -72,14 +74,14 @@ function RoomFormModal({ isOpen, onClose, hotelId, room, takenNumbers = [], onSa
     setError("");
   }, [isOpen, room]);
 
-  const errors = validate(values, isEdit, files.length, takenNumbers);
+  const errors = validate(values, isEdit, files.length, takenNumbers, t);
   const hasErrors = Object.values(errors).some(Boolean);
   const invalid = (name) => Boolean(touched[name] && errors[name]);
 
   const field = (name) => ({
     value: values[name],
     onChange: (e) => setValues((v) => ({ ...v, [name]: e.target.value })),
-    onBlur: () => setTouched((t) => ({ ...t, [name]: true })),
+    onBlur: () => setTouched((prev) => ({ ...prev, [name]: true })),
   });
 
   const handleSubmit = async (e) => {
@@ -109,7 +111,7 @@ function RoomFormModal({ isOpen, onClose, hotelId, room, takenNumbers = [], onSa
       setError(result.message);
       return;
     }
-    onSaved(isEdit ? `Room №${room.number} updated` : `Room №${values.number} created`);
+    onSaved(isEdit ? t("admin.rooms.form.updated", { number: room.number }) : t("admin.rooms.form.created", { number: values.number }));
     onClose();
   };
 
@@ -117,22 +119,22 @@ function RoomFormModal({ isOpen, onClose, hotelId, room, takenNumbers = [], onSa
     <Modal isOpen={isOpen} onClose={saving ? () => {} : onClose} size="2xl" scrollBehavior="inside">
       <ModalOverlay backdropFilter="blur(2px)" />
       <ModalContent as="form" onSubmit={handleSubmit} borderRadius="2xl" noValidate>
-        <ModalHeader>{isEdit ? `Edit room №${room.number}` : "New room"}</ModalHeader>
+        <ModalHeader>{isEdit ? t("admin.rooms.editNumber", { number: room.number }) : t("admin.rooms.form.new")}</ModalHeader>
         <ModalCloseButton isDisabled={saving} />
         <ModalBody>
           <Stack spacing={5}>
             <SimpleGrid columns={{ base: 1, sm: 3 }} spacing={4}>
               <FormControl isRequired={!isEdit} isInvalid={invalid("number")}>
-                <FormLabel fontSize="sm">Room number</FormLabel>
+                <FormLabel fontSize="sm">{t("admin.rooms.form.number")}</FormLabel>
                 <InputGroup>
                   <InputLeftAddon>№</InputLeftAddon>
                   <Input {...field("number")} type="number" min={1} isDisabled={isEdit} autoFocus={!isEdit} />
                 </InputGroup>
-                {isEdit && <FormHelperText>The number can’t be changed.</FormHelperText>}
+                {isEdit && <FormHelperText>{t("admin.rooms.form.numberFixed")}</FormHelperText>}
                 <FormErrorMessage>{errors.number}</FormErrorMessage>
               </FormControl>
               <FormControl isRequired isInvalid={invalid("price")}>
-                <FormLabel fontSize="sm">Price per night</FormLabel>
+                <FormLabel fontSize="sm">{t("forms.pricePerNight")}</FormLabel>
                 <InputGroup>
                   <InputLeftAddon>$</InputLeftAddon>
                   <Input {...field("price")} type="number" min={1} step="0.01" />
@@ -140,11 +142,11 @@ function RoomFormModal({ isOpen, onClose, hotelId, room, takenNumbers = [], onSa
                 <FormErrorMessage>{errors.price}</FormErrorMessage>
               </FormControl>
               <FormControl isRequired>
-                <FormLabel fontSize="sm">Category</FormLabel>
+                <FormLabel fontSize="sm">{t("admin.rooms.columns.category")}</FormLabel>
                 <Select {...field("category")}>
-                  {[...ROOM_CATEGORIES].map(([value, label]) => (
+                  {ROOM_CATEGORY_IDS.map((value) => (
                     <option key={value} value={value}>
-                      {label}
+                      {roomCategoryName(value)}
                     </option>
                   ))}
                 </Select>
@@ -152,20 +154,20 @@ function RoomFormModal({ isOpen, onClose, hotelId, room, takenNumbers = [], onSa
             </SimpleGrid>
 
             <FormControl isRequired isInvalid={invalid("name")}>
-              <FormLabel fontSize="sm">Name</FormLabel>
-              <Input {...field("name")} maxLength={100} placeholder="e.g. Deluxe Double Room — City View" autoFocus={isEdit} />
+              <FormLabel fontSize="sm">{t("admin.form.name")}</FormLabel>
+              <Input {...field("name")} maxLength={100} placeholder={t("admin.rooms.form.namePlaceholder")} autoFocus={isEdit} />
               <FormErrorMessage>{errors.name}</FormErrorMessage>
             </FormControl>
 
             <FormControl isRequired isInvalid={invalid("description")}>
-              <FormLabel fontSize="sm">Description</FormLabel>
+              <FormLabel fontSize="sm">{t("forms.description")}</FormLabel>
               <Textarea {...field("description")} rows={4} maxLength={3000} />
               <FormHelperText textAlign="right">{values.description.length} / 3000</FormHelperText>
               <FormErrorMessage>{errors.description}</FormErrorMessage>
             </FormControl>
 
             <FormControl isRequired={!isEdit} isInvalid={invalid("images")}>
-              <FormLabel fontSize="sm">Photos</FormLabel>
+              <FormLabel fontSize="sm">{t("forms.photos")}</FormLabel>
               <ImagePicker files={files} onChange={setFiles} existing={room?.images?.filter(Boolean) ?? []} isInvalid={invalid("images")} />
               <FormErrorMessage>{errors.images}</FormErrorMessage>
             </FormControl>
@@ -180,10 +182,10 @@ function RoomFormModal({ isOpen, onClose, hotelId, room, takenNumbers = [], onSa
         </ModalBody>
         <ModalFooter gap={3}>
           <Button variant="ghost" onClick={onClose} isDisabled={saving}>
-            Cancel
+            {t("common.cancel")}
           </Button>
-          <Button type="submit" isLoading={saving} loadingText={files.length ? "Uploading photos…" : "Saving…"}>
-            {isEdit ? "Save changes" : "Create room"}
+          <Button type="submit" isLoading={saving} loadingText={files.length ? t("forms.uploadingPhotos") : t("forms.savingEllipsis")}>
+            {isEdit ? t("forms.saveChanges") : t("admin.rooms.form.create")}
           </Button>
         </ModalFooter>
       </ModalContent>

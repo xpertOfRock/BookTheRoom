@@ -28,7 +28,8 @@ import { fetchRoom, fetchRooms } from "../../services/rooms";
 import PhotoGallery from "../../components/ui/PhotoGallery";
 import EmptyState from "../../components/ui/EmptyState";
 import useDebounce from "../../hooks/useDebounce";
-import { ROOM_CATEGORIES } from "../../components/rooms/subcomponents/Rooms/Room";
+import { useTranslation } from "react-i18next";
+import { roomCategoryName } from "../../i18n/names";
 
 const SERVICE_FEE = 0.05;
 
@@ -36,6 +37,7 @@ const isoDay = (offsetDays) => new Date(Date.now() + offsetDays * 86400000).toIS
 const nightsBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000);
 
 function RoomDetails() {
+  const { t } = useTranslation();
   const { id, number } = useParams();
   const navigate = useNavigate();
   const { state } = useLocation();
@@ -111,9 +113,9 @@ function RoomDetails() {
     return (
       <Box maxW="xl" mx="auto" py={20} px={4}>
         <EmptyState
-          title="Room not found"
-          description="It may have been removed. Choose another room of this hotel."
-          actionLabel="Back to the hotel"
+          title={t("rooms.notFound")}
+          description={t("rooms.notFoundText")}
+          actionLabel={t("rooms.backToHotel")}
           onAction={() => navigate(`/hotels/${id}`)}
         />
       </Box>
@@ -141,7 +143,7 @@ function RoomDetails() {
   return (
     <Box maxW="7xl" mx="auto" px={{ base: 4, md: 8 }} py={8}>
       <Button variant="ghost" size="sm" leftIcon={<FaArrowLeft />} onClick={() => navigate(`/hotels/${id}`)} mb={3} ml={-3}>
-        {hotelName ? `Back to ${hotelName}` : "Back to the hotel"}
+        {hotelName ? t("rooms.backTo", { name: hotelName }) : t("rooms.backToHotel")}
       </Button>
 
       <Flex mb={6} align="flex-end" justify="space-between" gap={3} wrap="wrap">
@@ -151,9 +153,9 @@ function RoomDetails() {
           </Heading>
           <HStack mt={2} spacing={3}>
             <Badge colorScheme="brand" borderRadius="full" px={2.5} py={0.5} textTransform="none">
-              {ROOM_CATEGORIES.get(category) ?? "Standard"}
+              {roomCategoryName(category)}
             </Badge>
-            <Text color="gray.500">Room №{number}</Text>
+            <Text color="gray.500">{t("rooms.number", { number })}</Text>
           </HStack>
         </Box>
       </Flex>
@@ -163,7 +165,7 @@ function RoomDetails() {
           <PhotoGallery images={images} alt={name} onOpen={setLightboxIndex} />
           <Box bg="white" borderRadius="card" boxShadow="card" p={{ base: 5, md: 8 }}>
             <Heading size="md" mb={3}>
-              About this room
+              {t("rooms.about")}
             </Heading>
             <Text color="gray.600" whiteSpace="pre-line">
               {description}
@@ -178,20 +180,20 @@ function RoomDetails() {
               ${price}
             </Text>{" "}
             <Text as="span" color="gray.500">
-              / night
+              {t("listing.perNight")}
             </Text>
           </Text>
 
           <SimpleGrid columns={2} spacing={3} mt={5}>
             <FormControl>
               <FormLabel fontSize="xs" textTransform="uppercase" color="gray.500" mb={1}>
-                Check-in
+                {t("rooms.checkIn")}
               </FormLabel>
               <Input type="date" size="sm" borderRadius="md" value={checkIn} min={isoDay(0)} onChange={(e) => changeCheckIn(e.target.value)} />
             </FormControl>
             <FormControl>
               <FormLabel fontSize="xs" textTransform="uppercase" color="gray.500" mb={1}>
-                Check-out
+                {t("rooms.checkOut")}
               </FormLabel>
               <Input
                 type="date"
@@ -208,22 +210,22 @@ function RoomDetails() {
             {!datesValid ? (
               <HStack color="red.500" fontSize="sm">
                 <Icon as={FaTimesCircle} />
-                <Text>Check-out must be after check-in, and check-in can’t be in the past.</Text>
+                <Text>{t("rooms.datesInvalidFull")}</Text>
               </HStack>
             ) : availability === "checking" ? (
               <HStack color="gray.500" fontSize="sm">
                 <Spinner size="xs" />
-                <Text>Checking availability…</Text>
+                <Text>{t("rooms.checking")}</Text>
               </HStack>
             ) : availability === "free" ? (
               <HStack color="green.600" fontSize="sm">
                 <Icon as={FaCheckCircle} />
-                <Text>Available for your dates</Text>
+                <Text>{t("rooms.availableForDates")}</Text>
               </HStack>
             ) : availability === "booked" ? (
               <Alert status="warning" borderRadius="md" fontSize="sm" py={2}>
                 <AlertIcon />
-                Already booked for these dates. Try other dates.
+                {t("rooms.alreadyBooked")}
               </Alert>
             ) : null}
           </Box>
@@ -232,21 +234,21 @@ function RoomDetails() {
             <Stack spacing={2} mt={4} fontSize="sm">
               <Flex justify="space-between">
                 <Text color="gray.600">
-                  ${price} × {nights} night{nights === 1 ? "" : "s"}
+                  ${price} × {t("rooms.nights", { count: nights })}
                 </Text>
                 <Text>${nightsTotal.toFixed(2)}</Text>
               </Flex>
               <Flex justify="space-between">
-                <Text color="gray.600">Service fee (5%)</Text>
+                <Text color="gray.600">{t("checkout.serviceFee")}</Text>
                 <Text>${(nightsTotal * SERVICE_FEE).toFixed(2)}</Text>
               </Flex>
               <Divider />
               <Flex justify="space-between" fontWeight="bold" fontSize="md">
-                <Text>Total</Text>
+                <Text>{t("checkout.total")}</Text>
                 <Text>${(nightsTotal * (1 + SERVICE_FEE)).toFixed(2)}</Text>
               </Flex>
               <Text color="gray.400" fontSize="xs">
-                Meals and minibar can be added at the next step.
+                {t("rooms.extrasNextStep")}
               </Text>
             </Stack>
           )}
@@ -259,10 +261,10 @@ function RoomDetails() {
             onClick={goToCheckout}
             isDisabled={!datesValid || availability === "booked" || availability === "checking"}
           >
-            Book this room
+            {t("rooms.book")}
           </Button>
           <Text mt={2} fontSize="xs" color="gray.400" textAlign="center">
-            You won’t be charged until you confirm the payment.
+            {t("rooms.notCharged")}
           </Text>
         </Box>
       </Grid>

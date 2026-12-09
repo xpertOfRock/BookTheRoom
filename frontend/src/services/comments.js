@@ -1,5 +1,6 @@
 import axios from "axios";
 import { getCurrentToken } from "./auth";
+import i18n from "../i18n";
 
 const API_URL = "https://localhost:6061/api/comment";
 
@@ -29,8 +30,8 @@ export const postComment = async ({description, propertyId, propertyType, userSc
       (typeof data === "string" && data) ||
         data?.message ||
         data?.ValidationErrors ||
-        (error.response?.status === 401 ? "Your session has expired. Please log in again." : "") ||
-        "Couldn't post your review. Please try again."
+        (error.response?.status === 401 ? i18n.t("errors.sessionExpired") : "") ||
+        i18n.t("errors.reviewFailed")
     );
   }
 };

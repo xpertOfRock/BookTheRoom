@@ -9,17 +9,20 @@ import useDebounce from "../../hooks/useDebounce";
 import usePageFor from "../../hooks/usePageFor";
 import { fetchApartments } from "../../services/apartments";
 import { isAuthorized } from "../../services/auth";
+import { countryName } from "../../i18n/names";
+import { useTranslation } from "react-i18next";
 
 // Values must match the backend sort keys ("price", not the entity property name).
 const SORT_OPTIONS = [
-  { value: "id", label: "Newest" },
-  { value: "title", label: "Title" },
-  { value: "price", label: "Price" },
+  { value: "id", label: "hotels.sort.newest" },
+  { value: "title", label: "apartments.sort.title" },
+  { value: "price", label: "apartments.sort.price" },
 ];
 
 const EMPTY_FILTERS = { countries: [], minPrice: undefined, maxPrice: undefined };
 
 function Apartments() {
+  const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const [search, setSearch] = useState(searchParams.get("search") ?? "");
   const [sortItem, setSortItem] = useState("id");
@@ -65,14 +68,14 @@ function Apartments() {
   const activeFilters = [
     ...filterBy.countries.map((c) => ({
       key: `country-${c}`,
-      label: c,
+      label: countryName(c),
       onRemove: () => setFilterBy((f) => ({ ...f, countries: f.countries.filter((x) => x !== c) })),
     })),
     ...(filterBy.minPrice !== undefined
-      ? [{ key: "min", label: `From $${filterBy.minPrice}`, onRemove: () => setFilterBy((f) => ({ ...f, minPrice: undefined })) }]
+      ? [{ key: "min", label: t("apartments.from", { price: filterBy.minPrice }), onRemove: () => setFilterBy((f) => ({ ...f, minPrice: undefined })) }]
       : []),
     ...(filterBy.maxPrice !== undefined
-      ? [{ key: "max", label: `Up to $${filterBy.maxPrice}`, onRemove: () => setFilterBy((f) => ({ ...f, maxPrice: undefined })) }]
+      ? [{ key: "max", label: t("apartments.upTo", { price: filterBy.maxPrice }), onRemove: () => setFilterBy((f) => ({ ...f, maxPrice: undefined })) }]
       : []),
   ];
 
@@ -83,8 +86,8 @@ function Apartments() {
 
   return (
     <ListingLayout
-      title="Apartments"
-      subtitle="Private apartments from hosts. Message the owner directly before you book."
+      title={t("nav.apartments")}
+      subtitle={t("apartments.subtitle")}
       actions={
         <Button
           as={RouterLink}
@@ -92,14 +95,14 @@ function Apartments() {
           leftIcon={<FaPlus />}
           colorScheme="accent"
         >
-          List your apartment
+          {t("footer.listYourApartment")}
         </Button>
       }
       filters={<ApartmentFilter filter={filterBy} setFilter={setFilterBy} />}
       search={search}
       onSearchChange={setSearch}
-      searchPlaceholder="City, country or region"
-      sortOptions={SORT_OPTIONS}
+      searchPlaceholder={t("apartments.searchPlaceholder")}
+      sortOptions={SORT_OPTIONS.map((o) => ({ ...o, label: t(o.label) }))}
       sortItem={sortItem}
       onSortItemChange={setSortItem}
       sortOrder={sortOrder}
@@ -116,7 +119,7 @@ function Apartments() {
       totalPages={result.totalPages}
       totalCount={result.totalCount}
       onPageChange={changePage}
-      emptyTitle="No apartments match your search"
+      emptyTitle={t("apartments.empty")}
     >
       {result.apartments.map((apt) => (
         <ApartmentCard

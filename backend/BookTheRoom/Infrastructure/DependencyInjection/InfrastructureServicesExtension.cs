@@ -1,5 +1,4 @@
-﻿using Application.ExternalServices;
-using Infrastructure.Ai;
+﻿using Infrastructure.Ai;
 using Infrastructure.Caching;
 using Infrastructure.ExternalServices.Geocoding;
 using Infrastructure.Identity;
@@ -8,7 +7,6 @@ using Application.Assistant;
 using Application.Consistency;
 using Application.Messaging;
 using Infrastructure.Consistency;
-using Shared.Messaging.RabbitMq;
 using Infrastructure.Services;
 using Infrastructure.Data.BackgroundServices;
 using Infrastructure.Data.BackgroundServices.Services;
@@ -29,27 +27,18 @@ namespace Infrastructure.DependencyInjection
             services.AddScoped<IOrderRepository, OrderRepository>();
             services.AddScoped<IChatRepository, ChatRepository>();
 
-            services.AddScoped<IPhotoService, PhotoService>();
-            services.AddScoped<IPaymentService, PaymentService>();
-            services.AddScoped<IEmailService, EmailService>();
-
             services.AddSingleton<ICacheService, DistributedCacheService>();
             services.AddScoped<IAuthService, AuthService>();
             services.AddSingleton(TimeProvider.System);
             services.AddSingleton<IOtpService, OtpService>();
 
-            services.AddHttpClient<IGeocodingProvider, NominatimGeocodingProvider>(c => c.Timeout = TimeSpan.FromSeconds(10));
             services.AddScoped<IAddressService, AddressService>();
 
             services.AddScoped<IOrderStatusUpdaterService, OrderStatusUpdaterService>();
             services.AddHostedService<OrderStatusUpdaterBackgroundService>();
 
-            // Events: outbox table -> RabbitMQ -> consumers with an inbox.
-            services.AddMessaging<ApplicationDbContext>();
-            services.AddMessageConsumer<ApplicationDbContext, OrderNotificationHandler>(RabbitMqTopology.Notifications);
-            services.AddMessageConsumer<ApplicationDbContext, ChannelRequestHandler>(RabbitMqTopology.ChannelRequests);
+            // Answers the partners' questions about free rooms (RabbitMQ itself is set up by the API).
             services.AddScoped<IInventoryReader, InventoryReader>();
-            services.AddSingleton<QueueInspector>();
 
             // Compares this system with the partners and the payments.
             services.AddScoped<DiscrepancyRepair>();
@@ -58,9 +47,8 @@ namespace Infrastructure.DependencyInjection
             services.AddScoped<FaultInjector>();
             services.AddHostedService<ConsistencyMonitorBackgroundService>();
 
-            // The language model: explains discrepancies to the administrator and talks to guests.
+            // The assistant for guests and the AI analysis of discrepancies (the Claude client is set up by the API).
             services.AddSingleton<IAiUsageStore, AiUsageStore>();
-            services.AddHttpClient<IAiClient, ClaudeClient>(c => c.Timeout = TimeSpan.FromMinutes(2));
             services.AddScoped<IAssistantData, AssistantData>();
             services.AddScoped<IAssistantService, AssistantService>();
             services.AddScoped<EvidenceCollector>();

@@ -27,7 +27,10 @@ import {
   useToast,
 } from "@chakra-ui/react";
 import { FaArrowLeft, FaEnvelope, FaInstagram, FaPhone, FaTelegramPlane, FaUser } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
 import ImagePicker from "../admin/ImagePicker";
+import i18n from "../../i18n";
+import { countryName } from "../../i18n/names";
 import { COUNTRIES } from "../../constants/countries";
 import { fetchApartment, saveApartment } from "../../services/apartments";
 import { getCurrentUser, getCurrentUserId, isAuthorized } from "../../services/auth";
@@ -48,19 +51,22 @@ const EMPTY = {
 const HANDLE_RE = /^@[A-Za-z0-9_.]{2,}$/;
 
 // Same limits as Create/UpdateApartmentCommandValidator + AddressValidator on the backend.
-const validate = (v, isEdit, fileCount) => ({
-  title: (v.title.trim().length < 3 && "At least 3 characters") || (v.title.length > 100 && "Max 100 characters"),
-  description: (!v.description.trim() && "Describe your apartment") || (v.description.length > 500 && "Max 500 characters"),
-  price: !(Number(v.price) > 0) && "Enter a price greater than 0",
-  country: !v.country && "Choose a country",
-  state: (!v.state.trim() && "Enter the region / state") || (v.state.length > 100 && "Max 100 characters"),
-  city: (!v.city.trim() && "Enter the city") || (v.city.length > 100 && "Max 100 characters"),
-  street: (!v.street.trim() && "Enter the street and building") || (v.street.length > 200 && "Max 200 characters"),
-  postalCode: (!v.postalCode.trim() && "Enter the postal code") || (v.postalCode.length > 20 && "Max 20 characters"),
-  telegram: v.telegram && !HANDLE_RE.test(v.telegram) && "Use the @username format",
-  instagram: v.instagram && !HANDLE_RE.test(v.instagram) && "Use the @username format (not a link)",
-  images: !isEdit && fileCount === 0 && "Add at least one photo",
-});
+const validate = (v, isEdit, fileCount, t) => {
+  const max = (n) => t("forms.maxChars", { count: n });
+  return {
+    title: (v.title.trim().length < 3 && t("forms.minChars", { count: 3 })) || (v.title.length > 100 && max(100)),
+    description: (!v.description.trim() && t("apartments.form.errors.description")) || (v.description.length > 500 && max(500)),
+    price: !(Number(v.price) > 0) && t("forms.pricePositive"),
+    country: !v.country && t("forms.chooseCountry"),
+    state: (!v.state.trim() && t("forms.enterState")) || (v.state.length > 100 && max(100)),
+    city: (!v.city.trim() && t("forms.enterCity")) || (v.city.length > 100 && max(100)),
+    street: (!v.street.trim() && t("forms.enterStreet")) || (v.street.length > 200 && max(200)),
+    postalCode: (!v.postalCode.trim() && t("forms.enterPostalCode")) || (v.postalCode.length > 20 && max(20)),
+    telegram: v.telegram && !HANDLE_RE.test(v.telegram) && t("apartments.form.errors.handle"),
+    instagram: v.instagram && !HANDLE_RE.test(v.instagram) && t("apartments.form.errors.handleNotLink"),
+    images: !isEdit && fileCount === 0 && t("forms.addPhoto"),
+  };
+};
 
 function Section({ title, description, children }) {
   return (
@@ -78,6 +84,7 @@ function Section({ title, description, children }) {
 
 /** Create (no apartmentId) or edit an apartment. Only the owner can edit. */
 function ApartmentForm({ apartmentId }) {
+  const { t } = useTranslation();
   const isEdit = Boolean(apartmentId);
   const navigate = useNavigate();
   const location = useLocation();
@@ -96,7 +103,7 @@ function ApartmentForm({ apartmentId }) {
     if (!isEdit || !isAuthorized()) return;
     fetchApartment(apartmentId).then((data) => {
       if (!data) {
-        setError("This apartment doesn't exist.");
+        setError(i18n.t("apartments.form.notExists"));
         setLoading(false);
         return;
       }
@@ -131,13 +138,13 @@ function ApartmentForm({ apartmentId }) {
 
   if (!isAuthorized()) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
 
-  const errors = validate(values, isEdit, files.length);
+  const errors = validate(values, isEdit, files.length, t);
   const hasErrors = Object.values(errors).some(Boolean);
   const invalid = (name) => Boolean(touched[name] && errors[name]);
   const field = (name) => ({
     value: values[name],
     onChange: (e) => setValues((v) => ({ ...v, [name]: e.target.value })),
-    onBlur: () => setTouched((t) => ({ ...t, [name]: true })),
+    onBlur: () => setTouched((prev) => ({ ...prev, [name]: true })),
   });
   const countries = values.country && !COUNTRIES.includes(values.country) ? [values.country, ...COUNTRIES] : COUNTRIES;
 
@@ -145,7 +152,7 @@ function ApartmentForm({ apartmentId }) {
     e.preventDefault();
     if (hasErrors) {
       setTouched(Object.fromEntries(Object.keys(errors).map((k) => [k, true])));
-      setError("Some fields need attention.");
+      setError(t("forms.needAttention"));
       return;
     }
 
@@ -172,7 +179,7 @@ function ApartmentForm({ apartmentId }) {
       setError(result.message);
       return;
     }
-    toast({ title: isEdit ? "Apartment updated" : "Apartment listed", status: "success", duration: 3000 });
+    toast({ title: isEdit ? t("apartments.form.updated") : t("apartments.form.listed"), status: "success", duration: 3000 });
     navigate(isEdit ? `/apartments/${apartmentId}` : "/profile?tab=apartments");
   };
 
@@ -196,11 +203,11 @@ function ApartmentForm({ apartmentId }) {
         ml={-3}
         mb={3}
       >
-        {isEdit ? "Back to the apartment" : "All apartments"}
+        {isEdit ? t("apartments.backToApartment") : t("apartments.all")}
       </Button>
-      <Heading size="xl">{isEdit ? "Edit your apartment" : "List your apartment"}</Heading>
+      <Heading size="xl">{isEdit ? t("apartments.form.editTitle") : t("footer.listYourApartment")}</Heading>
       <Text color="gray.500" mt={1} mb={8}>
-        {isEdit ? "Changes are visible to guests right after saving." : "Free to list. Guests contact you via the built-in chat."}
+        {isEdit ? t("apartments.form.editSubtitle") : t("apartments.form.createSubtitle")}
       </Text>
 
       <Grid
@@ -212,68 +219,68 @@ function ApartmentForm({ apartmentId }) {
         alignItems="start"
       >
         <Stack spacing={6} minW={0}>
-          <Section title="Basics" description="What guests see first in the list.">
+          <Section title={t("apartments.form.basics")} description={t("apartments.form.basicsHint")}>
             <Stack spacing={5}>
               <FormControl isRequired isInvalid={invalid("title")}>
-                <FormLabel fontSize="sm">Title</FormLabel>
-                <Input {...field("title")} maxLength={100} placeholder="e.g. Cozy flat near the old town" autoFocus={!isEdit} />
+                <FormLabel fontSize="sm">{t("apartments.form.title")}</FormLabel>
+                <Input {...field("title")} maxLength={100} placeholder={t("apartments.form.titlePlaceholder")} autoFocus={!isEdit} />
                 <FormErrorMessage>{errors.title}</FormErrorMessage>
               </FormControl>
               <FormControl isRequired isInvalid={invalid("description")}>
-                <FormLabel fontSize="sm">Description</FormLabel>
-                <Textarea {...field("description")} rows={5} maxLength={500} placeholder="Rooms, beds, view, what's nearby…" />
+                <FormLabel fontSize="sm">{t("forms.description")}</FormLabel>
+                <Textarea {...field("description")} rows={5} maxLength={500} placeholder={t("apartments.form.descriptionPlaceholder")} />
                 <FormHelperText textAlign="right">{values.description.length} / 500</FormHelperText>
                 <FormErrorMessage>{errors.description}</FormErrorMessage>
               </FormControl>
               <FormControl isRequired isInvalid={invalid("price")} maxW={{ sm: "260px" }}>
-                <FormLabel fontSize="sm">Price per night</FormLabel>
+                <FormLabel fontSize="sm">{t("forms.pricePerNight")}</FormLabel>
                 <InputGroup>
                   <InputLeftAddon>$</InputLeftAddon>
                   <Input {...field("price")} type="number" min={1} step="0.01" />
-                  <InputRightAddon>/ night</InputRightAddon>
+                  <InputRightAddon>{t("listing.perNight")}</InputRightAddon>
                 </InputGroup>
                 <FormErrorMessage>{errors.price}</FormErrorMessage>
               </FormControl>
             </Stack>
           </Section>
 
-          <Section title="Address" description="Shown on the apartment page.">
+          <Section title={t("forms.address")} description={t("apartments.form.addressHint")}>
             <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={4}>
               <FormControl isRequired isInvalid={invalid("country")}>
-                <FormLabel fontSize="sm">Country</FormLabel>
-                <Select {...field("country")} placeholder="Choose a country">
+                <FormLabel fontSize="sm">{t("listing.country")}</FormLabel>
+                <Select {...field("country")} placeholder={t("forms.chooseCountry")}>
                   {countries.map((c) => (
                     <option key={c} value={c}>
-                      {c}
+                      {countryName(c)}
                     </option>
                   ))}
                 </Select>
                 <FormErrorMessage>{errors.country}</FormErrorMessage>
               </FormControl>
               <FormControl isRequired isInvalid={invalid("state")}>
-                <FormLabel fontSize="sm">Region / state</FormLabel>
+                <FormLabel fontSize="sm">{t("forms.state")}</FormLabel>
                 <Input {...field("state")} maxLength={100} />
                 <FormErrorMessage>{errors.state}</FormErrorMessage>
               </FormControl>
               <FormControl isRequired isInvalid={invalid("city")}>
-                <FormLabel fontSize="sm">City</FormLabel>
+                <FormLabel fontSize="sm">{t("forms.city")}</FormLabel>
                 <Input {...field("city")} maxLength={100} />
                 <FormErrorMessage>{errors.city}</FormErrorMessage>
               </FormControl>
               <FormControl isRequired isInvalid={invalid("postalCode")}>
-                <FormLabel fontSize="sm">Postal code</FormLabel>
+                <FormLabel fontSize="sm">{t("forms.postalCode")}</FormLabel>
                 <Input {...field("postalCode")} maxLength={20} />
                 <FormErrorMessage>{errors.postalCode}</FormErrorMessage>
               </FormControl>
             </SimpleGrid>
             <FormControl isRequired isInvalid={invalid("street")} mt={4}>
-              <FormLabel fontSize="sm">Street and building</FormLabel>
+              <FormLabel fontSize="sm">{t("forms.street")}</FormLabel>
               <Input {...field("street")} maxLength={200} />
               <FormErrorMessage>{errors.street}</FormErrorMessage>
             </FormControl>
           </Section>
 
-          <Section title="Photos" description="Bright, wide photos get more guests. The first photo is the cover.">
+          <Section title={t("forms.photos")} description={t("apartments.form.photosHint")}>
             <FormControl isRequired={!isEdit} isInvalid={invalid("images")}>
               <ImagePicker files={files} onChange={setFiles} existing={existingImages} isInvalid={invalid("images")} />
               <FormErrorMessage>{errors.images}</FormErrorMessage>
@@ -283,7 +290,7 @@ function ApartmentForm({ apartmentId }) {
 
         {/* Contacts + save */}
         <Stack spacing={6} position={{ lg: "sticky" }} top="88px">
-          <Section title="Contacts" description="From your profile. Change them on the profile page.">
+          <Section title={t("apartments.form.contacts")} description={t("apartments.form.contactsHint")}>
             <Stack spacing={3} fontSize="sm">
               {[
                 [FaUser, `${user?.firstName ?? ""} ${user?.lastName ?? ""}`.trim()],
@@ -292,13 +299,13 @@ function ApartmentForm({ apartmentId }) {
               ].map(([icon, value], i) => (
                 <HStack key={i} spacing={3}>
                   <Icon as={icon} color="brand.400" />
-                  <Text color={value ? "gray.700" : "gray.400"}>{value || "not set"}</Text>
+                  <Text color={value ? "gray.700" : "gray.400"}>{value || t("apartments.form.notSet")}</Text>
                 </HStack>
               ))}
             </Stack>
             <Stack spacing={4} mt={5}>
               <FormControl isInvalid={invalid("telegram")}>
-                <FormLabel fontSize="sm">Telegram (optional)</FormLabel>
+                <FormLabel fontSize="sm">{t("apartments.form.telegram")}</FormLabel>
                 <InputGroup>
                   <InputLeftAddon>
                     <FaTelegramPlane />
@@ -308,7 +315,7 @@ function ApartmentForm({ apartmentId }) {
                 <FormErrorMessage>{errors.telegram}</FormErrorMessage>
               </FormControl>
               <FormControl isInvalid={invalid("instagram")}>
-                <FormLabel fontSize="sm">Instagram (optional)</FormLabel>
+                <FormLabel fontSize="sm">{t("apartments.form.instagram")}</FormLabel>
                 <InputGroup>
                   <InputLeftAddon>
                     <FaInstagram />
@@ -327,12 +334,12 @@ function ApartmentForm({ apartmentId }) {
                 {error}
               </Alert>
             )}
-            <Button type="submit" size="lg" w="full" colorScheme="accent" isLoading={saving} loadingText={files.length ? "Uploading photos…" : "Saving…"}>
-              {isEdit ? "Save changes" : "Publish apartment"}
+            <Button type="submit" size="lg" w="full" colorScheme="accent" isLoading={saving} loadingText={files.length ? t("forms.uploadingPhotos") : t("forms.savingEllipsis")}>
+              {isEdit ? t("forms.saveChanges") : t("apartments.form.publish")}
             </Button>
             <Flex justify="center" mt={2}>
               <Button as={RouterLink} to={isEdit ? `/apartments/${apartmentId}` : "/apartments"} variant="link" size="sm">
-                Cancel
+                {t("common.cancel")}
               </Button>
             </Flex>
           </Box>

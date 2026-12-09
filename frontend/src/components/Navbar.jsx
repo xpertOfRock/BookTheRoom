@@ -27,17 +27,20 @@ import { HamburgerIcon } from "@chakra-ui/icons";
 import { Link as RouterLink, NavLink, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { FaHotel, FaUser, FaSignOutAlt, FaPlus, FaChevronDown, FaTools } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
+import LanguageSwitcher from "./ui/LanguageSwitcher";
 import { getCurrentToken, getCurrentUser, logout, refreshToken, USER_UPDATED_EVENT } from "../services/auth";
 
 const NAV_LINKS = [
-  { to: "/", label: "Home", end: true },
-  { to: "/hotels", label: "Hotels" },
-  { to: "/apartments", label: "Apartments" },
-  { to: "/faq", label: "FAQ" },
-  { to: "/support", label: "Support" },
+  { to: "/", label: "nav.home", end: true },
+  { to: "/hotels", label: "nav.hotels" },
+  { to: "/apartments", label: "nav.apartments" },
+  { to: "/faq", label: "nav.faq" },
+  { to: "/support", label: "nav.support" },
 ];
 
 function NavItem({ to, label, end, onClick }) {
+  const { t } = useTranslation();
   return (
     <Link
       as={NavLink}
@@ -52,12 +55,13 @@ function NavItem({ to, label, end, onClick }) {
       _hover={{ color: "white", bg: "whiteAlpha.100", textDecoration: "none" }}
       _activeLink={{ color: "white", bg: "whiteAlpha.200" }}
     >
-      {label}
+      {t(label)}
     </Link>
   );
 }
 
 function Navbar() {
+  const { t } = useTranslation();
   const drawer = useDisclosure();
   const [user, setUser] = useState(null);
   const navigate = useNavigate();
@@ -126,6 +130,7 @@ function Navbar() {
         </HStack>
 
         <HStack spacing={2}>
+          <LanguageSwitcher />
           {isAuthenticated ? (
             <Menu placement="bottom-end">
               <MenuButton
@@ -154,19 +159,19 @@ function Navbar() {
                 </Box>
                 <MenuDivider />
                 <MenuItem icon={<FaUser />} as={RouterLink} to="/profile">
-                  My profile & bookings
+                  {t("nav.profileAndBookings")}
                 </MenuItem>
                 <MenuItem icon={<FaPlus />} as={RouterLink} to="/apartments/create">
-                  List an apartment
+                  {t("nav.listApartment")}
                 </MenuItem>
                 {user.role === "admin" && (
                   <MenuItem icon={<FaTools />} as={RouterLink} to="/admin" fontWeight="semibold" color="brand.600">
-                    Admin panel
+                    {t("nav.adminPanel")}
                   </MenuItem>
                 )}
                 <MenuDivider />
                 <MenuItem icon={<FaSignOutAlt />} color="red.500" onClick={handleLogout}>
-                  Log out
+                  {t("nav.logout")}
                 </MenuItem>
               </MenuList>
             </Menu>
@@ -179,10 +184,10 @@ function Navbar() {
                 color="white"
                 _hover={{ bg: "whiteAlpha.100" }}
               >
-                Log in
+                {t("nav.login")}
               </Button>
               <Button as={RouterLink} to="/register" colorScheme="accent">
-                Sign up
+                {t("nav.signup")}
               </Button>
             </HStack>
           )}
@@ -190,7 +195,7 @@ function Navbar() {
           <IconButton
             display={{ base: "inline-flex", md: "none" }}
             icon={<HamburgerIcon boxSize={5} />}
-            aria-label="Open menu"
+            aria-label={t("nav.openMenu")}
             variant="ghost"
             color="white"
             _hover={{ bg: "whiteAlpha.100" }}
@@ -216,7 +221,7 @@ function Navbar() {
                 </Box>
               </HStack>
             ) : (
-              "Menu"
+              t("nav.menu")
             )}
           </DrawerHeader>
           <DrawerBody>
@@ -229,24 +234,24 @@ function Navbar() {
             {isAuthenticated ? (
               <Stack spacing={2}>
                 <Button as={RouterLink} to="/profile" leftIcon={<FaUser />} onClick={drawer.onClose}>
-                  My profile & bookings
+                  {t("nav.profileAndBookings")}
                 </Button>
                 {user.role === "admin" && (
                   <Button as={RouterLink} to="/admin" leftIcon={<FaTools />} colorScheme="accent" onClick={drawer.onClose}>
-                    Admin panel
+                    {t("nav.adminPanel")}
                   </Button>
                 )}
                 <Button variant="outline" color="white" leftIcon={<FaSignOutAlt />} onClick={handleLogout}>
-                  Log out
+                  {t("nav.logout")}
                 </Button>
               </Stack>
             ) : (
               <Stack spacing={2}>
                 <Button as={RouterLink} to="/register" colorScheme="accent" onClick={drawer.onClose}>
-                  Sign up
+                  {t("nav.signup")}
                 </Button>
                 <Button as={RouterLink} to="/login" variant="outline" color="white" onClick={drawer.onClose}>
-                  Log in
+                  {t("nav.login")}
                 </Button>
               </Stack>
             )}

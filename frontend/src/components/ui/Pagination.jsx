@@ -1,5 +1,6 @@
 import { Button, HStack, IconButton, Text } from "@chakra-ui/react";
 import { FaChevronLeft, FaChevronRight } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
 
 // Page numbers to show: the first, the last and the neighbours of the current one, gaps become "…".
 const pageItems = (page, totalPages) => {
@@ -10,15 +11,16 @@ const pageItems = (page, totalPages) => {
 };
 
 function Pagination({ page, totalPages, onChange }) {
+  const { t } = useTranslation();
   if (!totalPages || totalPages <= 1) return null;
 
   return (
-    <HStack as="nav" aria-label="Pages" spacing={1} justify="center" mt={8} wrap="wrap">
+    <HStack as="nav" aria-label={t("listing.pages")} spacing={1} justify="center" mt={8} wrap="wrap">
       <IconButton
         size="sm"
         variant="ghost"
         icon={<FaChevronLeft />}
-        aria-label="Previous page"
+        aria-label={t("listing.previousPage")}
         isDisabled={page <= 1}
         onClick={() => onChange(page - 1)}
       />
@@ -43,7 +45,7 @@ function Pagination({ page, totalPages, onChange }) {
         size="sm"
         variant="ghost"
         icon={<FaChevronRight />}
-        aria-label="Next page"
+        aria-label={t("listing.nextPage")}
         isDisabled={page >= totalPages}
         onClick={() => onChange(page + 1)}
       />

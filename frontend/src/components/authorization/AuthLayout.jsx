@@ -1,15 +1,13 @@
 import { Box, Flex, Grid, Heading, HStack, Icon, Stack, Text } from "@chakra-ui/react";
 import { Link as RouterLink } from "react-router-dom";
 import { FaCheckCircle, FaHotel } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
 
-const BENEFITS = [
-  "Book hotel rooms and private apartments",
-  "Chat with apartment owners before you book",
-  "All your bookings and reviews in one place",
-];
+const BENEFITS = ["auth.benefits.book", "auth.benefits.chat", "auth.benefits.oneplace"];
 
 /** Shared frame for login / register / password reset: form on the left, brand panel on the right. */
 function AuthLayout({ title, subtitle, children }) {
+  const { t } = useTranslation();
   return (
     <Flex minH="calc(100vh - 64px)" align="center" justify="center" px={4} py={{ base: 8, md: 12 }}>
       <Grid
@@ -52,13 +50,13 @@ function AuthLayout({ title, subtitle, children }) {
           <Box position="absolute" top="-80px" right="-80px" boxSize="260px" borderRadius="full" bg="whiteAlpha.100" />
           <Box position="absolute" bottom="-100px" left="-60px" boxSize="240px" borderRadius="full" bg="whiteAlpha.100" />
           <Heading size="md" mb={6} position="relative">
-            Your next stay starts here
+            {t("auth.panelTitle")}
           </Heading>
           <Stack spacing={4} position="relative">
             {BENEFITS.map((b) => (
               <HStack key={b} spacing={3} align="flex-start">
                 <Icon as={FaCheckCircle} mt={1} color="accent.200" />
-                <Text color="whiteAlpha.900">{b}</Text>
+                <Text color="whiteAlpha.900">{t(b)}</Text>
               </HStack>
             ))}
           </Stack>

@@ -42,16 +42,14 @@ import {
 import { fetchChatByApartmentId, fetchChatById } from "../../services/chats";
 import { fetchApartment } from "../../services/apartments";
 import { getCurrentToken, getCurrentUserId, getUserById } from "../../services/auth";
+import { useTranslation } from "react-i18next";
+import i18n, { currentLocale } from "../../i18n";
 import Message from "../../components/chat/Message";
 import CreateMessageForm from "../../components/chat/CreateMessageForm";
 
 const HUB_URL = "https://localhost:6061/chat";
 
-const QUICK_REPLIES = [
-  "Hi! Is the apartment available for my dates?",
-  "Hello! Is check-in possible in the evening?",
-  "Hi! Are pets allowed?",
-];
+const QUICK_REPLIES = ["chat.quick.dates", "chat.quick.evening", "chat.quick.pets"];
 
 const isSameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
 
@@ -60,19 +58,20 @@ const dayLabel = (date) => {
   const today = new Date();
   const yesterday = new Date();
   yesterday.setDate(today.getDate() - 1);
-  if (isSameDay(d, today)) return "Today";
-  if (isSameDay(d, yesterday)) return "Yesterday";
-  return d.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+  if (isSameDay(d, today)) return i18n.t("chat.today");
+  if (isSameDay(d, yesterday)) return i18n.t("chat.yesterday");
+  return d.toLocaleDateString(currentLocale(), { day: "numeric", month: "long", year: "numeric" });
 };
 
 const STATUS = {
-  connecting: { color: "orange.400", text: "Connecting…" },
-  connected: { color: "green.400", text: "Connected" },
-  reconnecting: { color: "orange.400", text: "Reconnecting…" },
-  error: { color: "red.400", text: "Not connected" },
+  connecting: { color: "orange.400", text: "chat.status.connecting" },
+  connected: { color: "green.400", text: "chat.status.connected" },
+  reconnecting: { color: "orange.400", text: "chat.status.reconnecting" },
+  error: { color: "red.400", text: "chat.status.error" },
 };
 
 function ApartmentInfo({ apartment, apartmentId }) {
+  const { t } = useTranslation();
   if (!apartment) return null;
 
   const contacts = [
@@ -99,13 +98,13 @@ function ApartmentInfo({ apartment, apartmentId }) {
           ${apartment.price}
         </Text>{" "}
         <Text as="span" color="gray.500" fontSize="sm">
-          / night
+          {t("listing.perNight")}
         </Text>
       </Text>
       <Divider />
       <Box>
         <Text fontSize="xs" color="gray.500" textTransform="uppercase" letterSpacing="wider" mb={2}>
-          Host
+          {t("chat.host")}
         </Text>
         <HStack spacing={3} mb={3}>
           <Avatar size="sm" name={apartment.owner} />
@@ -121,13 +120,14 @@ function ApartmentInfo({ apartment, apartmentId }) {
         </Stack>
       </Box>
       <Button as={RouterLink} to={`/apartments/${apartmentId}`} variant="outline">
-        Open apartment page
+        {t("chat.openApartment")}
       </Button>
     </Stack>
   );
 }
 
 function Chat() {
+  const { t } = useTranslation();
   const { id: apartmentId, chatId: paramChatId } = useParams();
   const currentUserId = getCurrentUserId();
 
@@ -164,7 +164,7 @@ function Chat() {
         if (!idToUse && apartmentId) {
           const chatData = await fetchChatByApartmentId(apartmentId);
           idToUse = chatData?.id || chatData?.Id;
-          if (!idToUse) throw new Error("This conversation does not exist yet.");
+          if (!idToUse) throw new Error(i18n.t("chat.notExists"));
           if (!cancelled) setChatId(idToUse);
         }
         const chatDetail = await fetchChatById(idToUse);
@@ -173,7 +173,7 @@ function Chat() {
           setMessages(chatDetail.messages || []);
         }
       } catch (err) {
-        if (!cancelled) setLoadError(err.message || "Failed to load the conversation.");
+        if (!cancelled) setLoadError(err.message || i18n.t("chat.loadFailed"));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -292,28 +292,28 @@ function Chat() {
               as={RouterLink}
               to={`/apartments/${apartmentId}`}
               icon={<FaArrowLeft />}
-              aria-label="Back to the apartment"
+              aria-label={t("apartments.backToApartment")}
               variant="ghost"
               size="sm"
             />
             <Avatar size="sm" name={partnerName} src={partner?.image} />
             <Box flex="1" minW={0}>
               <Text fontWeight="bold" noOfLines={1}>
-                {partnerName || "Conversation"}
+                {partnerName || t("chat.conversation")}
               </Text>
               <HStack spacing={1.5}>
                 <Circle size="8px" bg={statusInfo.color} />
                 <Text fontSize="xs" color="gray.500" noOfLines={1}>
-                  {statusInfo.text}
+                  {t(statusInfo.text)}
                   {apartment ? ` · ${apartment.title}` : ""}
                 </Text>
               </HStack>
             </Box>
-            <Tooltip label="Apartment details" hasArrow>
+            <Tooltip label={t("chat.details")} hasArrow>
               <IconButton
                 display={{ base: "inline-flex", lg: "none" }}
                 icon={<FaInfoCircle />}
-                aria-label="Apartment details"
+                aria-label={t("chat.details")}
                 variant="ghost"
                 onClick={infoDrawer.onOpen}
               />
@@ -335,15 +335,15 @@ function Chat() {
               </Alert>
             ) : grouped.length === 0 ? (
               <Flex direction="column" align="center" justify="center" flex="1" textAlign="center" gap={3} py={8}>
-                <Text fontWeight="semibold">No messages yet</Text>
+                <Text fontWeight="semibold">{t("chat.noMessages")}</Text>
                 <Text color="gray.500" fontSize="sm" maxW="sm">
-                  Ask the host about dates, check-in or anything else. Pick a quick start:
+                  {t("chat.quickStart")}
                 </Text>
                 <Wrap justify="center" spacing={2} mt={2}>
                   {QUICK_REPLIES.map((q) => (
                     <WrapItem key={q}>
-                      <Button size="sm" variant="outline" borderRadius="full" onClick={() => formRef.current?.fill(q)}>
-                        {q}
+                      <Button size="sm" variant="outline" borderRadius="full" onClick={() => formRef.current?.fill(t(q))}>
+                        {t(q)}
                       </Button>
                     </WrapItem>
                   ))}
@@ -371,7 +371,7 @@ function Chat() {
           <Box px={{ base: 3, md: 5 }} py={3} borderTopWidth="1px" borderColor="gray.100">
             {status === "error" && !loadError && (
               <Text fontSize="xs" color="red.500" mb={2}>
-                Connection lost. Messages can’t be sent right now. Try reloading the page.
+                {t("chat.connectionLost")}
               </Text>
             )}
             <CreateMessageForm
@@ -379,7 +379,7 @@ function Chat() {
               onSend={onSendMessage}
               isSending={sending}
               isDisabled={!connection || Boolean(loadError)}
-              placeholder={status === "connected" ? "Write a message…" : statusInfo.text}
+              placeholder={status === "connected" ? t("chat.placeholder") : t(statusInfo.text)}
             />
           </Box>
         </Flex>
@@ -403,7 +403,7 @@ function Chat() {
         <DrawerOverlay />
         <DrawerContent>
           <DrawerCloseButton />
-          <DrawerHeader>Apartment</DrawerHeader>
+          <DrawerHeader>{t("chat.apartment")}</DrawerHeader>
           <DrawerBody>
             <ApartmentInfo apartment={apartment} apartmentId={apartmentId} />
           </DrawerBody>

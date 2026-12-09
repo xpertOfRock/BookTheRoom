@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Alert,
   Box,
@@ -29,6 +30,7 @@ import ImagePicker from "./ImagePicker";
 import ServicesEditor, { serviceError } from "./ServicesEditor";
 import LocationPicker from "../map/LocationPicker";
 import { COUNTRIES } from "../../constants/countries";
+import { countryName } from "../../i18n/names";
 import { adminCreateHotel, adminUpdateHotel } from "../../services/admin";
 
 const EMPTY = {
@@ -54,21 +56,22 @@ const parseAddress = (json) => {
 };
 
 // Same limits as CreateHotelCommandValidator / AddressValidator on the backend.
-const validate = (v, isEdit, fileCount) => ({
-  name: (!v.name.trim() && "Enter the hotel name") || (v.name.length > 100 && "Max 100 characters"),
+const validate = (v, isEdit, fileCount, t) => ({
+  name: (!v.name.trim() && t("admin.hotels.form.errors.name")) || (v.name.length > 100 && t("forms.maxChars", { count: 100 })),
   // The database column holds 2000 characters.
-  description: (!v.description.trim() && "Describe the hotel") || (v.description.length > 2000 && "Max 2000 characters"),
-  country: !v.country && "Choose a country",
-  state: (!v.state.trim() && "Enter the region / state") || (v.state.length > 100 && "Max 100 characters"),
-  city: (!v.city.trim() && "Enter the city") || (v.city.length > 100 && "Max 100 characters"),
-  street: (!v.street.trim() && "Enter the street") || (v.street.length > 200 && "Max 200 characters"),
-  postalCode: (!v.postalCode.trim() && "Enter the postal code") || (v.postalCode.length > 20 && "Max 20 characters"),
-  images: !isEdit && fileCount === 0 && "Add at least one photo",
-  services: Object.values(v.services).some(serviceError) && "Check the prices of the facilities",
+  description: (!v.description.trim() && t("admin.hotels.form.errors.description")) || (v.description.length > 2000 && t("forms.maxChars", { count: 2000 })),
+  country: !v.country && t("forms.chooseCountry"),
+  state: (!v.state.trim() && t("forms.enterState")) || (v.state.length > 100 && t("forms.maxChars", { count: 100 })),
+  city: (!v.city.trim() && t("forms.enterCity")) || (v.city.length > 100 && t("forms.maxChars", { count: 100 })),
+  street: (!v.street.trim() && t("forms.enterStreet")) || (v.street.length > 200 && t("forms.maxChars", { count: 200 })),
+  postalCode: (!v.postalCode.trim() && t("forms.enterPostalCode")) || (v.postalCode.length > 20 && t("forms.maxChars", { count: 20 })),
+  images: !isEdit && fileCount === 0 && t("forms.addPhoto"),
+  services: Object.values(v.services).some(serviceError) && t("admin.hotels.form.errors.services"),
 });
 
 /** Create a hotel (hotel = null) or edit one (hotel = API hotel details). */
 function HotelFormModal({ isOpen, onClose, hotel, onSaved }) {
+  const { t } = useTranslation();
   const isEdit = Boolean(hotel);
   const [values, setValues] = useState(EMPTY);
   const [files, setFiles] = useState([]);
@@ -105,14 +108,14 @@ function HotelFormModal({ isOpen, onClose, hotel, onSaved }) {
     setFilledFromMap(false);
   }, [isOpen, hotel]);
 
-  const errors = validate(values, isEdit, files.length);
+  const errors = validate(values, isEdit, files.length, t);
   const hasErrors = Object.values(errors).some(Boolean);
   const invalid = (name) => Boolean(touched[name] && errors[name]);
 
   const field = (name) => ({
     value: values[name],
     onChange: (e) => setValues((v) => ({ ...v, [name]: e.target.value })),
-    onBlur: () => setTouched((t) => ({ ...t, [name]: true })),
+    onBlur: () => setTouched((prev) => ({ ...prev, [name]: true })),
   });
 
   const countries = values.country && !COUNTRIES.includes(values.country) ? [values.country, ...COUNTRIES] : COUNTRIES;
@@ -133,7 +136,7 @@ function HotelFormModal({ isOpen, onClose, hotel, onSaved }) {
       street: take(found.street, v.street, 200),
       postalCode: take(found.postalCode, v.postalCode, 20),
     }));
-    setTouched((t) => ({ ...t, country: true, state: true, city: true, street: true, postalCode: true }));
+    setTouched((prev) => ({ ...prev, country: true, state: true, city: true, street: true, postalCode: true }));
     setFilledFromMap(true);
   };
 
@@ -180,7 +183,7 @@ function HotelFormModal({ isOpen, onClose, hotel, onSaved }) {
       setError(result.message);
       return;
     }
-    onSaved(isEdit ? "Hotel updated" : "Hotel created");
+    onSaved(isEdit ? t("admin.hotels.form.updated") : t("admin.hotels.form.created"));
     onClose();
   };
 
@@ -188,25 +191,25 @@ function HotelFormModal({ isOpen, onClose, hotel, onSaved }) {
     <Modal isOpen={isOpen} onClose={saving ? () => {} : onClose} size="3xl" scrollBehavior="inside">
       <ModalOverlay backdropFilter="blur(2px)" />
       <ModalContent as="form" onSubmit={handleSubmit} borderRadius="2xl" noValidate>
-        <ModalHeader>{isEdit ? `Edit “${hotel.name}”` : "New hotel"}</ModalHeader>
+        <ModalHeader>{isEdit ? t("admin.hotels.form.editTitle", { name: hotel.name }) : t("admin.hotels.form.new")}</ModalHeader>
         <ModalCloseButton isDisabled={saving} />
         <ModalBody>
           <Stack spacing={5}>
             <FormControl isRequired isInvalid={invalid("name")}>
-              <FormLabel fontSize="sm">Name</FormLabel>
+              <FormLabel fontSize="sm">{t("admin.form.name")}</FormLabel>
               <Input {...field("name")} maxLength={100} autoFocus />
               <FormErrorMessage>{errors.name}</FormErrorMessage>
             </FormControl>
 
             <FormControl isRequired isInvalid={invalid("description")}>
-              <FormLabel fontSize="sm">Description</FormLabel>
+              <FormLabel fontSize="sm">{t("forms.description")}</FormLabel>
               <Textarea {...field("description")} rows={5} maxLength={2000} />
               <FormHelperText textAlign="right">{values.description.length} / 2000</FormHelperText>
               <FormErrorMessage>{errors.description}</FormErrorMessage>
             </FormControl>
 
             <FormControl isRequired>
-              <FormLabel fontSize="sm">Hotel class</FormLabel>
+              <FormLabel fontSize="sm">{t("hotels.sort.class")}</FormLabel>
               <HStack spacing={1}>
                 {[1, 2, 3, 4, 5].map((r) => (
                   <Button
@@ -216,7 +219,7 @@ function HotelFormModal({ isOpen, onClose, hotel, onSaved }) {
                     px={1}
                     minW={8}
                     onClick={() => setValues((v) => ({ ...v, rating: r }))}
-                    aria-label={`${r} star${r > 1 ? "s" : ""}`}
+                    aria-label={t("admin.hotels.form.stars", { count: r })}
                     aria-pressed={values.rating === r}
                   >
                     <Icon as={FaStar} boxSize={5} color={r <= values.rating ? "accent.400" : "gray.300"} />
@@ -229,66 +232,66 @@ function HotelFormModal({ isOpen, onClose, hotel, onSaved }) {
             </FormControl>
 
             <FormControl isInvalid={Boolean(errors.services)}>
-              <FormLabel fontSize="sm">Facilities</FormLabel>
+              <FormLabel fontSize="sm">{t("hotels.facilities")}</FormLabel>
               <FormHelperText mt={0} mb={2}>
-                Tick what the hotel offers. Leave the price at 0 if it is included in the room price.
+                {t("admin.hotels.form.facilitiesHint")}
               </FormHelperText>
               <ServicesEditor value={values.services} onChange={(services) => setValues((v) => ({ ...v, services }))} />
               <FormErrorMessage>{errors.services}</FormErrorMessage>
             </FormControl>
 
             <Box pt={2}>
-              <Text fontWeight="semibold">Location on the map</Text>
+              <Text fontWeight="semibold">{t("admin.hotels.form.mapTitle")}</Text>
               <Text fontSize="sm" color="gray.500">
-                Find the hotel or click the map. The address below is filled in from the pin.
+                {t("admin.hotels.form.mapHint")}
               </Text>
             </Box>
             {isOpen && <LocationPicker value={point} onChange={setPoint} onAddressFound={fillAddress} />}
 
             <HStack justify="space-between" pt={2}>
-              <Text fontWeight="semibold">Address</Text>
+              <Text fontWeight="semibold">{t("forms.address")}</Text>
               {filledFromMap && (
                 <Text fontSize="xs" color="brand.600" bg="brand.50" px={2} py={0.5} borderRadius="full">
-                  Filled from the map — check it
+                  {t("admin.hotels.form.fromMap")}
                 </Text>
               )}
             </HStack>
             <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={4}>
               <FormControl isRequired isInvalid={invalid("country")}>
-                <FormLabel fontSize="sm">Country</FormLabel>
-                <Select {...field("country")} placeholder="Choose a country">
+                <FormLabel fontSize="sm">{t("listing.country")}</FormLabel>
+                <Select {...field("country")} placeholder={t("forms.chooseCountry")}>
                   {countries.map((c) => (
                     <option key={c} value={c}>
-                      {c}
+                      {countryName(c)}
                     </option>
                   ))}
                 </Select>
                 <FormErrorMessage>{errors.country}</FormErrorMessage>
               </FormControl>
               <FormControl isRequired isInvalid={invalid("state")}>
-                <FormLabel fontSize="sm">Region / state</FormLabel>
+                <FormLabel fontSize="sm">{t("forms.state")}</FormLabel>
                 <Input {...field("state")} maxLength={100} />
                 <FormErrorMessage>{errors.state}</FormErrorMessage>
               </FormControl>
               <FormControl isRequired isInvalid={invalid("city")}>
-                <FormLabel fontSize="sm">City</FormLabel>
+                <FormLabel fontSize="sm">{t("forms.city")}</FormLabel>
                 <Input {...field("city")} maxLength={100} />
                 <FormErrorMessage>{errors.city}</FormErrorMessage>
               </FormControl>
               <FormControl isRequired isInvalid={invalid("postalCode")}>
-                <FormLabel fontSize="sm">Postal code</FormLabel>
+                <FormLabel fontSize="sm">{t("forms.postalCode")}</FormLabel>
                 <Input {...field("postalCode")} maxLength={20} />
                 <FormErrorMessage>{errors.postalCode}</FormErrorMessage>
               </FormControl>
             </SimpleGrid>
             <FormControl isRequired isInvalid={invalid("street")}>
-              <FormLabel fontSize="sm">Street and building</FormLabel>
+              <FormLabel fontSize="sm">{t("forms.street")}</FormLabel>
               <Input {...field("street")} maxLength={200} />
               <FormErrorMessage>{errors.street}</FormErrorMessage>
             </FormControl>
 
             <FormControl isRequired={!isEdit} isInvalid={invalid("images")}>
-              <FormLabel fontSize="sm">Photos</FormLabel>
+              <FormLabel fontSize="sm">{t("forms.photos")}</FormLabel>
               <ImagePicker files={files} onChange={setFiles} existing={hotel?.images?.filter(Boolean) ?? []} isInvalid={invalid("images")} />
               <FormErrorMessage>{errors.images}</FormErrorMessage>
             </FormControl>
@@ -303,10 +306,10 @@ function HotelFormModal({ isOpen, onClose, hotel, onSaved }) {
         </ModalBody>
         <ModalFooter gap={3}>
           <Button variant="ghost" onClick={onClose} isDisabled={saving}>
-            Cancel
+            {t("common.cancel")}
           </Button>
-          <Button type="submit" isLoading={saving} loadingText={files.length ? "Uploading photos…" : "Saving…"}>
-            {isEdit ? "Save changes" : "Create hotel"}
+          <Button type="submit" isLoading={saving} loadingText={files.length ? t("forms.uploadingPhotos") : t("forms.savingEllipsis")}>
+            {isEdit ? t("forms.saveChanges") : t("admin.hotels.form.create")}
           </Button>
         </ModalFooter>
       </ModalContent>

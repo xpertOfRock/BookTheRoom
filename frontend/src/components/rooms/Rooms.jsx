@@ -1,10 +1,12 @@
 import { SimpleGrid } from "@chakra-ui/react";
 import { FaBed } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
 import Room from "./subcomponents/Rooms/Room";
 import EmptyState from "../ui/EmptyState";
 import { PropertyCardSkeleton } from "../ui/PropertyCard";
 
 function Rooms({ rooms, checkIn, checkOut, hotel, loading }) {
+  const { t } = useTranslation();
   if (loading) {
     return (
       <SimpleGrid columns={{ base: 1, md: 2 }} spacing={5}>
@@ -19,8 +21,8 @@ function Rooms({ rooms, checkIn, checkOut, hotel, loading }) {
     return (
       <EmptyState
         icon={FaBed}
-        title="No free rooms for these dates"
-        description="Try other dates, a wider price range or fewer categories."
+        title={t("rooms.noFree")}
+        description={t("rooms.noFreeText")}
       />
     );
   }

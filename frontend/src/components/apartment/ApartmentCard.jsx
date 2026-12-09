@@ -1,12 +1,14 @@
+import { useTranslation } from "react-i18next";
 import PropertyCard from "../ui/PropertyCard";
+import { formatDate } from "../../i18n/names";
 
 function ApartmentCard({ id, name, preview, address, userScore, createdAt, price }) {
   // Old records have the default DateTime (0001-01-01): don't show "Listed Jan 1, 1".
-  // The UI is in English, so dates are too (the browser locale gave "22 мая 2025 г.").
+  const { t } = useTranslation();
   const date = createdAt ? new Date(createdAt) : null;
   const listedOn =
     date && date.getFullYear() > 2000
-      ? `Listed ${date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}`
+      ? t("apartments.listed", { date: formatDate(date) })
       : undefined;
 
   return (

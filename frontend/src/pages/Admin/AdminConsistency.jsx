@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import i18n, { currentLocale } from "../../i18n";
 import {
   Alert,
   AlertIcon,
@@ -37,54 +39,26 @@ import {
 } from "../../services/admin";
 import ConfirmDialog from "../../components/admin/ConfirmDialog";
 
-const TITLES = {
-  ReservationWithoutOrder: "Sold by a partner, no order on the site",
-  ReservationOutdated: "Booking states differ",
-  RequestNotAnswered: "Request without an answer",
-  StaleBlock: "Free room is not sold",
-  MissingBlock: "Occupied room can be sold",
-  PaidButClosed: "Charged, but the order is closed",
-  ConfirmedButUnpaid: "Confirmed, but not paid",
-};
-
-const ACTIONS = {
-  ResendOrderState: "Send the current state again",
-  AskPartnerToRepeat: "Ask the partner to repeat the request",
-  RejectReservation: "Cancel it at the partner",
-  RefundPayment: "Refund the payment",
-  CloseOrder: "Close the order",
-  Ignore: "Leave as it is",
-};
-
-const CAUSES = {
-  EventNotSent: "The event has not been sent yet",
-  ProcessingFailed: "The receiver could not process the message",
-  PartnerUnavailable: "The partner is not responding",
-  ChangedWithoutEvent: "The data was changed past the application",
-  OrderDeleted: "The order was deleted from the site",
-  RequestLost: "The partner’s request was lost",
-  PaymentMismatch: "The order and the payment contradict each other",
-  Unknown: "The cause can’t be told from the stored events",
-};
+// Kinds of discrepancies, repair actions and causes come from the API as enum names.
+const title = (type) => i18n.t(`admin.consistency.titles.${type}`, { defaultValue: type });
+const causeName = (cause) => i18n.t(`admin.consistency.causes.${cause}`, { defaultValue: cause });
 
 // Actions a guest would notice.
-const CONFIRM = {
-  RejectReservation: "The guest of the partner will lose this reservation.",
-  RefundPayment: "The money will be returned to the guest’s card. This can’t be undone.",
-  CloseOrder: "The guest will lose the booking and the room will be free for others.",
-};
+const CONFIRM = new Set(["RejectReservation", "RefundPayment", "CloseOrder"]);
 
 const actionLabel = (action, type) =>
-  action === "AskPartnerToRepeat" && type === "ReservationWithoutOrder" ? "Restore the order" : ACTIONS[action] ?? action;
+  action === "AskPartnerToRepeat" && type === "ReservationWithoutOrder"
+    ? i18n.t("admin.consistency.actions.RestoreOrder")
+    : i18n.t(`admin.consistency.actions.${action}`, { defaultValue: action });
 
-const date = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-const clock = (iso) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const date = (iso) => new Date(iso).toLocaleDateString(currentLocale(), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const clock = (iso) => new Date(iso).toLocaleString(currentLocale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 const duration = (from, to) => {
   const seconds = Math.max(0, Math.round((new Date(to) - new Date(from)) / 1000));
-  if (seconds < 90) return `${seconds} s`;
-  if (seconds < 5400) return `${Math.round(seconds / 60)} min`;
-  return `${Math.round(seconds / 3600)} h`;
+  if (seconds < 90) return i18n.t("admin.consistency.seconds", { value: seconds });
+  if (seconds < 5400) return i18n.t("admin.consistency.minutes", { value: Math.round(seconds / 60) });
+  return i18n.t("admin.consistency.hours", { value: Math.round(seconds / 3600) });
 };
 
 function Card({ children, ...props }) {
@@ -108,39 +82,41 @@ function Side({ title, value }) {
 
 /** The model's opinion. It only suggests: the buttons below do the work. */
 function Analysis({ item }) {
+  const { t } = useTranslation();
   const { cause, confidence, explanation, consequences, recommendedAction, model } = item.analysis;
   return (
     <Box mt={4} borderWidth="1px" borderColor="brand.200" bg="brand.50" borderRadius="lg" p={4}>
       <HStack justify="space-between" align="start" mb={2} wrap="wrap">
         <HStack>
           <Icon as={FaRobot} color="brand.600" />
-          <Text fontWeight="semibold">{CAUSES[cause] ?? cause}</Text>
+          <Text fontWeight="semibold">{causeName(cause)}</Text>
         </HStack>
         <Text fontSize="xs" color="gray.600">
-          {confidence} confidence, {model}
+          {t("admin.consistency.confidence", { value: t(`admin.consistency.level.${confidence}`, { defaultValue: confidence }), model })}
         </Text>
       </HStack>
       <Text fontSize="sm">{explanation}</Text>
       <Text fontSize="sm" mt={3}>
-        <b>Suggestion: {actionLabel(recommendedAction, item.type).toLowerCase()}.</b> {consequences}
+        <b>{t("admin.consistency.suggestion", { action: actionLabel(recommendedAction, item.type).toLowerCase() })}</b> {consequences}
       </Text>
     </Box>
   );
 }
 
 function OpenDiscrepancy({ item, busy, onAction, onAnalyse, aiAvailable }) {
-  const state = item.status === "Suspected" ? ["gray", "Checking"] : item.status === "Ignored" ? ["gray", "Left as it is"] : item.needsAdmin ? ["red", "Needs a decision"] : ["orange", "Being repaired"];
+  const { t } = useTranslation();
+  const state = item.status === "Suspected" ? ["gray", t("admin.consistency.state.checking")] : item.status === "Ignored" ? ["gray", t("admin.consistency.state.ignored")] : item.needsAdmin ? ["red", t("admin.consistency.state.needsAdmin")] : ["orange", t("admin.consistency.state.repairing")];
 
   return (
     <Card>
       <Flex justify="space-between" align="start" gap={3} wrap="wrap">
         <Box minW={0}>
-          <Heading size="sm">{TITLES[item.type] ?? item.type}</Heading>
+          <Heading size="sm">{title(item.type)}</Heading>
           <Text color="gray.600" mt={1}>
             {item.description}
           </Text>
           <Text color="gray.500" fontSize="sm" mt={1}>
-            {item.hotelName ?? "Deleted hotel"}, room {item.roomNumber}, {date(item.checkIn)} to {date(item.checkOut)}. Found {clock(item.firstSeenAt)}.
+            {t("admin.consistency.where", { hotel: item.hotelName ?? t("admin.consistency.deletedHotel"), room: item.roomNumber, from: date(item.checkIn), to: date(item.checkOut), found: clock(item.firstSeenAt) })}
           </Text>
         </Box>
         <Badge colorScheme={state[0]} borderRadius="full" px={3} py={1}>
@@ -155,10 +131,10 @@ function OpenDiscrepancy({ item, busy, onAction, onAnalyse, aiAvailable }) {
 
       {item.lastAction && (
         <Text fontSize="sm" color="gray.500" mt={3}>
-          {item.lastActionBy ? `${item.lastActionBy}: ` : "Automatically: "}
+          {item.lastActionBy ? `${item.lastActionBy}: ` : `${t("admin.consistency.automatically")}: `}
           {actionLabel(item.lastAction, item.type).toLowerCase()}, {clock(item.lastActionAt)}
-          {item.autoAttempts > 1 && ` (${item.autoAttempts} attempts)`}
-          {item.status === "Open" && ". The next check will show whether it helped."}
+          {item.autoAttempts > 1 && ` (${t("admin.consistency.attempts", { count: item.autoAttempts })})`}
+          {item.status === "Open" && `. ${t("admin.consistency.nextCheck")}`}
         </Text>
       )}
 
@@ -181,8 +157,8 @@ function OpenDiscrepancy({ item, busy, onAction, onAnalyse, aiAvailable }) {
           ))}
           {aiAvailable && (
             <WrapItem>
-              <Button size="sm" variant="ghost" leftIcon={<FaRobot />} isLoading={busy === `ai:${item.id}`} loadingText="Thinking…" isDisabled={Boolean(busy)} onClick={() => onAnalyse(item)}>
-                {item.analysis ? "Ask AI again" : "Explain with AI"}
+              <Button size="sm" variant="ghost" leftIcon={<FaRobot />} isLoading={busy === `ai:${item.id}`} loadingText={t("admin.consistency.thinking")} isDisabled={Boolean(busy)} onClick={() => onAnalyse(item)}>
+                {item.analysis ? t("admin.consistency.askAgain") : t("admin.consistency.explain")}
               </Button>
             </WrapItem>
           )}
@@ -194,6 +170,7 @@ function OpenDiscrepancy({ item, busy, onAction, onAnalyse, aiAvailable }) {
 
 /** /admin/consistency: differences between the site, the partners and the payments. */
 function AdminConsistency() {
+  const { t } = useTranslation();
   const toast = useToast();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -234,9 +211,9 @@ function AdminConsistency() {
   };
 
   const onAction = (item, action) => {
-    const start = () => run(`${item.id}:${action}`, () => adminApplyRepair(item.id, action), "Done. The next check will show the result.");
-    if (!CONFIRM[action]) return start();
-    return setConfirm({ title: `${actionLabel(action, item.type)}?`, text: CONFIRM[action], label: actionLabel(action, item.type), run: start });
+    const start = () => run(`${item.id}:${action}`, () => adminApplyRepair(item.id, action), t("admin.consistency.done"));
+    if (!CONFIRM.has(action)) return start();
+    return setConfirm({ title: `${actionLabel(action, item.type)}?`, text: t(`admin.consistency.confirm.${action}`), label: actionLabel(action, item.type), run: start });
   };
 
   if (!data) {
@@ -268,18 +245,18 @@ function AdminConsistency() {
     <Stack spacing={8}>
       <Flex justify="space-between" align={{ base: "flex-start", sm: "center" }} direction={{ base: "column", sm: "row" }} gap={3}>
         <Box>
-          <Heading size="lg">Consistency</Heading>
-          <Text color="gray.500">The site is compared with the partners every minute and with the payments every ten.</Text>
+          <Heading size="lg">{t("admin.nav.consistency")}</Heading>
+          <Text color="gray.500">{t("admin.consistency.subtitle")}</Text>
         </Box>
-        <Button leftIcon={<FaSync />} isLoading={busy === "audit"} isDisabled={Boolean(busy)} onClick={() => run("audit", adminRunAudit, "The check has started.")}>
-          Check now
+        <Button leftIcon={<FaSync />} isLoading={busy === "audit"} isDisabled={Boolean(busy)} onClick={() => run("audit", adminRunAudit, t("admin.consistency.checkStarted"))}>
+          {t("admin.consistency.checkNow")}
         </Button>
       </Flex>
 
       {error && (
         <Alert status="warning" borderRadius="md">
           <AlertIcon />
-          {error} The data below may be out of date.
+          {error} {t("admin.consistency.outdated")}
         </Alert>
       )}
 
@@ -289,48 +266,48 @@ function AdminConsistency() {
             <HStack justify="space-between" mb={2}>
               <Text fontWeight="semibold">{partner.name}</Text>
               <Badge colorScheme={partner.isSilent ? "red" : "green"} borderRadius="full" px={2}>
-                {partner.isSilent ? "Not responding" : "Connected"}
+                {partner.isSilent ? t("admin.consistency.notResponding") : t("admin.consistency.connected")}
               </Badge>
             </HStack>
             <Text fontSize="sm" color="gray.500">
-              {partner.reportedAt ? `Last report ${clock(partner.reportedAt)}` : "Has never reported"}
+              {partner.reportedAt ? t("admin.consistency.lastReport", { time: clock(partner.reportedAt) }) : t("admin.consistency.neverReported")}
             </Text>
             <Text fontSize="sm" color="gray.500">
-              Own reservations: {partner.reservations}. Occupied by others: {partner.blocks}
+              {t("admin.consistency.partnerCounts", { reservations: partner.reservations, blocks: partner.blocks })}
             </Text>
           </Card>
         ))}
         <Card>
           <HStack justify="space-between" mb={2}>
-            <Text fontWeight="semibold">Outgoing events</Text>
+            <Text fontWeight="semibold">{t("admin.consistency.outbox")}</Text>
             <Badge colorScheme={overview.outboxPending > 0 && queues === null ? "red" : "green"} borderRadius="full" px={2}>
-              {overview.outboxPending === 0 ? "All sent" : `${overview.outboxPending} waiting`}
+              {overview.outboxPending === 0 ? t("admin.consistency.allSent") : t("admin.consistency.waiting", { count: overview.outboxPending })}
             </Badge>
           </HStack>
           <Text fontSize="sm" color="gray.500">
-            {overview.outboxOldestAt ? `The oldest has been waiting since ${clock(overview.outboxOldestAt)}` : "Nothing is waiting to be sent"}
+            {overview.outboxOldestAt ? t("admin.consistency.oldest", { time: clock(overview.outboxOldestAt) }) : t("admin.consistency.nothingWaiting")}
           </Text>
         </Card>
         <Card>
           <HStack justify="space-between" mb={2}>
-            <Text fontWeight="semibold">AI assistant</Text>
+            <Text fontWeight="semibold">{t("assistant.title")}</Text>
             <Badge colorScheme={!overview.ai.isAvailable ? "gray" : overview.ai.spentTodayUsd >= overview.ai.dailyBudgetUsd ? "red" : "green"} borderRadius="full" px={2}>
-              {!overview.ai.isAvailable ? "Off" : overview.ai.spentTodayUsd >= overview.ai.dailyBudgetUsd ? "Limit reached" : "On"}
+              {!overview.ai.isAvailable ? t("admin.consistency.off") : overview.ai.spentTodayUsd >= overview.ai.dailyBudgetUsd ? t("admin.consistency.limit") : t("admin.consistency.on")}
             </Badge>
           </HStack>
           <Text fontSize="sm" color="gray.500">
-            {overview.ai.isAvailable ? `Spent today: $${overview.ai.spentTodayUsd.toFixed(3)} of $${overview.ai.dailyBudgetUsd.toFixed(2)}` : "No API key on the server"}
+            {overview.ai.isAvailable ? t("admin.consistency.spent", { spent: overview.ai.spentTodayUsd.toFixed(3), budget: overview.ai.dailyBudgetUsd.toFixed(2) }) : t("admin.consistency.noKey")}
           </Text>
         </Card>
       </SimpleGrid>
 
       <Stack spacing={4}>
-        <Heading size="md">Discrepancies</Heading>
+        <Heading size="md">{t("admin.consistency.discrepancies")}</Heading>
         {active.length === 0 ? (
           <Card>
             <HStack spacing={3}>
               <Icon as={FaCheckCircle} color="green.500" boxSize={6} />
-              <Text>The site, the partners and the payments agree.</Text>
+              <Text>{t("admin.consistency.allAgree")}</Text>
             </HStack>
           </Card>
         ) : (
@@ -341,7 +318,7 @@ function AdminConsistency() {
               busy={busy}
               onAction={onAction}
               aiAvailable={overview.ai.isAvailable}
-              onAnalyse={(d) => run(`ai:${d.id}`, () => adminAnalyseDiscrepancy(d.id), "The analysis is ready.")}
+              onAnalyse={(d) => run(`ai:${d.id}`, () => adminAnalyseDiscrepancy(d.id), t("admin.consistency.analysisReady"))}
             />
           ))
         )}
@@ -349,23 +326,23 @@ function AdminConsistency() {
 
       <Card>
         <Heading size="md" mb={4}>
-          Message queues
+          {t("admin.consistency.queues")}
         </Heading>
         {queues === null ? (
           <Alert status="error" borderRadius="md">
             <AlertIcon />
-            RabbitMQ is not available. Bookings still work: their events are waiting in the database.
+            {t("admin.consistency.noRabbit")}
           </Alert>
         ) : (
           <TableContainer>
             <Table size="sm">
               <Thead>
                 <Tr>
-                  <Th>Queue</Th>
-                  <Th isNumeric>Waiting</Th>
-                  <Th isNumeric>Retrying</Th>
-                  <Th isNumeric>Failed</Th>
-                  <Th>Receiver</Th>
+                  <Th>{t("admin.consistency.queue.name")}</Th>
+                  <Th isNumeric>{t("admin.consistency.queue.waiting")}</Th>
+                  <Th isNumeric>{t("admin.consistency.queue.retrying")}</Th>
+                  <Th isNumeric>{t("admin.consistency.queue.failed")}</Th>
+                  <Th>{t("admin.consistency.queue.receiver")}</Th>
                 </Tr>
               </Thead>
               <Tbody>
@@ -377,7 +354,7 @@ function AdminConsistency() {
                     <Td isNumeric fontWeight={queue.dead ? "bold" : "normal"} color={queue.dead ? "red.600" : undefined}>
                       {queue.dead}
                     </Td>
-                    <Td>{queue.consumers > 0 ? "Connected" : "Disconnected"}</Td>
+                    <Td>{queue.consumers > 0 ? t("admin.consistency.connected") : t("admin.consistency.disconnected")}</Td>
                   </Tr>
                 ))}
               </Tbody>
@@ -389,19 +366,19 @@ function AdminConsistency() {
           .map((queue) => (
             <Box key={queue.name} mt={5} borderWidth="1px" borderColor="red.200" borderRadius="lg" p={4}>
               <Text fontWeight="semibold">
-                {queue.name}: {queue.dead} message{queue.dead === 1 ? "" : "s"} could not be processed
+                {queue.name}: {t("admin.consistency.deadCount", { count: queue.dead })}
               </Text>
               <Stack spacing={1} mt={2}>
                 {queue.deadMessages.map((message, index) => (
                   <Text key={message.messageId ?? index} fontSize="sm" color="gray.600" wordBreak="break-word">
-                    <b>{message.type ?? "Unknown type"}</b>: {message.error ?? "no error text"}
+                    <b>{message.type ?? t("admin.consistency.unknownType")}</b>: {message.error ?? t("admin.consistency.noErrorText")}
                   </Text>
                 ))}
               </Stack>
               <Wrap mt={3}>
                 <WrapItem>
-                  <Button size="sm" isDisabled={Boolean(busy)} onClick={() => run(`retry:${queue.name}`, () => adminRetryDeadMessages(queue.name), "The messages were sent for processing again.")}>
-                    Process again
+                  <Button size="sm" isDisabled={Boolean(busy)} onClick={() => run(`retry:${queue.name}`, () => adminRetryDeadMessages(queue.name), t("admin.consistency.retried"))}>
+                    {t("admin.consistency.processAgain")}
                   </Button>
                 </WrapItem>
                 <WrapItem>
@@ -411,14 +388,14 @@ function AdminConsistency() {
                     isDisabled={Boolean(busy)}
                     onClick={() =>
                       setConfirm({
-                        title: "Delete the failed messages?",
-                        text: "They will never be processed. If they mattered, the next check will report the difference.",
-                        label: "Delete",
-                        run: () => run(`delete:${queue.name}`, () => adminDeleteDeadMessages(queue.name), "The messages were deleted."),
+                        title: t("admin.consistency.deleteDeadTitle"),
+                        text: t("admin.consistency.deleteDeadText"),
+                        label: t("common.delete"),
+                        run: () => run(`delete:${queue.name}`, () => adminDeleteDeadMessages(queue.name), t("admin.consistency.deadDeleted")),
                       })
                     }
                   >
-                    Delete
+                    {t("common.delete")}
                   </Button>
                 </WrapItem>
               </Wrap>
@@ -428,27 +405,27 @@ function AdminConsistency() {
 
       <Card>
         <Heading size="md" mb={4}>
-          Resolved
+          {t("admin.consistency.resolved")}
         </Heading>
         {history.length === 0 ? (
-          <Text color="gray.500">Nothing has been resolved yet.</Text>
+          <Text color="gray.500">{t("admin.consistency.noneResolved")}</Text>
         ) : (
           <TableContainer>
             <Table size="sm">
               <Thead>
                 <Tr>
-                  <Th>Problem</Th>
-                  <Th>With</Th>
-                  <Th>Room</Th>
-                  <Th>Found</Th>
-                  <Th>Lasted</Th>
-                  <Th>How</Th>
+                  <Th>{t("admin.consistency.history.problem")}</Th>
+                  <Th>{t("admin.consistency.history.with")}</Th>
+                  <Th>{t("admin.rooms.columns.room")}</Th>
+                  <Th>{t("admin.consistency.history.found")}</Th>
+                  <Th>{t("admin.consistency.history.lasted")}</Th>
+                  <Th>{t("admin.consistency.history.how")}</Th>
                 </Tr>
               </Thead>
               <Tbody>
                 {history.map((d) => (
                   <Tr key={d.id}>
-                    <Td whiteSpace="normal" minW="170px">{TITLES[d.type] ?? d.type}</Td>
+                    <Td whiteSpace="normal" minW="170px">{title(d.type)}</Td>
                     <Td>{d.partner ?? "Braintree"}</Td>
                     <Td whiteSpace="normal" minW="150px">
                       {d.hotelName ? `${d.hotelName}, ` : ""}
@@ -456,7 +433,7 @@ function AdminConsistency() {
                     </Td>
                     <Td>{clock(d.firstSeenAt)}</Td>
                     <Td>{duration(d.firstSeenAt, d.resolvedAt)}</Td>
-                    <Td whiteSpace="normal" minW="150px">{!d.lastAction ? "By itself" : d.lastActionBy ? `${d.lastActionBy}: ${actionLabel(d.lastAction, d.type).toLowerCase()}` : "Automatically"}</Td>
+                    <Td whiteSpace="normal" minW="150px">{!d.lastAction ? t("admin.consistency.byItself") : d.lastActionBy ? `${d.lastActionBy}: ${actionLabel(d.lastAction, d.type).toLowerCase()}` : t("admin.consistency.automatically")}</Td>
                   </Tr>
                 ))}
               </Tbody>
@@ -469,48 +446,48 @@ function AdminConsistency() {
         <Card borderWidth="1px" borderStyle="dashed" borderColor="accent.400" boxShadow="none">
           <HStack mb={1}>
             <Icon as={FaBolt} color="accent.500" />
-            <Heading size="md">Break something</Heading>
+            <Heading size="md">{t("admin.consistency.faults.title")}</Heading>
           </HStack>
           <Text color="gray.500" mb={4}>
-            For demonstrations, only in development mode. The data is changed without telling anyone, and the monitor has to find it.
+            {t("admin.consistency.faults.text")}
           </Text>
 
           {overview.partnerOrders.length > 0 ? (
             <Flex gap={3} wrap="wrap" align="center" mb={4}>
-              <Select maxW="420px" size="sm" value={selectedOrder} onChange={(e) => setFaultOrder(e.target.value)} aria-label="Booking of a partner">
+              <Select maxW="420px" size="sm" value={selectedOrder} onChange={(e) => setFaultOrder(e.target.value)} aria-label={t("admin.consistency.faults.order")}>
                 {overview.partnerOrders.map((o) => (
                   <option key={o.id} value={o.id}>
-                    Order {o.id}, {o.partner}: {o.hotelName}, room {o.roomNumber}, {date(o.checkIn)}
+                    {t("admin.consistency.faults.orderOption", { id: o.id, partner: o.partner, hotel: o.hotelName, room: o.roomNumber, date: date(o.checkIn) })}
                   </option>
                 ))}
               </Select>
-              <Button size="sm" variant="outline" isDisabled={Boolean(busy)} onClick={() => breakData("lose-order", "The order was deleted from the site.")}>
-                Lose this order
+              <Button size="sm" variant="outline" isDisabled={Boolean(busy)} onClick={() => breakData("lose-order", t("admin.consistency.faults.loseDone"))}>
+                {t("admin.consistency.faults.lose")}
               </Button>
-              <Button size="sm" variant="outline" isDisabled={Boolean(busy)} onClick={() => breakData("close-silently", "The order was closed, the partners don’t know it.")}>
-                Close it silently
+              <Button size="sm" variant="outline" isDisabled={Boolean(busy)} onClick={() => breakData("close-silently", t("admin.consistency.faults.closeDone"))}>
+                {t("admin.consistency.faults.close")}
               </Button>
             </Flex>
           ) : (
             <Text fontSize="sm" color="gray.600" mb={4}>
-              Sell a room through a partner to be able to break its order.
+              {t("admin.consistency.faults.noOrders")}
             </Text>
           )}
 
           <Wrap spacing={3}>
             <WrapItem>
-              <Button size="sm" variant="outline" isDisabled={Boolean(busy)} onClick={() => breakData("book-silently", "A room was booked, the partners don’t know it.")}>
-                Book a room silently
+              <Button size="sm" variant="outline" isDisabled={Boolean(busy)} onClick={() => breakData("book-silently", t("admin.consistency.faults.bookDone"))}>
+                {t("admin.consistency.faults.book")}
               </Button>
             </WrapItem>
             <WrapItem>
-              <Button size="sm" variant="outline" isDisabled={Boolean(busy)} onClick={() => breakData("broken-message", "Sent. It will be marked as failed after all retries, in about two minutes.")}>
-                Send a broken message
+              <Button size="sm" variant="outline" isDisabled={Boolean(busy)} onClick={() => breakData("broken-message", t("admin.consistency.faults.brokenDone"))}>
+                {t("admin.consistency.faults.broken")}
               </Button>
             </WrapItem>
             <WrapItem>
-              <Button size="sm" variant="ghost" isDisabled={Boolean(busy)} onClick={() => breakData("cleanup", "The demo bookings were cancelled.")}>
-                Cancel demo bookings
+              <Button size="sm" variant="ghost" isDisabled={Boolean(busy)} onClick={() => breakData("cleanup", t("admin.consistency.faults.cleanupDone"))}>
+                {t("admin.consistency.faults.cleanup")}
               </Button>
             </WrapItem>
           </Wrap>

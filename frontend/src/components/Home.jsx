@@ -18,6 +18,8 @@ import {
   Wrap,
   WrapItem,
 } from "@chakra-ui/react";
+import { useTranslation } from "react-i18next";
+import { countryName } from "../i18n/names";
 import { FaSearch, FaHotel, FaHome, FaFilter, FaCreditCard, FaSmile, FaArrowRight } from "react-icons/fa";
 
 const POPULAR_DESTINATIONS = ["Ukraine", "France", "Italy", "Japan", "Spain", "Norway"];
@@ -25,28 +27,26 @@ const POPULAR_DESTINATIONS = ["Ukraine", "France", "Italy", "Japan", "Spain", "N
 const FEATURES = [
   {
     image: "/images/easy-booking.webp",
-    title: "Easy booking",
-    text: "Find a hotel room or a private apartment and book it in a few clicks.",
+    key: "easyBooking",
   },
   {
     image: "/images/secure-payment.webp",
-    title: "Secure payment",
-    text: "Card payments are processed by Braintree. We never store your card details.",
+    key: "securePayment",
   },
   {
     image: "/images/customer-support.webp",
-    title: "24/7 support",
-    text: "Questions about a booking? Our support team is here to help anytime.",
+    key: "support",
   },
 ];
 
 const STEPS = [
-  { icon: FaFilter, title: "Search", text: "Filter by country, price, hotel class and dates." },
-  { icon: FaCreditCard, title: "Book", text: "Pick a room and pay securely online in minutes." },
-  { icon: FaSmile, title: "Enjoy", text: "Get a confirmation e-mail and enjoy your stay." },
+  { icon: FaFilter, key: "search" },
+  { icon: FaCreditCard, key: "book" },
+  { icon: FaSmile, key: "enjoy" },
 ];
 
 function HeroSearch() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [type, setType] = useState("hotels");
   const [query, setQuery] = useState("");
@@ -74,14 +74,14 @@ function HeroSearch() {
           variant={type === "hotels" ? "solid" : "outline"}
           onClick={() => setType("hotels")}
         >
-          Hotels
+          {t("nav.hotels")}
         </Button>
         <Button
           leftIcon={<FaHome />}
           variant={type === "apartments" ? "solid" : "outline"}
           onClick={() => setType("apartments")}
         >
-          Apartments
+          {t("nav.apartments")}
         </Button>
       </ButtonGroup>
       <Flex gap={3} direction={{ base: "column", sm: "row" }}>
@@ -92,14 +92,14 @@ function HeroSearch() {
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={type === "hotels" ? "Where are you going? City, country or hotel" : "City or country"}
+            placeholder={type === "hotels" ? t("home.searchHotels") : t("home.searchApartments")}
             bg="gray.50"
             border="none"
-            aria-label="Destination"
+            aria-label={t("home.destination")}
           />
         </InputGroup>
         <Button type="submit" size="lg" colorScheme="accent" px={10} flexShrink={0}>
-          Search
+          {t("common.search")}
         </Button>
       </Flex>
     </Box>
@@ -107,6 +107,7 @@ function HeroSearch() {
 }
 
 function Home() {
+  const { t } = useTranslation();
   return (
     <Box>
       {/* Hero */}
@@ -132,16 +133,16 @@ function Home() {
               fontSize="sm"
               fontWeight="semibold"
             >
-              Hotels & private apartments in one place
+              {t("home.badge")}
             </Text>
             <Heading as="h1" size={{ base: "2xl", md: "3xl" }} lineHeight="1.1" maxW="3xl">
-              Find your next stay{" "}
+              {t("home.title")}{" "}
               <Text as="span" color="accent.300">
-                in minutes
+                {t("home.titleAccent")}
               </Text>
             </Heading>
             <Text fontSize={{ base: "md", md: "xl" }} color="whiteAlpha.800" maxW="2xl">
-              Compare hotels, chat with apartment owners and book securely online.
+              {t("home.subtitle")}
             </Text>
 
             <HeroSearch />
@@ -149,7 +150,7 @@ function Home() {
             <Wrap justify="center" spacing={2} pt={2}>
               <WrapItem>
                 <Text color="whiteAlpha.700" fontSize="sm" py={1}>
-                  Popular:
+                  {t("home.popular")}
                 </Text>
               </WrapItem>
               {POPULAR_DESTINATIONS.map((country) => (
@@ -163,7 +164,7 @@ function Home() {
                     color="white"
                     _hover={{ bg: "whiteAlpha.300" }}
                   >
-                    {country}
+                    {countryName(country)}
                   </Button>
                 </WrapItem>
               ))}
@@ -176,8 +177,8 @@ function Home() {
       <Container maxW="6xl" mt={{ base: -10, md: -14 }} position="relative">
         <SimpleGrid columns={{ base: 1, md: 2 }} spacing={6}>
           {[
-            { to: "/hotels", icon: FaHotel, title: "Browse hotels", text: "Rooms with fixed prices, instant booking." },
-            { to: "/apartments", icon: FaHome, title: "Browse apartments", text: "Private homes from hosts, chat before you book." },
+            { to: "/hotels", icon: FaHotel, title: t("home.browseHotels"), text: t("home.browseHotelsText") },
+            { to: "/apartments", icon: FaHome, title: t("home.browseApartments"), text: t("home.browseApartmentsText") },
           ].map((item) => (
             <Flex
               key={item.to}
@@ -210,14 +211,14 @@ function Home() {
       <Container maxW="6xl" py={{ base: 16, md: 24 }}>
         <Stack spacing={2} textAlign="center" mb={12}>
           <Text color="accent.500" fontWeight="bold" textTransform="uppercase" fontSize="sm" letterSpacing="wider">
-            Why BookTheRoom
+            {t("home.why")}
           </Text>
-          <Heading size="xl">Everything you need for a smooth trip</Heading>
+          <Heading size="xl">{t("home.whyTitle")}</Heading>
         </Stack>
         <SimpleGrid columns={{ base: 1, md: 3 }} spacing={8}>
           {FEATURES.map((f) => (
             <Box
-              key={f.title}
+              key={f.key}
               role="group"
               bg="white"
               borderRadius="card"
@@ -229,7 +230,7 @@ function Home() {
               <Box h="180px" overflow="hidden">
                 <Image
                   src={f.image}
-                  alt={f.title}
+                  alt={t(`home.features.${f.key}.title`)}
                   w="full"
                   h="full"
                   objectFit="cover"
@@ -239,9 +240,9 @@ function Home() {
               </Box>
               <Box p={6}>
                 <Heading size="md" mb={2}>
-                  {f.title}
+                  {t(`home.features.${f.key}.title`)}
                 </Heading>
-                <Text color="gray.500">{f.text}</Text>
+                <Text color="gray.500">{t(`home.features.${f.key}.text`)}</Text>
               </Box>
             </Box>
           ))}
@@ -252,11 +253,11 @@ function Home() {
       <Box bg="white" py={{ base: 16, md: 20 }}>
         <Container maxW="5xl">
           <Heading size="xl" textAlign="center" mb={12}>
-            How it works
+            {t("home.howItWorks")}
           </Heading>
           <SimpleGrid columns={{ base: 1, md: 3 }} spacing={10}>
             {STEPS.map((step, i) => (
-              <Stack key={step.title} align="center" textAlign="center" spacing={4}>
+              <Stack key={step.key} align="center" textAlign="center" spacing={4}>
                 <Box position="relative">
                   <Flex boxSize={16} borderRadius="2xl" bg="brand.600" color="white" align="center" justify="center" boxShadow="lg">
                     <Icon as={step.icon} boxSize={6} />
@@ -279,9 +280,9 @@ function Home() {
                     {i + 1}
                   </Flex>
                 </Box>
-                <Heading size="md">{step.title}</Heading>
+                <Heading size="md">{t(`home.steps.${step.key}.title`)}</Heading>
                 <Text color="gray.500" maxW="260px">
-                  {step.text}
+                  {t(`home.steps.${step.key}.text`)}
                 </Text>
               </Stack>
             ))}
@@ -304,9 +305,9 @@ function Home() {
         >
           <Box>
             <Heading size="lg" mb={2}>
-              Have an apartment to rent out?
+              {t("home.hostTitle")}
             </Heading>
-            <Text color="whiteAlpha.900">List it for free and talk to guests in the built-in chat.</Text>
+            <Text color="whiteAlpha.900">{t("home.hostText")}</Text>
           </Box>
           <Button
             as={RouterLink}
@@ -318,7 +319,7 @@ function Home() {
             rightIcon={<FaArrowRight />}
             flexShrink={0}
           >
-            List your apartment
+            {t("footer.listYourApartment")}
           </Button>
         </Flex>
       </Container>

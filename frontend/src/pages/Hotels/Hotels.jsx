@@ -7,17 +7,21 @@ import useDebounce from "../../hooks/useDebounce";
 import usePageFor from "../../hooks/usePageFor";
 import { fetchHotels } from "../../services/hotels";
 import { serviceInfo } from "../../constants/hotelServices";
+import { countryName } from "../../i18n/names";
+import { useTranslation } from "react-i18next";
+
 
 const SORT_OPTIONS = [
-  { value: "id", label: "Newest" },
-  { value: "name", label: "Name" },
-  { value: "rating", label: "Hotel class" },
-  { value: "score", label: "Guest score" },
+  { value: "id", label: "hotels.sort.newest" },
+  { value: "name", label: "hotels.sort.name" },
+  { value: "rating", label: "hotels.sort.class" },
+  { value: "score", label: "hotels.sort.score" },
 ];
 
 const EMPTY_FILTERS = { countries: [], ratings: [], services: [] };
 
 function Hotels() {
+  const { t } = useTranslation();
   // ?search= and ?country= come from the search box on the home page.
   const [searchParams] = useSearchParams();
   const [search, setSearch] = useState(searchParams.get("search") ?? "");
@@ -65,7 +69,7 @@ function Hotels() {
   const removeFrom = (key, value) => () => setFilterBy((f) => ({ ...f, [key]: f[key].filter((x) => x !== value) }));
 
   const activeFilters = [
-    ...filterBy.countries.map((c) => ({ key: `country-${c}`, label: c, onRemove: removeFrom("countries", c) })),
+    ...filterBy.countries.map((c) => ({ key: `country-${c}`, label: countryName(c), onRemove: removeFrom("countries", c) })),
     ...filterBy.ratings.map((r) => ({ key: `rating-${r}`, label: `${r} ★`, onRemove: removeFrom("ratings", r) })),
     ...filterBy.services.map((s) => ({ key: `service-${s}`, label: serviceInfo(s).label, onRemove: removeFrom("services", s) })),
   ];
@@ -77,13 +81,13 @@ function Hotels() {
 
   return (
     <ListingLayout
-      title="Hotels"
-      subtitle="Compare hotels, pick a room and book it in a few clicks."
+      title={t("nav.hotels")}
+      subtitle={t("hotels.subtitle")}
       filters={<HotelFilters filter={filterBy} setFilter={setFilterBy} countries={countries} />}
       search={search}
       onSearchChange={setSearch}
-      searchPlaceholder="Hotel name, city or country"
-      sortOptions={SORT_OPTIONS}
+      searchPlaceholder={t("hotels.searchPlaceholder")}
+      sortOptions={SORT_OPTIONS.map((o) => ({ ...o, label: t(o.label) }))}
       sortItem={sortItem}
       onSortItemChange={setSortItem}
       sortOrder={sortOrder}
@@ -100,7 +104,7 @@ function Hotels() {
       totalPages={result.totalPages}
       totalCount={result.totalCount}
       onPageChange={changePage}
-      emptyTitle="No hotels match your search"
+      emptyTitle={t("hotels.empty")}
     >
       {result.hotels.map((hotel) => (
         <Card

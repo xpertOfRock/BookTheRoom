@@ -20,26 +20,28 @@ import Comment from "../comment/Comment";
 import EmptyState from "../ui/EmptyState";
 import { scoreColor, scoreLabel } from "../comment/scoreLabels";
 import { isAuthorized } from "../../services/auth";
+import { useTranslation } from "react-i18next";
 
 const PAGE = 5;
 
 // Score buckets for the distribution bars (1–10 scale).
 const BUCKETS = [
-  { label: "Excellent", min: 9, max: 10 },
-  { label: "Very good", min: 7, max: 8 },
-  { label: "Okay", min: 5, max: 6 },
-  { label: "Poor", min: 3, max: 4 },
-  { label: "Terrible", min: 1, max: 2 },
+  { label: "excellent", min: 9, max: 10 },
+  { label: "veryGood", min: 7, max: 8 },
+  { label: "okay", min: 5, max: 6 },
+  { label: "poor", min: 3, max: 4 },
+  { label: "terrible", min: 1, max: 2 },
 ];
 
 const FILTERS = [
-  { key: "all", label: "All" },
-  { key: "rated", label: "With score" },
-  { key: "mine", label: "Mine" },
+  { key: "all", label: "comments.filter.all" },
+  { key: "rated", label: "comments.filter.rated" },
+  { key: "mine", label: "comments.filter.mine" },
 ];
 
 /** Reviews of a hotel or an apartment: summary, distribution, filters, write form and the list. */
 function CommentsSection({ property, hasRatedComments, currentUserId, onAddComment, propertyType }) {
+  const { t } = useTranslation();
   const location = useLocation();
   const [sort, setSort] = useState("newest");
   const [filter, setFilter] = useState("all");
@@ -47,7 +49,8 @@ function CommentsSection({ property, hasRatedComments, currentUserId, onAddComme
   const [visible, setVisible] = useState(PAGE);
   const [writing, setWriting] = useState(false);
 
-  const propertyLabel = propertyType === 1 ? "hotel" : "apartment";
+  // The context of the texts that name the place: "this hotel" / "this apartment".
+  const propertyKind = propertyType === 1 ? "hotel" : "apartment";
   const all = useMemo(() => property.comments ?? [], [property.comments]);
   const scored = all.filter((c) => c.userScore > 0);
   const average = scored.length ? scored.reduce((s, c) => s + c.userScore, 0) / scored.length : 0;
@@ -79,7 +82,7 @@ function CommentsSection({ property, hasRatedComments, currentUserId, onAddComme
     <Box w="full" bg="white" borderRadius="card" boxShadow="card" p={{ base: 4, md: 6 }}>
       <Flex justify="space-between" align="center" gap={3} mb={5} wrap="wrap">
         <HStack spacing={2}>
-          <Heading size="md">Guest reviews</Heading>
+          <Heading size="md">{t("comments.title")}</Heading>
           <Badge colorScheme="gray" borderRadius="full" px={2}>
             {all.length}
           </Badge>
@@ -87,11 +90,11 @@ function CommentsSection({ property, hasRatedComments, currentUserId, onAddComme
         {!writing &&
           (isAuthorized() ? (
             <Button size="sm" leftIcon={<FaPen />} onClick={() => setWriting(true)}>
-              Write a review
+              {t("comments.write")}
             </Button>
           ) : (
             <Button as={RouterLink} to="/login" state={{ from: location.pathname }} size="sm" variant="outline">
-              Log in to write a review
+              {t("comments.loginToWrite")}
             </Button>
           ))}
       </Flex>
@@ -104,7 +107,7 @@ function CommentsSection({ property, hasRatedComments, currentUserId, onAddComme
               {average.toFixed(1)}
             </Text>
             <Text fontSize="xs" color="gray.500">
-              out of 10
+              {t("comments.outOf10")}
             </Text>
             <Text fontSize="sm" fontWeight="semibold" mt={1}>
               {scoreLabel(Math.round(average))}
@@ -129,10 +132,10 @@ function CommentsSection({ property, hasRatedComments, currentUserId, onAddComme
                   bg={active ? "brand.50" : "transparent"}
                   _hover={count ? { bg: "gray.50" } : undefined}
                   aria-pressed={active}
-                  aria-label={`Show ${b.label} reviews`}
+                  aria-label={t("comments.showBucket", { label: t(`comments.score.${b.label}`) })}
                 >
                   <Text fontSize="xs" w="70px" textAlign="left" color="gray.600">
-                    {b.label}
+                    {t(`comments.score.${b.label}`)}
                   </Text>
                   <Progress value={(count / scored.length) * 100} size="sm" colorScheme="accent" borderRadius="full" flex="1" />
                   <Text fontSize="xs" w="20px" textAlign="right" color="gray.500">
@@ -152,7 +155,7 @@ function CommentsSection({ property, hasRatedComments, currentUserId, onAddComme
             hasRatedComments={alreadyRated}
             onAddComment={onAddComment}
             propertyType={propertyType}
-            propertyLabel={propertyLabel}
+            propertyKind={propertyKind}
             onCancel={() => setWriting(false)}
           />
         </Box>
@@ -172,23 +175,23 @@ function CommentsSection({ property, hasRatedComments, currentUserId, onAddComme
                     setVisible(PAGE);
                   }}
                 >
-                  {f.label}
+                  {t(f.label)}
                 </Button>
               </WrapItem>
             ))}
             {bucket && (
               <WrapItem>
                 <Button size="xs" borderRadius="full" variant="subtle" colorScheme="accent" onClick={() => setBucket(null)}>
-                  {bucket.label} ✕
+                  {t(`comments.score.${bucket.label}`)} ✕
                 </Button>
               </WrapItem>
             )}
           </Wrap>
-          <Select size="sm" maxW="170px" borderRadius="md" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort reviews">
-            <option value="newest">Newest first</option>
-            <option value="oldest">Oldest first</option>
-            <option value="highest">Highest score</option>
-            <option value="lowest">Lowest score</option>
+          <Select size="sm" maxW="170px" borderRadius="md" value={sort} onChange={(e) => setSort(e.target.value)} aria-label={t("comments.sort.label")}>
+            <option value="newest">{t("comments.sort.newest")}</option>
+            <option value="oldest">{t("comments.sort.oldest")}</option>
+            <option value="highest">{t("comments.sort.highest")}</option>
+            <option value="lowest">{t("comments.sort.lowest")}</option>
           </Select>
         </Flex>
       )}
@@ -196,11 +199,11 @@ function CommentsSection({ property, hasRatedComments, currentUserId, onAddComme
       {all.length === 0 ? (
         <EmptyState
           icon={FaCommentDots}
-          title="No reviews yet"
-          description={`Stayed at this ${propertyLabel}? Be the first to share your experience.`}
+          title={t("comments.none")}
+          description={t("comments.beFirst", { context: propertyKind })}
         />
       ) : list.length === 0 ? (
-        <EmptyState title="No reviews match the filter" actionLabel="Show all reviews" onAction={resetFilters} />
+        <EmptyState title={t("comments.noneMatch")} actionLabel={t("comments.showAllReviews")} onAction={resetFilters} />
       ) : (
         <Stack spacing={3}>
           {list.slice(0, visible).map((comment) => (
@@ -215,7 +218,7 @@ function CommentsSection({ property, hasRatedComments, currentUserId, onAddComme
           ))}
           {list.length > visible && (
             <Button variant="outline" onClick={() => setVisible((v) => v + PAGE)}>
-              Show more reviews ({list.length - visible} left)
+              {t("comments.showMore", { count: list.length - visible })}
             </Button>
           )}
         </Stack>

@@ -18,11 +18,12 @@ import EmptyState from "../ui/EmptyState";
 import { ProfilePager, ProfileToolbar } from "./ProfileListControls";
 import { getOrderStatus } from "../../constants/orderStatuses";
 import { serviceInfo } from "../../constants/hotelServices";
+import { useTranslation } from "react-i18next";
 
 const SORT_OPTIONS = [
-  { value: "date", label: "Booking date" },
-  { value: "price", label: "Price" },
-  { value: "status", label: "Status" },
+  { value: "date", label: "profile.orders.sort.date" },
+  { value: "price", label: "apartments.sort.price" },
+  { value: "status", label: "profile.orders.sort.status" },
 ];
 
 const nightsBetween = (checkIn, checkOut) =>
@@ -31,11 +32,12 @@ const nightsBetween = (checkIn, checkOut) =>
 // Everything the booking includes: the paid extras first, then the facilities included in the room price.
 // Only the first few are shown as tags; the rest are folded into "+n" with a tooltip that lists them.
 function OrderOptions({ extras = [], included = [] }) {
+  const { t } = useTranslation();
   const maxVisible = useBreakpointValue({ base: 2, md: 4 }) ?? 4;
 
   const options = [
-    ...extras.map(({ type, price }) => ({ type, paid: true, note: `$${Number(price).toFixed(2)} for the stay` })),
-    ...included.map((type) => ({ type, paid: false, note: "Included in the price" })),
+    ...extras.map(({ type, price }) => ({ type, paid: true, note: t("checkout.forStay", { amount: Number(price).toFixed(2) }) })),
+    ...included.map((type) => ({ type, paid: false, note: t("checkout.includedInPrice") })),
   ];
   // Folding a single tag into "+1" would save no space.
   const visible = options.length > maxVisible ? options.slice(0, maxVisible - 1) : options;
@@ -71,7 +73,7 @@ function OrderOptions({ extras = [], included = [] }) {
               {hidden.some((o) => !o.paid) && (
                 <>
                   <Text fontWeight="bold" mt={hidden.some((o) => o.paid) ? 1.5 : 0}>
-                    Included in the price
+                    {t("checkout.includedInPrice")}
                   </Text>
                   {hidden.filter((o) => !o.paid).map(({ type }) => (
                     <Text key={type}>{serviceInfo(type).label}</Text>
@@ -81,7 +83,7 @@ function OrderOptions({ extras = [], included = [] }) {
             </Stack>
           }
         >
-          <Tag size="sm" variant="outline" colorScheme="gray" cursor="default" tabIndex={0} aria-label={`${hidden.length} more options`}>
+          <Tag size="sm" variant="outline" colorScheme="gray" cursor="default" tabIndex={0} aria-label={t("profile.orders.moreOptions", { count: hidden.length })}>
             +{hidden.length}
           </Tag>
         </Tooltip>
@@ -91,6 +93,7 @@ function OrderOptions({ extras = [], included = [] }) {
 }
 
 function OrderCard({ order, formatDate }) {
+  const { t } = useTranslation();
   const status = getOrderStatus(order.status);
   const nights = nightsBetween(order.checkIn, order.checkOut);
 
@@ -133,13 +136,13 @@ function OrderCard({ order, formatDate }) {
             {formatDate(order.checkIn)} → {formatDate(order.checkOut)}
             <Text as="span" color="gray.500">
               {" "}
-              · {nights} night{nights === 1 ? "" : "s"}
+              · {t("rooms.nights", { count: nights })}
             </Text>
           </Text>
         </HStack>
         <HStack spacing={2}>
           <Icon as={FaBed} color="gray.400" />
-          <Text fontSize="sm">Room №{order.roomNumber}</Text>
+          <Text fontSize="sm">{t("rooms.number", { number: order.roomNumber })}</Text>
         </HStack>
       </Flex>
 
@@ -147,7 +150,7 @@ function OrderCard({ order, formatDate }) {
         <Flex gap={2} wrap="wrap" align="center">
           <OrderOptions extras={order.extras ?? []} included={order.included ?? []} />
           <Text fontSize="xs" color="gray.400">
-            Order #{order.orderId}
+            {t("profile.orders.order", { id: order.orderId })}
           </Text>
         </Flex>
         <Text fontWeight="bold" fontSize="lg" color="brand.700">
@@ -158,13 +161,15 @@ function OrderCard({ order, formatDate }) {
   );
 }
 
-const UserOrders = ({ orderFilter, setOrderFilter, orders, loading, formatDate }) => (
+function UserOrders({ orderFilter, setOrderFilter, orders, loading, formatDate }) {
+  const { t } = useTranslation();
+  return (
   <Box>
     <ProfileToolbar
       filter={orderFilter}
       setFilter={setOrderFilter}
-      sortOptions={SORT_OPTIONS}
-      searchPlaceholder="Hotel, city, country or status"
+      sortOptions={SORT_OPTIONS.map((o) => ({ ...o, label: t(o.label) }))}
+      searchPlaceholder={t("profile.orders.search")}
     />
 
     {loading ? (
@@ -176,16 +181,16 @@ const UserOrders = ({ orderFilter, setOrderFilter, orders, loading, formatDate }
     ) : orders.length === 0 ? (
       orderFilter.search ? (
         <EmptyState
-          title="No bookings match your search"
-          actionLabel="Clear search"
+          title={t("profile.orders.noneMatch")}
+          actionLabel={t("listing.clearSearch")}
           onAction={() => setOrderFilter((f) => ({ ...f, search: "", page: 1 }))}
         />
       ) : (
         <EmptyState
           icon={FaHotel}
-          title="No bookings yet"
-          description="When you book a room, it will appear here with its status and dates."
-          actionLabel="Find a hotel"
+          title={t("profile.orders.none")}
+          description={t("profile.orders.noneText")}
+          actionLabel={t("profile.orders.findHotel")}
           actionTo="/hotels"
         />
       )
@@ -199,6 +204,7 @@ const UserOrders = ({ orderFilter, setOrderFilter, orders, loading, formatDate }
 
     {!loading && <ProfilePager filter={orderFilter} setFilter={setOrderFilter} itemCount={orders.length} />}
   </Box>
-);
+  );
+}
 
 export default UserOrders;

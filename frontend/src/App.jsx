@@ -31,6 +31,7 @@ import AdminHotels from './pages/Admin/AdminHotels';
 import AdminConsistency from './pages/Admin/AdminConsistency';
 import AssistantWidget from './components/assistant/AssistantWidget';
 import AdminHotelRooms from './pages/Admin/AdminHotelRooms';
+import useAccountSwitchReload from './hooks/useAccountSwitchReload';
 
 // Old admin form URLs now open the matching place of the admin panel.
 function LegacyHotelEdit() {
@@ -44,6 +45,8 @@ function LegacyRooms({ create }) {
 }
 
 function App() {
+  useAccountSwitchReload();
+
   return (
     <Router>
       <ScrollToTop />

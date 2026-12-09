@@ -35,6 +35,8 @@ import { getCurrentUser, isAuthorized } from "../../services/auth";
 import { getClientToken, postOrder } from "../../services/orders";
 import { fetchHotel } from "../../services/hotels";
 import { formatServicePrice, serviceInfo, servicePriceForStay } from "../../constants/hotelServices";
+import i18n, { currentLocale } from "../../i18n";
+import { useTranslation } from "react-i18next";
 
 // Core.Enums.ErrorStatuses.UnhandledError: returned when the payment outcome is unknown.
 const UNKNOWN_PAYMENT_OUTCOME = 4;
@@ -45,7 +47,7 @@ const SERVICE_FEE = 0.05;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const formatDate = (d) =>
-  new Date(d).toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  new Date(d).toLocaleDateString(currentLocale(), { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 
 function Section({ step, title, children }) {
   return (
@@ -97,6 +99,7 @@ function ExtraOption({ icon, title, price, total, description, isChecked, onChan
 }
 
 function Checkout() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
@@ -107,7 +110,7 @@ function Checkout() {
     checkIn,
     checkOut,
     basePrice = 0,
-    roomName = "Room",
+    roomName = t("checkout.room"),
     hotelName,
     image,
   } = location.state || {};
@@ -162,13 +165,13 @@ function Checkout() {
     return { nights, nightsTotal, fee, extras, total: nightsTotal + fee + extrasTotal };
   }, [checkIn, checkOut, basePrice, services, chosen]);
 
-  const toggleExtra = (type, on) => setChosen((c) => (on ? [...c, type] : c.filter((t) => t !== type)));
+  const toggleExtra = (type, on) => setChosen((c) => (on ? [...c, type] : c.filter((x) => x !== type)));
 
   // Braintree Drop-in.
   useEffect(() => {
     getClientToken().then((token) => {
       if (token) setClientToken(token);
-      else setPaymentFormError("The payment form could not be loaded. Please refresh the page.");
+      else setPaymentFormError(i18n.t("checkout.paymentFormFailed"));
     });
   }, []);
 
@@ -182,7 +185,7 @@ function Checkout() {
       (err, created) => {
         if (err) {
           console.error("Error creating Drop-In:", err);
-          setPaymentFormError("The payment form could not be loaded. Please refresh the page.");
+          setPaymentFormError(i18n.t("checkout.paymentFormFailed"));
           return;
         }
         setDropInInstance(created);
@@ -191,10 +194,10 @@ function Checkout() {
   }, [clientToken]);
 
   const errors = {
-    firstName: !guest.firstName.trim() && "Enter your first name",
-    lastName: !guest.lastName.trim() && "Enter your last name",
-    email: !EMAIL_RE.test(guest.email) && "Enter a valid e-mail — we’ll send the confirmation there",
-    phone: guest.phone.replace(/\D/g, "").length < 7 && "Enter a phone number",
+    firstName: !guest.firstName.trim() && t("auth.register.errors.firstName"),
+    lastName: !guest.lastName.trim() && t("auth.register.errors.lastName"),
+    email: !EMAIL_RE.test(guest.email) && t("checkout.errors.email"),
+    phone: guest.phone.replace(/\D/g, "").length < 7 && t("checkout.errors.phone"),
   };
   const hasErrors = Object.values(errors).some(Boolean);
 
@@ -202,17 +205,17 @@ function Checkout() {
     name,
     value: guest[name],
     onChange: (e) => setGuest((g) => ({ ...g, [name]: e.target.value })),
-    onBlur: () => setTouched((t) => ({ ...t, [name]: true })),
+    onBlur: () => setTouched((prev) => ({ ...prev, [name]: true })),
   });
 
   const handlePay = async () => {
     if (hasErrors) {
       setTouched({ firstName: true, lastName: true, email: true, phone: true });
-      toast({ title: "Check your details", description: "Some fields need attention.", status: "warning", duration: 4000 });
+      toast({ title: t("checkout.checkDetails"), description: t("forms.needAttention"), status: "warning", duration: 4000 });
       return;
     }
     if (!dropInInstance) {
-      toast({ title: "Payment form is still loading", status: "info", duration: 3000 });
+      toast({ title: t("checkout.formLoading"), status: "info", duration: 3000 });
       return;
     }
 
@@ -223,8 +226,8 @@ function Checkout() {
       ({ nonce } = await dropInInstance.requestPaymentMethod());
     } catch (error) {
       toast({
-        title: "Check your card details",
-        description: error?.message || "Please complete the card form.",
+        title: t("checkout.checkCard"),
+        description: error?.message || t("checkout.completeCard"),
         status: "warning",
         duration: 5000,
         isClosable: true,
@@ -264,7 +267,7 @@ function Checkout() {
       const reason = response.status < 500 ? response.data?.message || response.data?.detail : undefined;
 
       navigate("/checkout/fail", {
-        state: { reason: reason || "Something went wrong on our side. Your card was not charged." },
+        state: { reason: reason || t("checkout.ourSide") },
       });
     } catch (error) {
       // No response at all (connection dropped): the server may have processed the payment.
@@ -280,45 +283,45 @@ function Checkout() {
   return (
     <Box maxW="6xl" mx="auto" px={{ base: 4, md: 8 }} py={{ base: 6, md: 10 }}>
       <Button variant="ghost" size="sm" leftIcon={<FaArrowLeft />} onClick={() => navigate(-1)} mb={3} ml={-3}>
-        Back to the room
+        {t("checkout.backToRoom")}
       </Button>
       <Heading size="xl" mb={6}>
-        Confirm and pay
+        {t("checkout.title")}
       </Heading>
 
       <Grid templateColumns={{ base: "minmax(0, 1fr)", lg: "minmax(0, 3fr) minmax(0, 2fr)" }} gap={8} alignItems="start">
         <Stack spacing={6} minW={0}>
-          <Section step={1} title="Guest details">
+          <Section step={1} title={t("checkout.guestDetails")}>
             {currentUser && (
               <Text fontSize="sm" color="gray.500" mb={4}>
-                Filled in from your profile. Change anything if you’re booking for someone else.
+                {t("checkout.fromProfile")}
               </Text>
             )}
             <SimpleGrid columns={{ base: 1, sm: 2 }} spacing={4}>
               <FormControl isRequired isInvalid={touched.firstName && Boolean(errors.firstName)}>
-                <FormLabel fontSize="sm">First name</FormLabel>
+                <FormLabel fontSize="sm">{t("auth.firstName")}</FormLabel>
                 <Input {...field("firstName")} autoComplete="given-name" />
                 <FormErrorMessage>{errors.firstName}</FormErrorMessage>
               </FormControl>
               <FormControl isRequired isInvalid={touched.lastName && Boolean(errors.lastName)}>
-                <FormLabel fontSize="sm">Last name</FormLabel>
+                <FormLabel fontSize="sm">{t("auth.lastName")}</FormLabel>
                 <Input {...field("lastName")} autoComplete="family-name" />
                 <FormErrorMessage>{errors.lastName}</FormErrorMessage>
               </FormControl>
               <FormControl isRequired isInvalid={touched.email && Boolean(errors.email)}>
-                <FormLabel fontSize="sm">E-mail</FormLabel>
+                <FormLabel fontSize="sm">{t("auth.email")}</FormLabel>
                 <Input {...field("email")} type="email" autoComplete="email" />
                 <FormErrorMessage>{errors.email}</FormErrorMessage>
               </FormControl>
               <FormControl isRequired isInvalid={touched.phone && Boolean(errors.phone)}>
-                <FormLabel fontSize="sm">Phone</FormLabel>
+                <FormLabel fontSize="sm">{t("auth.phone")}</FormLabel>
                 <Input {...field("phone")} type="tel" autoComplete="tel" placeholder="+380…" />
                 <FormErrorMessage>{errors.phone}</FormErrorMessage>
               </FormControl>
             </SimpleGrid>
           </Section>
 
-          <Section step={2} title="Facilities and extras">
+          <Section step={2} title={t("checkout.extras")}>
             {services === null ? (
               <Stack spacing={3}>
                 <Skeleton h="28px" w="70%" borderRadius="md" />
@@ -326,7 +329,7 @@ function Checkout() {
               </Stack>
             ) : services.length === 0 ? (
               <Text color="gray.500" fontSize="sm">
-                The hotel has not listed its facilities yet.
+                {t("checkout.noFacilities")}
               </Text>
             ) : (
               <Stack spacing={5}>
@@ -335,7 +338,7 @@ function Checkout() {
                     <HStack spacing={2} mb={2}>
                       <Icon as={FaCheck} color="green.500" />
                       <Text fontWeight="semibold" fontSize="sm">
-                        Included in the price
+                        {t("checkout.includedInPrice")}
                       </Text>
                     </HStack>
                     <Wrap spacing={2}>
@@ -358,7 +361,7 @@ function Checkout() {
                 {paid.length > 0 && (
                   <Box>
                     <Text fontWeight="semibold" fontSize="sm" mb={2}>
-                      Add to your stay
+                      {t("checkout.addToStay")}
                     </Text>
                     <Stack spacing={3}>
                       {paid.map(({ type, price: servicePrice, description }) => {
@@ -370,7 +373,7 @@ function Checkout() {
                             icon={icon}
                             title={label}
                             price={formatServicePrice(servicePrice, type)}
-                            total={forStay !== Number(servicePrice) ? `$${forStay.toFixed(2)} for your stay` : ""}
+                            total={forStay !== Number(servicePrice) ? t("checkout.forStay", { amount: forStay.toFixed(2) }) : ""}
                             description={description}
                             isChecked={chosen.includes(type)}
                             onChange={(on) => toggleExtra(type, on)}
@@ -384,7 +387,7 @@ function Checkout() {
             )}
           </Section>
 
-          <Section step={3} title="Payment">
+          <Section step={3} title={t("checkout.payment")}>
             {paymentFormError ? (
               <Alert status="error" borderRadius="md">
                 <AlertIcon />
@@ -398,7 +401,7 @@ function Checkout() {
             )}
             <HStack mt={3} spacing={2} color="gray.500" fontSize="sm">
               <Icon as={FaLock} />
-              <Text>Card details go straight to Braintree; we never see or store them.</Text>
+              <Text>{t("checkout.cardSafe")}</Text>
             </HStack>
           </Section>
         </Stack>
@@ -409,7 +412,7 @@ function Checkout() {
           <Box p={6}>
             <Heading size="md">{roomName}</Heading>
             <Text color="gray.500" fontSize="sm" mt={1}>
-              {hotelName ? `${hotelName} · ` : ""}Room №{roomNumber}
+              {hotelName ? `${hotelName} · ` : ""}{t("rooms.number", { number: roomNumber })}
             </Text>
 
             <HStack mt={4} spacing={3} align="flex-start" fontSize="sm">
@@ -419,7 +422,7 @@ function Checkout() {
                   {formatDate(checkIn)} → {formatDate(checkOut)}
                 </Text>
                 <Text color="gray.500">
-                  {price.nights} night{price.nights === 1 ? "" : "s"}
+                  {t("rooms.nights", { count: price.nights })}
                 </Text>
               </Box>
             </HStack>
@@ -429,12 +432,12 @@ function Checkout() {
             <Stack spacing={2} fontSize="sm">
               <Flex justify="space-between">
                 <Text color="gray.600">
-                  ${basePrice} × {price.nights} night{price.nights === 1 ? "" : "s"}
+                  ${basePrice} × {t("rooms.nights", { count: price.nights })}
                 </Text>
                 <Text>${price.nightsTotal.toFixed(2)}</Text>
               </Flex>
               <Flex justify="space-between">
-                <Text color="gray.600">Service fee (5%)</Text>
+                <Text color="gray.600">{t("checkout.serviceFee")}</Text>
                 <Text>${price.fee.toFixed(2)}</Text>
               </Flex>
               {price.extras.map(({ type, amount }) => (
@@ -445,12 +448,12 @@ function Checkout() {
               ))}
               {included.length > 0 && (
                 <Text fontSize="xs" color="green.600">
-                  Included: {included.map(({ type }) => serviceInfo(type).label).join(", ")}
+                  {t("checkout.included", { list: included.map(({ type }) => serviceInfo(type).label).join(", ") })}
                 </Text>
               )}
               <Divider />
               <Flex justify="space-between" fontWeight="bold" fontSize="lg">
-                <Text>Total</Text>
+                <Text>{t("checkout.total")}</Text>
                 <Text color="brand.700">${price.total.toFixed(2)}</Text>
               </Flex>
             </Stack>
@@ -463,13 +466,13 @@ function Checkout() {
               leftIcon={<FaLock />}
               onClick={handlePay}
               isLoading={isProcessing}
-              loadingText="Processing payment…"
+              loadingText={t("checkout.processing")}
               isDisabled={isProcessing || Boolean(paymentFormError)}
             >
-              Pay ${price.total.toFixed(2)}
+              {t("checkout.pay", { amount: price.total.toFixed(2) })}
             </Button>
             <Text mt={2} fontSize="xs" color="gray.400" textAlign="center">
-              By paying you agree that the room is booked for the dates above.
+              {t("checkout.agree")}
             </Text>
           </Box>
         </Box>

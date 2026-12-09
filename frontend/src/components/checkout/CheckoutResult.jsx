@@ -1,9 +1,11 @@
 import { useEffect } from "react";
 import { Link as RouterLink, useLocation, useNavigate } from "react-router-dom";
 import { Box, Button, Flex, Heading, Icon, Stack } from "@chakra-ui/react";
+import { useTranslation } from "react-i18next";
 
 /** Shared layout for the checkout result pages (success / fail / pending). */
 function CheckoutResult({ icon, color, title, children, actions }) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -33,7 +35,7 @@ function CheckoutResult({ icon, color, title, children, actions }) {
           <Stack direction={{ base: "column", sm: "row" }} spacing={3} pt={4} w={{ base: "full", sm: "auto" }}>
             {actions.map((a) => (
               <Button key={a.to} as={RouterLink} to={a.to} variant={a.primary ? "solid" : "outline"}>
-                {a.label}
+                {t(a.label)}
               </Button>
             ))}
           </Stack>

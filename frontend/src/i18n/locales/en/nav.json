@@ -1,0 +1,27 @@
+{
+  "nav": {
+    "home": "Home",
+    "hotels": "Hotels",
+    "apartments": "Apartments",
+    "faq": "FAQ",
+    "support": "Support",
+    "profileAndBookings": "My profile & bookings",
+    "listApartment": "List an apartment",
+    "adminPanel": "Admin panel",
+    "logout": "Log out",
+    "login": "Log in",
+    "signup": "Sign up",
+    "openMenu": "Open menu",
+    "menu": "Menu",
+    "language": "Language"
+  },
+  "footer": {
+    "tagline": "Book rooms in hotels and private apartments quickly and securely.",
+    "explore": "Explore",
+    "help": "Help",
+    "account": "Account",
+    "listYourApartment": "List your apartment",
+    "myBookings": "My bookings",
+    "rights": "© {{year}} BookTheRoom. All rights reserved."
+  }
+}

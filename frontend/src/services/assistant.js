@@ -1,5 +1,6 @@
 import axios from "axios";
 import { getCurrentToken, isAuthorized } from "./auth";
+import i18n from "../i18n";
 
 const API = "https://localhost:6061/api/assistant";
 
@@ -31,8 +32,8 @@ export const askAssistant = async (messages, signal) => {
       ok: false,
       message:
         status === 429
-          ? "Too many questions at once. Please wait a minute."
-          : (status === 503 && data?.detail) || (status === 400 && data?.message) || "The assistant didn’t answer. Please try again.",
+          ? i18n.t("assistant.tooMany")
+          : (status === 503 && data?.detail) || (status === 400 && data?.message) || i18n.t("assistant.noAnswer"),
     };
   }
 };

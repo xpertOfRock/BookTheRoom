@@ -14,6 +14,7 @@ import {
   WrapItem,
 } from "@chakra-ui/react";
 import { FaStar } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
 import CountryFilter from "../../../ui/CountryFilter";
 import { HOTEL_SERVICE_TYPES, serviceInfo } from "../../../../constants/hotelServices";
 
@@ -21,6 +22,7 @@ const RATINGS = [5, 4, 3, 2, 1];
 const COLLAPSED_SERVICES = 6;
 
 function HotelFilters({ filter, setFilter, countries }) {
+  const { t } = useTranslation();
   const [allServices, setAllServices] = useState(false);
 
   const toggleRating = (rating) => {
@@ -33,7 +35,7 @@ function HotelFilters({ filter, setFilter, countries }) {
   // Chosen services stay visible when the list is collapsed.
   const visibleServices = allServices
     ? HOTEL_SERVICE_TYPES
-    : HOTEL_SERVICE_TYPES.filter((t, i) => i < COLLAPSED_SERVICES || filter.services.includes(t));
+    : HOTEL_SERVICE_TYPES.filter((type, i) => i < COLLAPSED_SERVICES || filter.services.includes(type));
 
   return (
     <Stack spacing={6} divider={<Divider />}>
@@ -45,7 +47,7 @@ function HotelFilters({ filter, setFilter, countries }) {
 
       <Box>
         <Heading size="xs" textTransform="uppercase" color="gray.500" letterSpacing="wider" mb={3}>
-          Hotel class
+          {t("hotels.sort.class")}
         </Heading>
         <Wrap spacing={2}>
           {RATINGS.map((rating) => {
@@ -71,10 +73,10 @@ function HotelFilters({ filter, setFilter, countries }) {
 
       <Box>
         <Heading size="xs" textTransform="uppercase" color="gray.500" letterSpacing="wider" mb={1}>
-          Facilities
+          {t("hotels.facilities")}
         </Heading>
         <Text fontSize="xs" color="gray.400" mb={3}>
-          Hotels that offer all of the chosen ones
+          {t("hotels.facilitiesHint")}
         </Text>
         <CheckboxGroup value={filter.services} onChange={(services) => setFilter({ ...filter, services })}>
           <Stack spacing={2}>
@@ -93,7 +95,7 @@ function HotelFilters({ filter, setFilter, countries }) {
         </CheckboxGroup>
         {HOTEL_SERVICE_TYPES.length > COLLAPSED_SERVICES && (
           <Button size="xs" variant="link" mt={3} onClick={() => setAllServices((v) => !v)}>
-            {allServices ? "Show less" : `Show all ${HOTEL_SERVICE_TYPES.length}`}
+            {allServices ? t("listing.showLess") : t("listing.showAll", { count: HOTEL_SERVICE_TYPES.length })}
           </Button>
         )}
       </Box>

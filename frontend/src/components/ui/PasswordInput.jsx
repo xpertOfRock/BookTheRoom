@@ -1,17 +1,19 @@
 import { forwardRef, useState } from "react";
 import { Box, IconButton, Input, InputGroup, InputRightElement, Progress, Text } from "@chakra-ui/react";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
 
 const STRENGTH = [
-  { label: "Weak", color: "red" },
-  { label: "Fair", color: "orange" },
-  { label: "Good", color: "yellow" },
-  { label: "Strong", color: "green" },
-  { label: "Very strong", color: "green" },
+  { label: "weak", color: "red" },
+  { label: "fair", color: "orange" },
+  { label: "good", color: "yellow" },
+  { label: "strong", color: "green" },
+  { label: "veryStrong", color: "green" },
 ];
 
 /** Rough strength hint to guide the user; the backend password policy is the real rule. */
 export function PasswordStrengthMeter({ password }) {
+  const { t } = useTranslation();
   if (!password) return null;
 
   let score = 0;
@@ -25,8 +27,8 @@ export function PasswordStrengthMeter({ password }) {
     <Box mt={2}>
       <Progress value={(score + 1) * 20} size="xs" colorScheme={strength.color} borderRadius="full" />
       <Text fontSize="xs" mt={1} color="gray.500">
-        Strength: {strength.label}
-        {score < 2 ? " — add length, digits or capital letters" : ""}
+        {t("auth.strength.label", { value: t(`auth.strength.${strength.label}`) })}
+        {score < 2 ? t("auth.strength.hint") : ""}
       </Text>
     </Box>
   );
@@ -34,6 +36,7 @@ export function PasswordStrengthMeter({ password }) {
 
 /** Password field with a show/hide toggle. Accepts the same props as Chakra's Input. */
 const PasswordInput = forwardRef(function PasswordInput(props, ref) {
+  const { t } = useTranslation();
   const [visible, setVisible] = useState(false);
 
   return (
@@ -43,7 +46,7 @@ const PasswordInput = forwardRef(function PasswordInput(props, ref) {
         <IconButton
           size="sm"
           variant="ghost"
-          aria-label={visible ? "Hide password" : "Show password"}
+          aria-label={visible ? t("auth.hidePassword") : t("auth.showPassword")}
           icon={visible ? <FaEyeSlash /> : <FaEye />}
           onClick={() => setVisible((v) => !v)}
           tabIndex={-1}

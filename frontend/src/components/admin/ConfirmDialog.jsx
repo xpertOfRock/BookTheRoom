@@ -8,9 +8,11 @@ import {
   AlertDialogOverlay,
   Button,
 } from "@chakra-ui/react";
+import { useTranslation } from "react-i18next";
 
 /** Destructive action confirmation ("Delete hotel?"). Focus starts on Cancel. */
-function ConfirmDialog({ isOpen, onClose, onConfirm, title, children, confirmLabel = "Delete", isLoading }) {
+function ConfirmDialog({ isOpen, onClose, onConfirm, title, children, confirmLabel, isLoading }) {
+  const { t } = useTranslation();
   const cancelRef = useRef(null);
 
   return (
@@ -21,10 +23,10 @@ function ConfirmDialog({ isOpen, onClose, onConfirm, title, children, confirmLab
           <AlertDialogBody color="gray.600">{children}</AlertDialogBody>
           <AlertDialogFooter gap={3}>
             <Button ref={cancelRef} variant="ghost" onClick={onClose} isDisabled={isLoading}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button colorScheme="red" onClick={onConfirm} isLoading={isLoading}>
-              {confirmLabel}
+              {confirmLabel ?? t("common.delete")}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

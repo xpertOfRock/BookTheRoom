@@ -1,0 +1,86 @@
+{
+  "comments": {
+    "title": "Guest reviews",
+    "write": "Write a review",
+    "loginToWrite": "Log in to write a review",
+    "outOf10": "out of 10",
+    "showBucket": "Show “{{label}}” reviews",
+    "filter": { "all": "All", "rated": "With score", "mine": "Mine" },
+    "sort": {
+      "label": "Sort reviews",
+      "newest": "Newest first",
+      "oldest": "Oldest first",
+      "highest": "Highest score",
+      "lowest": "Lowest score"
+    },
+    "none": "No reviews yet",
+    "beFirst_hotel": "Stayed at this hotel? Be the first to share your experience.",
+    "beFirst_apartment": "Stayed at this apartment? Be the first to share your experience.",
+    "noneMatch": "No reviews match the filter",
+    "showAllReviews": "Show all reviews",
+    "showMore_one": "Show more reviews ({{count}} left)",
+    "showMore_other": "Show more reviews ({{count}} left)",
+    "you": "You",
+    "scoreOf10": "Score {{score}} of 10",
+    "readMore": "Read more",
+    "justNow": "just now",
+    "score": {
+      "excellent": "Excellent",
+      "veryGood": "Very good",
+      "okay": "Okay",
+      "poor": "Poor",
+      "terrible": "Terrible"
+    },
+    "form": {
+      "scoreGroup": "Your score from 1 to 10",
+      "scoreOf": "{{score}} of 10",
+      "optional": "Optional: tap a star to rate",
+      "clear": "clear",
+      "writeFew": "Write a few words about your stay.",
+      "thanks": "Thanks for your review!",
+      "failed": "Couldn't post your review. Please try again.",
+      "yourScore": "Your score",
+      "alreadyRated_hotel": "You’ve already rated this hotel. You can still write another review.",
+      "alreadyRated_apartment": "You’ve already rated this apartment. You can still write another review.",
+      "yourReview": "Your review",
+      "placeholder_hotel": "What did you like about this hotel? What could be better?",
+      "placeholder_apartment": "What did you like about this apartment? What could be better?",
+      "posting": "Posting…",
+      "post": "Post review"
+    }
+  },
+  "chat": {
+    "open": "Open conversation",
+    "messages_one": "{{count}} message",
+    "messages_other": "{{count}} messages",
+    "noMessages": "No messages yet",
+    "fromGuests": "Messages from guests",
+    "noOneYet": "No one has written yet. Guests can message you from this page.",
+    "placeholder": "Write a message…",
+    "message": "Message",
+    "sendHint": "Send (Enter)",
+    "send": "Send message",
+    "quick": {
+      "dates": "Hi! Is the apartment available for my dates?",
+      "evening": "Hello! Is check-in possible in the evening?",
+      "pets": "Hi! Are pets allowed?"
+    },
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "status": {
+      "connecting": "Connecting…",
+      "connected": "Connected",
+      "reconnecting": "Reconnecting…",
+      "error": "Not connected"
+    },
+    "host": "Host",
+    "openApartment": "Open apartment page",
+    "notExists": "This conversation does not exist yet.",
+    "loadFailed": "Failed to load the conversation.",
+    "conversation": "Conversation",
+    "details": "Apartment details",
+    "quickStart": "Ask the host about dates, check-in or anything else. Pick a quick start:",
+    "connectionLost": "Connection lost. Messages can’t be sent right now. Try reloading the page.",
+    "apartment": "Apartment"
+  }
+}

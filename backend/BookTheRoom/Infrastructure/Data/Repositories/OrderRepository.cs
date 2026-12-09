@@ -95,13 +95,14 @@ namespace Infrastructure.Data.Repositories
 
         // What a guest may type to find orders by status: the names shown in the profile
         // (frontend/src/constants/orderStatuses.js) and the names of the enum.
+        // The status names shown on the site, in English and Ukrainian, lower case.
         private static readonly Dictionary<OrderStatus, string[]> StatusNames = new()
         {
-            [OrderStatus.Active] = ["active"],
-            [OrderStatus.Awaiting] = ["upcoming", "awaiting"],
-            [OrderStatus.Completed] = ["completed"],
-            [OrderStatus.Closed] = ["cancelled", "closed"],
-            [OrderStatus.PendingPayment] = ["confirming payment", "pendingpayment"],
+            [OrderStatus.Active] = ["active", "триває"],
+            [OrderStatus.Awaiting] = ["upcoming", "awaiting", "майбутнє"],
+            [OrderStatus.Completed] = ["completed", "завершено"],
+            [OrderStatus.Closed] = ["cancelled", "closed", "скасовано"],
+            [OrderStatus.PendingPayment] = ["confirming payment", "pendingpayment", "підтвердження оплати"],
         };
 
         public async Task<Dictionary<Order, (Hotel, Room)>> GetAllUserOrders(string userId, GetOrdersRequest request, CancellationToken token = default)

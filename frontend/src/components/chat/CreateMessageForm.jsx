@@ -1,12 +1,14 @@
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import { Flex, IconButton, Textarea, Tooltip } from "@chakra-ui/react";
 import { FaPaperPlane } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
 
 /**
  * Message input: Enter sends, Shift+Enter adds a new line.
  * The parent can prefill it through the ref (quick replies).
  */
 const CreateMessageForm = forwardRef(function CreateMessageForm({ onSend, isSending, isDisabled, placeholder }, ref) {
+  const { t } = useTranslation();
   const [text, setText] = useState("");
   const inputRef = useRef(null);
 
@@ -40,7 +42,7 @@ const CreateMessageForm = forwardRef(function CreateMessageForm({ onSend, isSend
     <Flex gap={2} align="flex-end">
       <Textarea
         ref={inputRef}
-        placeholder={placeholder || "Write a message…"}
+        placeholder={placeholder || t("chat.placeholder")}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={handleKeyDown}
@@ -52,16 +54,16 @@ const CreateMessageForm = forwardRef(function CreateMessageForm({ onSend, isSend
         bg="gray.50"
         borderRadius="xl"
         isDisabled={isDisabled}
-        aria-label="Message"
+        aria-label={t("chat.message")}
         // Grow with the content up to maxH.
         onInput={(e) => {
           e.target.style.height = "auto";
           e.target.style.height = `${e.target.scrollHeight}px`;
         }}
       />
-      <Tooltip label="Send (Enter)" hasArrow>
+      <Tooltip label={t("chat.sendHint")} hasArrow>
         <IconButton
-          aria-label="Send message"
+          aria-label={t("chat.send")}
           icon={<FaPaperPlane />}
           onClick={handleSend}
           isLoading={isSending}

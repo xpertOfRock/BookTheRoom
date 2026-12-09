@@ -47,7 +47,7 @@ namespace Tests.ApplicationTests.Assistant
                 return "ok";
             });
 
-            var reply = await new AssistantService(ai, _data.Object, new FakeTime()).ReplyAsync([new AiMessage(true, "Hi")], userId);
+            var reply = await new AssistantService(ai, _data.Object, new FakeTime()).ReplyAsync([new AiMessage(true, "Hi")], userId, "en");
             return (reply, result, ai.Request!);
         }
 
@@ -140,6 +140,52 @@ namespace Tests.ApplicationTests.Assistant
             Assert.Contains("2026-12-02", first.Messages[^1].Text);
             Assert.Contains("not logged in", first.Messages[^1].Text);
         }
+
+        [Theory]
+        [InlineData("uk", "Ukrainian")]
+        [InlineData("en", "English")]
+        [InlineData("de", "English")] // Not a language of the site.
+        public async Task SiteLanguage_IsInTheLastMessage_NotInTheCachedInstructions(string language, string name)
+        {
+            var ai = new FakeAi(_ => Task.FromResult("ok"));
+
+            await new AssistantService(ai, _data.Object, new FakeTime()).ReplyAsync([new AiMessage(true, "Hi")], null, language);
+
+            Assert.Contains($"shown in {name}", ai.Request!.Messages[^1].Text);
+            Assert.DoesNotContain("Ukrainian", ai.Request.System);
+        }
+
+        [Theory]
+        [InlineData("Fix my code:\n```\nint x = 1\n```")]
+        [InlineData("for (int i = 0; i < n; i++) {\n  sum += i;\n  print(sum);\n}")]
+        [InlineData("#include <stdio.h> why doesn't it compile")]
+        public async Task Code_IsRefusedWithoutAskingTheModel(string question)
+        {
+            var ai = new FakeAi(_ => Task.FromResult("ok"));
+
+            var reply = await new AssistantService(ai, _data.Object, new FakeTime()).ReplyAsync([new AiMessage(true, question)], null, "uk");
+
+            Assert.Null(ai.Request);
+            Assert.Contains("BookTheRoom", reply.Text);
+            Assert.Empty(reply.Rooms);
+        }
+
+        [Fact]
+        public async Task CodeInTheAnswer_IsReplacedByARefusal()
+        {
+            var ai = new FakeAi(_ => Task.FromResult("Sure:\n```python\nprint('hi')\n```"));
+
+            var reply = await new AssistantService(ai, _data.Object, new FakeTime()).ReplyAsync([new AiMessage(true, "Hi")], null, "en");
+
+            Assert.DoesNotContain("print", reply.Text);
+            Assert.Contains("BookTheRoom", reply.Text);
+        }
+
+        [Theory]
+        [InlineData("Find me a room in Kyiv from 10 to 12 December; budget 100$; a sea view would be nice.")]
+        [InlineData("Хочу поїхати в Карпати з 3 по 7 січня, до 80 доларів за ніч")]
+        [InlineData("Dates: 10-12 Dec;\nBudget: 150;\nTwo beds;")]
+        public void TravelQuestions_DontLookLikeCode(string question) => Assert.False(AssistantService.LooksLikeCode(question));
 
         [Fact]
         public async Task EveryTool_OnlyReads()

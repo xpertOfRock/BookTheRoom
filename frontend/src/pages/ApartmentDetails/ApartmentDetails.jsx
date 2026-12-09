@@ -40,6 +40,7 @@ import CommentsSection from "../../components/shared/CommentsSection";
 import ChatList from "../../components/chat/ChatList";
 import ConfirmDialog from "../../components/admin/ConfirmDialog";
 import { scoreLabel } from "../../components/comment/scoreLabels";
+import { useTranslation } from "react-i18next";
 
 const handleUrl = (kind, handle) => {
   const name = handle.replace(/^@/, "");
@@ -48,6 +49,7 @@ const handleUrl = (kind, handle) => {
 };
 
 function ApartmentDetails() {
+  const { t } = useTranslation();
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -86,7 +88,7 @@ function ApartmentDetails() {
       if (result?.status === 200 && result.data?.id) {
         navigate(`/apartments/${id}/chats/${result.data.id}`);
       } else {
-        toast({ title: "Couldn't start the conversation", description: "Please try again.", status: "error" });
+        toast({ title: t("apartments.chatFailed"), description: t("common.pleaseTryAgain"), status: "error" });
       }
     } finally {
       setOpeningChat(false);
@@ -98,10 +100,10 @@ function ApartmentDetails() {
     const status = await deleteApartment(id);
     setDeleting(false);
     if (status === 200) {
-      toast({ title: "Apartment deleted", status: "success", duration: 3000 });
+      toast({ title: t("apartments.deleted"), status: "success", duration: 3000 });
       navigate("/profile?tab=apartments", { replace: true });
     } else {
-      toast({ title: "Couldn't delete the apartment", description: "Please try again.", status: "error" });
+      toast({ title: t("apartments.deleteFailed"), description: t("common.pleaseTryAgain"), status: "error" });
     }
   };
 
@@ -127,9 +129,9 @@ function ApartmentDetails() {
     return (
       <Box maxW="xl" mx="auto" py={20} px={4}>
         <EmptyState
-          title="Apartment not found"
-          description="It may have been removed by the host."
-          actionLabel="Browse apartments"
+          title={t("apartments.notFound")}
+          description={t("apartments.notFoundText")}
+          actionLabel={t("home.browseApartments")}
           actionTo="/apartments"
         />
       </Box>
@@ -148,7 +150,7 @@ function ApartmentDetails() {
   return (
     <Box maxW="7xl" mx="auto" px={{ base: 4, md: 8 }} py={8}>
       <Button as={RouterLink} to="/apartments" variant="ghost" size="sm" leftIcon={<FaArrowLeft />} mb={3} ml={-3}>
-        All apartments
+        {t("apartments.all")}
       </Button>
 
       <Flex mb={8} direction={{ base: "column", md: "row" }} justify="space-between" align={{ md: "flex-end" }} gap={4}>
@@ -166,7 +168,7 @@ function ApartmentDetails() {
             ${apartment.price}
           </Text>{" "}
           <Text as="span" color="gray.500">
-            / night
+            {t("listing.perNight")}
           </Text>
         </Text>
       </Flex>
@@ -177,7 +179,7 @@ function ApartmentDetails() {
 
           <Box bg="white" borderRadius="card" boxShadow="card" p={{ base: 5, md: 8 }}>
             <Heading size="md" mb={3}>
-              About this place
+              {t("apartments.about")}
             </Heading>
             <Text color="gray.600" whiteSpace="pre-line">
               {apartment.description}
@@ -200,14 +202,14 @@ function ApartmentDetails() {
               <Avatar name={apartment.owner} />
               <Box>
                 <Text fontSize="xs" color="gray.500" textTransform="uppercase" letterSpacing="wider">
-                  Hosted by
+                  {t("apartments.hostedBy")}
                 </Text>
                 <Text fontWeight="bold" fontSize="lg">
                   {apartment.owner}
                   {isOwner && (
                     <Text as="span" fontSize="sm" fontWeight="normal" color="gray.500">
                       {" "}
-                      (you)
+                      {t("apartments.you")}
                     </Text>
                   )}
                 </Text>
@@ -216,7 +218,7 @@ function ApartmentDetails() {
 
             {apartment.userScore > 0 && (
               <Text mt={4} fontSize="sm" color="gray.600">
-                Guest score <b>{apartment.userScore.toFixed(1)}</b> / 10 · {scoreLabel(Math.round(apartment.userScore))}
+                {t("apartments.guestScore")} <b>{apartment.userScore.toFixed(1)}</b> / 10 · {scoreLabel(Math.round(apartment.userScore))}
               </Text>
             )}
 
@@ -237,24 +239,24 @@ function ApartmentDetails() {
               {isOwner ? (
                 <HStack spacing={3}>
                   <Button as={RouterLink} to={`/apartments/${id}/update`} leftIcon={<FaPen />} flex="1">
-                    Edit
+                    {t("common.edit")}
                   </Button>
                   <Button leftIcon={<FaTrash />} variant="outline" colorScheme="red" onClick={() => setDeleteOpen(true)}>
-                    Delete
+                    {t("common.delete")}
                   </Button>
                 </HStack>
               ) : authorized ? (
                 <Button w="full" size="lg" colorScheme="accent" leftIcon={<FaCommentDots />} onClick={messageHost} isLoading={openingChat}>
-                  Message the host
+                  {t("apartments.messageHost")}
                 </Button>
               ) : (
                 <Button as={RouterLink} to="/login" state={{ from: location.pathname }} w="full" size="lg" variant="outline">
-                  Log in to message the host
+                  {t("apartments.loginToMessage")}
                 </Button>
               )}
               {!isOwner && (
                 <Text fontSize="xs" color="gray.400" textAlign="center" mt={2}>
-                  Ask about dates, check-in and anything else before you book.
+                  {t("apartments.askHint")}
                 </Text>
               )}
             </Box>
@@ -276,10 +278,10 @@ function ApartmentDetails() {
         onClose={() => setDeleteOpen(false)}
         onConfirm={confirmDelete}
         isLoading={deleting}
-        title={`Delete “${apartment.title}”?`}
-        confirmLabel="Delete apartment"
+        title={t("apartments.deleteTitle", { title: apartment.title })}
+        confirmLabel={t("apartments.deleteConfirm")}
       >
-        The listing and its photos will be deleted permanently. This can’t be undone.
+        {t("apartments.deleteText")}
       </ConfirmDialog>
     </Box>
   );

@@ -29,8 +29,10 @@ import { StarRating } from "../../components/ui/PropertyCard";
 import HotelMap from "../../components/map/HotelMap";
 import { hasPoint } from "../../components/map/leafletMap";
 import { FaMapMarkerAlt } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
 
 function HotelDetails() {
+  const { t } = useTranslation();
   const { id } = useParams();
   const navigate = useNavigate();
   const [hotel, setHotel] = useState(null);
@@ -112,9 +114,9 @@ function HotelDetails() {
     return (
       <Box maxW="xl" mx="auto" py={20} px={4}>
         <EmptyState
-          title="Hotel not found"
-          description="It may have been removed. Try another hotel."
-          actionLabel="Back to hotels"
+          title={t("hotels.notFound")}
+          description={t("hotels.notFoundText")}
+          actionLabel={t("hotels.backToHotels")}
           onAction={() => navigate("/hotels")}
         />
       </Box>
@@ -135,7 +137,7 @@ function HotelDetails() {
         mb={3}
         ml={-3}
       >
-        All hotels
+        {t("hotels.all")}
       </Button>
       <Flex mb={8} direction={{ base: "column", md: "row" }} justify="space-between" align={{ md: "flex-end" }} gap={4}>
         <Box>
@@ -151,7 +153,7 @@ function HotelDetails() {
                 textAlign="left"
                 leftIcon={<FaMapMarkerAlt />}
                 onClick={() => document.getElementById("location")?.scrollIntoView({ behavior: "smooth" })}
-                title="Show on the map"
+                title={t("hotels.showOnMap")}
               >
                 {address}
               </Button>
@@ -166,7 +168,7 @@ function HotelDetails() {
           onClick={() => document.getElementById("rooms")?.scrollIntoView({ behavior: "smooth" })}
           flexShrink={0}
         >
-          See available rooms
+          {t("hotels.seeAvailable")}
         </Button>
       </Flex>
 
@@ -187,14 +189,14 @@ function HotelDetails() {
                 {userScore > 0 ? userScore.toFixed(1) : "—"}
               </Flex>
               <Box>
-                <Text fontWeight="semibold">{userScore > 0 ? "Guest score out of 10" : "No guest reviews yet"}</Text>
+                <Text fontWeight="semibold">{userScore > 0 ? t("hotels.guestScore") : t("hotels.noReviews")}</Text>
                 <Text fontSize="sm" color="gray.500">
-                  {hotel.comments?.length ?? 0} review{hotel.comments?.length === 1 ? "" : "s"}
+                  {t("hotels.reviews", { count: hotel.comments?.length ?? 0 })}
                 </Text>
               </Box>
             </HStack>
             <Box>
-              <Heading size="sm" mb={2}>About this hotel</Heading>
+              <Heading size="sm" mb={2}>{t("hotels.about")}</Heading>
               <Text color="gray.600" whiteSpace="pre-line">{description}</Text>
             </Box>
             <HotelFacilities services={hotel.services} />
@@ -219,7 +221,7 @@ function HotelDetails() {
         <VStack align="stretch" spacing={6} minW={0}>
           {hasMap && (
             <Box id="location" scrollMarginTop="80px">
-              <Heading size="md" mb={3}>Location</Heading>
+              <Heading size="md" mb={3}>{t("hotels.location")}</Heading>
               <HotelMap latitude={hotel.latitude} longitude={hotel.longitude} name={name} address={address} />
             </Box>
           )}

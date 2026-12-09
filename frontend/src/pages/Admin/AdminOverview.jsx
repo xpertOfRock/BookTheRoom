@@ -15,6 +15,7 @@ import {
   Text,
 } from "@chakra-ui/react";
 import { FaBed, FaDollarSign, FaExclamationTriangle, FaHotel, FaPlus } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
 import useAdminData from "./useAdminData";
 
 function Stat({ icon, label, value, hint }) {
@@ -41,6 +42,7 @@ function Stat({ icon, label, value, hint }) {
 }
 
 function AdminOverview() {
+  const { t } = useTranslation();
   const { hotels, rooms, loading, error } = useAdminData();
 
   const stats = useMemo(() => {
@@ -55,11 +57,11 @@ function AdminOverview() {
     <Stack spacing={8}>
       <Flex justify="space-between" align={{ base: "flex-start", sm: "center" }} direction={{ base: "column", sm: "row" }} gap={3}>
         <Box>
-          <Heading size="lg">Overview</Heading>
-          <Text color="gray.500">Hotels and rooms available for booking.</Text>
+          <Heading size="lg">{t("admin.nav.overview")}</Heading>
+          <Text color="gray.500">{t("admin.overview.subtitle")}</Text>
         </Box>
         <Button as={RouterLink} to="/admin/hotels?new=1" leftIcon={<FaPlus />} colorScheme="accent">
-          Add hotel
+          {t("admin.hotels.add")}
         </Button>
       </Flex>
 
@@ -75,9 +77,9 @@ function AdminOverview() {
           [0, 1, 2].map((i) => <Skeleton key={i} h="130px" borderRadius="card" />)
         ) : (
           <>
-            <Stat icon={FaHotel} label="Hotels" value={hotels.length} />
-            <Stat icon={FaBed} label="Rooms" value={rooms.length} hint={hotels.length ? `${(rooms.length / hotels.length).toFixed(1)} per hotel on average` : undefined} />
-            <Stat icon={FaDollarSign} label="Average price" value={`$${stats.avgPrice.toFixed(0)}`} hint="per night, across all rooms" />
+            <Stat icon={FaHotel} label={t("nav.hotels")} value={hotels.length} />
+            <Stat icon={FaBed} label={t("admin.overview.rooms")} value={rooms.length} hint={hotels.length ? t("admin.overview.perHotel", { value: (rooms.length / hotels.length).toFixed(1) }) : undefined} />
+            <Stat icon={FaDollarSign} label={t("admin.overview.avgPrice")} value={`$${stats.avgPrice.toFixed(0)}`} hint={t("admin.overview.avgPriceHint")} />
           </>
         )}
       </SimpleGrid>
@@ -86,26 +88,26 @@ function AdminOverview() {
         <Box bg="white" borderRadius="card" boxShadow="card" p={6}>
           <HStack mb={4} spacing={2}>
             <Icon as={FaExclamationTriangle} color="orange.400" />
-            <Heading size="sm">Needs attention</Heading>
+            <Heading size="sm">{t("admin.overview.attention")}</Heading>
           </HStack>
           <Stack spacing={3}>
             {stats.withoutRooms.map((h) => (
               <Flex key={`rooms-${h.id}`} justify="space-between" align="center" gap={3}>
                 <Text>
-                  <b>{h.name}</b> has no rooms, so guests can’t book it.
+                  <b>{h.name}</b> {t("admin.overview.noRooms")}
                 </Text>
                 <Button as={RouterLink} to={`/admin/hotels/${h.id}/rooms?new=1`} size="sm" variant="outline" flexShrink={0}>
-                  Add a room
+                  {t("admin.overview.addRoom")}
                 </Button>
               </Flex>
             ))}
             {stats.withoutPhotos.map((h) => (
               <Flex key={`photos-${h.id}`} justify="space-between" align="center" gap={3}>
                 <Text>
-                  <b>{h.name}</b> has no photos.
+                  <b>{h.name}</b> {t("admin.overview.noPhotos")}
                 </Text>
                 <Button as={RouterLink} to={`/admin/hotels?edit=${h.id}`} size="sm" variant="outline" flexShrink={0}>
-                  Add photos
+                  {t("admin.overview.addPhotos")}
                 </Button>
               </Flex>
             ))}

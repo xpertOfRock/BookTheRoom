@@ -1,5 +1,6 @@
 import { Avatar, Badge, Box, Button, Flex, Heading, HStack, Icon, SimpleGrid, Text } from "@chakra-ui/react";
 import { FaBirthdayCake, FaEnvelope, FaPen, FaPhone, FaUser } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
 
 function InfoItem({ icon, label, value }) {
   return (
@@ -21,6 +22,7 @@ function InfoItem({ icon, label, value }) {
 
 // Profile header: banner, avatar, name, role and contact details.
 const ProfileCard = ({ user, onEdit, formatDate }) => {
+  const { t } = useTranslation();
   const fullName = `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.userName;
 
   return (
@@ -47,24 +49,24 @@ const ProfileCard = ({ user, onEdit, formatDate }) => {
               <Heading size="lg">{fullName}</Heading>
               <HStack spacing={2} mt={1}>
                 <Badge colorScheme="brand" borderRadius="full" px={2} textTransform="capitalize">
-                  {user.role}
+                  {t(`profile.role.${user.role}`, { defaultValue: user.role })}
                 </Badge>
                 <Text fontSize="sm" color="gray.500">
-                  Member since {formatDate(user.registeredAt)}
+                  {t("profile.memberSince", { date: formatDate(user.registeredAt) })}
                 </Text>
               </HStack>
             </Box>
           </Flex>
           <Button leftIcon={<FaPen />} variant="outline" onClick={onEdit} mb={2}>
-            Edit profile
+            {t("profile.edit")}
           </Button>
         </Flex>
 
         <SimpleGrid columns={{ base: 1, sm: 2, lg: 4 }} spacing={5} mt={8}>
-          <InfoItem icon={FaEnvelope} label="Email" value={user.email} />
-          <InfoItem icon={FaPhone} label="Phone" value={user.phoneNumber} />
-          <InfoItem icon={FaUser} label="Username" value={user.userName} />
-          <InfoItem icon={FaBirthdayCake} label="Birth date" value={formatDate(user.birthDate)} />
+          <InfoItem icon={FaEnvelope} label={t("auth.email")} value={user.email} />
+          <InfoItem icon={FaPhone} label={t("auth.phone")} value={user.phoneNumber} />
+          <InfoItem icon={FaUser} label={t("auth.username")} value={user.userName} />
+          <InfoItem icon={FaBirthdayCake} label={t("auth.birthdate")} value={formatDate(user.birthDate)} />
         </SimpleGrid>
       </Box>
     </Box>

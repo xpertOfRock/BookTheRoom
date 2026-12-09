@@ -1,5 +1,6 @@
 import { Stack, Text } from "@chakra-ui/react";
 import { FaHourglassHalf } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
 import CheckoutResult from "./CheckoutResult";
 import { isAuthorized } from "../../services/auth";
 
@@ -7,26 +8,25 @@ import { isAuthorized } from "../../services/auth";
 // The card may already be charged, so we must NOT tell the user that the payment failed:
 // the backend reconciles the order with Braintree and either confirms or releases it.
 function Pending() {
+  const { t } = useTranslation();
   return (
     <CheckoutResult
       icon={FaHourglassHalf}
       color="orange"
-      title="We’re confirming your payment"
+      title={t("checkout.pending.title")}
       actions={[
         isAuthorized()
-          ? { to: "/profile", label: "Check my bookings", primary: true }
-          : { to: "/", label: "Go home", primary: true },
-        { to: "/support", label: "Contact support" },
+          ? { to: "/profile", label: "checkout.pending.check", primary: true }
+          : { to: "/", label: "checkout.goHome", primary: true },
+        { to: "/support", label: "checkout.contactSupport" },
       ]}
     >
       <Stack spacing={3}>
         <Text>
-          We didn’t get a final answer from the payment provider. Please{" "}
-          <b>don’t pay again</b> for the same room.
+          {t("checkout.pending.noAnswer")} <b>{t("checkout.pending.dontPay")}</b>
         </Text>
         <Text>
-          If the payment went through, the booking will be confirmed automatically in about 15–20
-          minutes. Otherwise the room will be released and your card won’t be charged.
+          {t("checkout.pending.text")}
         </Text>
       </Stack>
     </CheckoutResult>

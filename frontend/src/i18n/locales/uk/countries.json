@@ -1,0 +1,8 @@
+{
+  "countries": {
+    "Austria": "Австрія", "Brazil": "Бразилія", "Canada": "Канада", "Denmark": "Данія", "Egypt": "Єгипет",
+    "France": "Франція", "Germany": "Німеччина", "India": "Індія", "Italy": "Італія", "Japan": "Японія",
+    "Netherlands": "Нідерланди", "Norway": "Норвегія", "Poland": "Польща", "Singapore": "Сінгапур", "Spain": "Іспанія",
+    "Sweden": "Швеція", "Turkey": "Туреччина", "Ukraine": "Україна", "United Kingdom": "Велика Британія", "United States": "США"
+  }
+}

@@ -1,7 +1,9 @@
 import { Button, Flex, Heading, HStack, Text } from "@chakra-ui/react";
 import { Link as RouterLink } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 
 function NotFound() {
+  const { t } = useTranslation();
   return (
     <Flex direction="column" align="center" justify="center" textAlign="center" py={24} px={6}>
       <Text
@@ -14,17 +16,17 @@ function NotFound() {
         404
       </Text>
       <Heading size="lg" mt={4}>
-        This page doesn’t exist
+        {t("notFound.title")}
       </Heading>
       <Text color="gray.500" mt={2} maxW="md">
-        The link may be broken or the page was moved. Let’s get you back on track.
+        {t("notFound.text")}
       </Text>
       <HStack spacing={3} mt={8}>
         <Button as={RouterLink} to="/">
-          Go home
+          {t("checkout.goHome")}
         </Button>
         <Button as={RouterLink} to="/hotels" variant="outline">
-          Browse hotels
+          {t("home.browseHotels")}
         </Button>
       </HStack>
     </Flex>

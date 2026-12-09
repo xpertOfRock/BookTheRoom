@@ -3,40 +3,23 @@ import { Box, Button, Container, Flex, Heading, Icon, SimpleGrid, Stack, Text } 
 import { useEffect, useState } from "react";
 import { FaCreditCard, FaEnvelope, FaKey, FaQuestionCircle, FaRobot, FaSuitcase, FaUndo } from "react-icons/fa";
 import { isAssistantAvailable, openAssistant } from "../services/assistant";
+import { useTranslation } from "react-i18next";
 
 const SUPPORT_EMAIL = "booktheroomhelp@gmail.com";
 
 // There is no support-ticket API, so topics open the user's mail app with a ready subject line.
 const mailto = (subject) => `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}`;
 
+// The texts are in the "support.topics.<key>" section of the translations; "subject" is the e-mail subject.
 const TOPICS = [
-  {
-    icon: FaUndo,
-    title: "Cancel a booking / refund",
-    text: "Refunds are available if you cancel at least 3 days before check-in. Include your order number.",
-    action: { label: "Request a refund", href: mailto("Refund request — order No. ") },
-  },
-  {
-    icon: FaCreditCard,
-    title: "Payment problem",
-    text: "Charged but no booking, or the payment is still being confirmed after 20 minutes? Write to us with the date and amount.",
-    action: { label: "Report a payment issue", href: mailto("Payment issue") },
-  },
-  {
-    icon: FaKey,
-    title: "Can’t log in",
-    text: "Reset your password yourself with a one-time code sent to your e-mail.",
-    action: { label: "Reset password", to: "/forgot-password" },
-  },
-  {
-    icon: FaSuitcase,
-    title: "My bookings",
-    text: "Dates, status and price of every booking are in your profile.",
-    action: { label: "Open my bookings", to: "/profile?tab=bookings" },
-  },
+  { key: "refund", icon: FaUndo, mail: true },
+  { key: "payment", icon: FaCreditCard, mail: true },
+  { key: "login", icon: FaKey, to: "/forgot-password" },
+  { key: "bookings", icon: FaSuitcase, to: "/profile?tab=bookings" },
 ];
 
 function Support() {
+  const { t } = useTranslation();
   const [hasAssistant, setHasAssistant] = useState(false);
 
   useEffect(() => {
@@ -47,34 +30,34 @@ function Support() {
     <Container maxW="5xl" py={{ base: 8, md: 14 }}>
       <Stack spacing={2} textAlign="center" mb={10}>
         <Text color="accent.500" fontWeight="bold" textTransform="uppercase" fontSize="sm" letterSpacing="wider">
-          Support
+          {t("nav.support")}
         </Text>
-        <Heading size="xl">How can we help?</Heading>
-        <Text color="gray.500">Pick a topic, or write to us directly.</Text>
+        <Heading size="xl">{t("support.title")}</Heading>
+        <Text color="gray.500">{t("support.subtitle")}</Text>
         {hasAssistant && (
           <Button alignSelf="center" mt={2} leftIcon={<FaRobot />} colorScheme="accent" onClick={() => openAssistant()}>
-            Ask the assistant
+            {t("assistant.open")}
           </Button>
         )}
       </Stack>
 
       <SimpleGrid columns={{ base: 1, md: 2 }} spacing={5}>
-        {TOPICS.map((t) => (
-          <Flex key={t.title} direction="column" bg="white" borderRadius="card" boxShadow="card" p={6} gap={3}>
+        {TOPICS.map((topic) => (
+          <Flex key={topic.key} direction="column" bg="white" borderRadius="card" boxShadow="card" p={6} gap={3}>
             <Flex boxSize={11} borderRadius="lg" bg="brand.50" color="brand.600" align="center" justify="center">
-              <Icon as={t.icon} boxSize={5} />
+              <Icon as={topic.icon} boxSize={5} />
             </Flex>
-            <Heading size="sm">{t.title}</Heading>
+            <Heading size="sm">{t(`support.topics.${topic.key}.title`)}</Heading>
             <Text color="gray.600" fontSize="sm" flex="1">
-              {t.text}
+              {t(`support.topics.${topic.key}.text`)}
             </Text>
-            {t.action.to ? (
-              <Button as={RouterLink} to={t.action.to} variant="outline" alignSelf="flex-start" size="sm">
-                {t.action.label}
+            {topic.to ? (
+              <Button as={RouterLink} to={topic.to} variant="outline" alignSelf="flex-start" size="sm">
+                {t(`support.topics.${topic.key}.action`)}
               </Button>
             ) : (
-              <Button as="a" href={t.action.href} variant="outline" alignSelf="flex-start" size="sm">
-                {t.action.label}
+              <Button as="a" href={mailto(t(`support.topics.${topic.key}.subject`))} variant="outline" alignSelf="flex-start" size="sm">
+                {t(`support.topics.${topic.key}.action`)}
               </Button>
             )}
           </Flex>
@@ -93,17 +76,17 @@ function Support() {
         gap={5}
       >
         <Box>
-          <Heading size="md">Write to us</Heading>
+          <Heading size="md">{t("support.writeToUs")}</Heading>
           <Text color="whiteAlpha.800" mt={1}>
             {SUPPORT_EMAIL}
           </Text>
         </Box>
         <Stack direction={{ base: "column", sm: "row" }} spacing={3}>
-          <Button as="a" href={mailto("Question")} leftIcon={<FaEnvelope />} bg="white" color="brand.700" _hover={{ bg: "whiteAlpha.900" }}>
-            E-mail support
+          <Button as="a" href={mailto(t("support.questionSubject"))} leftIcon={<FaEnvelope />} bg="white" color="brand.700" _hover={{ bg: "whiteAlpha.900" }}>
+            {t("support.email")}
           </Button>
           <Button as={RouterLink} to="/faq" leftIcon={<FaQuestionCircle />} variant="outline" color="white" _hover={{ bg: "whiteAlpha.200" }}>
-            Read the FAQ
+            {t("support.readFaq")}
           </Button>
         </Stack>
       </Flex>

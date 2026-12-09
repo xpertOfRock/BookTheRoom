@@ -1,5 +1,6 @@
 import axios from "axios"
 import { getCurrentToken } from "./auth";
+import i18n from "../i18n";
 const API_URL = "https://localhost:6061/api/apartment";
 
 export const fetchApartments = async (filter) => {
@@ -119,13 +120,13 @@ export const deleteApartment = async(id) => {
 // the server's reason (validation errors used to be swallowed by postApartment/putApartment).
 const apartmentError = (error) => {
   const data = error.response?.data;
-  if (!error.response) return "The server is not responding. Check your connection.";
-  if (error.response.status === 401) return "Your session has expired. Please log in again.";
+  if (!error.response) return i18n.t("errors.noServer");
+  if (error.response.status === 401) return i18n.t("errors.sessionExpired");
   if (typeof data === "string" && data) return data;
   if (data?.errors && typeof data.errors === "object" && !Array.isArray(data.errors)) {
     return Object.values(data.errors).flat().join(" ");
   }
-  return data?.message || data?.ValidationErrors || data?.detail || "Something went wrong.";
+  return data?.message || data?.ValidationErrors || data?.detail || i18n.t("errors.generic");
 };
 
 export const saveApartment = async (id, formData) => {

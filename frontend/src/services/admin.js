@@ -1,5 +1,6 @@
 import axios from "axios";
 import { getCurrentToken } from "./auth";
+import i18n from "../i18n";
 
 // Admin API calls. Each returns { ok, data } or { ok: false, message } instead of swallowing
 // errors, so the admin pages can show WHY an operation failed.
@@ -11,14 +12,14 @@ const authHeaders = (extra = {}) => ({ Authorization: `Bearer ${getCurrentToken(
 // validation { ValidationErrors | errors }, or a plain string.
 const errorMessage = (error) => {
   const data = error.response?.data;
-  if (!error.response) return "The server is not responding. Check your connection.";
-  if (error.response.status === 401) return "Your session has expired. Please log in again.";
-  if (error.response.status === 403) return "You don't have permission to do this.";
+  if (!error.response) return i18n.t("errors.noServer");
+  if (error.response.status === 401) return i18n.t("errors.sessionExpired");
+  if (error.response.status === 403) return i18n.t("errors.forbidden");
   if (typeof data === "string" && data) return data;
   if (data?.errors && typeof data.errors === "object" && !Array.isArray(data.errors)) {
     return Object.values(data.errors).flat().join(" ");
   }
-  return data?.message || data?.ValidationErrors || data?.detail || data?.title || "Something went wrong.";
+  return data?.message || data?.ValidationErrors || data?.detail || data?.title || i18n.t("errors.generic");
 };
 
 const call = async (request) => {

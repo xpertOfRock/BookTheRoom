@@ -14,13 +14,15 @@ import {
 } from "@chakra-ui/react";
 import { Link as RouterLink } from "react-router-dom";
 import { FaStar, FaMapMarkerAlt, FaImage, FaArrowRight } from "react-icons/fa";
+import { useTranslation } from "react-i18next";
 
 // The backend sends "No Image" when an entity has no photos.
 const hasImage = (src) => Boolean(src) && src !== "No Image";
 
 export function StarRating({ value = 0, max = 5, size = 3 }) {
+  const { t } = useTranslation();
   return (
-    <HStack spacing={0.5} aria-label={`${value} of ${max} stars`}>
+    <HStack spacing={0.5} aria-label={t("listing.starsOf", { value, max })}>
       {Array.from({ length: max }, (_, i) => (
         <Icon key={i} as={FaStar} boxSize={size} color={i < value ? "accent.400" : "gray.300"} />
       ))}
@@ -41,12 +43,13 @@ function PropertyCard({
   userScore,
   stars,
   price,
-  priceSuffix = "/ night",
+  priceSuffix,
   meta,
   tag,
   // Optional row of small icons, e.g. the facilities of a hotel.
   features,
 }) {
+  const { t } = useTranslation();
   const showScore = userScore !== undefined && userScore !== null && userScore > 0;
   // A broken image URL shows the placeholder instead of an empty box.
   const [imageFailed, setImageFailed] = useState(false);
@@ -84,7 +87,7 @@ function PropertyCard({
         ) : (
           <Flex h="full" align="center" justify="center" direction="column" color="brand.300" gap={2}>
             <Icon as={FaImage} boxSize={10} />
-            <Text fontSize="sm">No photos yet</Text>
+            <Text fontSize="sm">{t("listing.noPhotos")}</Text>
           </Flex>
         )}
 
@@ -154,7 +157,7 @@ function PropertyCard({
                 ${price}
               </Text>{" "}
               <Text as="span" color="gray.500" fontSize="sm">
-                {priceSuffix}
+                {priceSuffix ?? t("listing.perNight")}
               </Text>
             </Text>
           ) : (
@@ -163,7 +166,7 @@ function PropertyCard({
             </Text>
           )}
           <HStack spacing={1} color="brand.600" fontSize="sm" fontWeight="semibold">
-            <Text>View</Text>
+            <Text>{t("listing.view")}</Text>
             <Icon as={FaArrowRight} transition="transform 0.2s" _groupHover={{ transform: "translateX(3px)" }} />
           </HStack>
         </Flex>
