@@ -139,11 +139,14 @@ namespace Application.Assistant
 
         public bool IsAvailable => ai.IsConfigured;
 
+        /// <summary>The answer given without the chat model when a question is out of scope.</summary>
+        public static string Refusal(string language) => OutOfScope.GetValueOrDefault(language, OutOfScope["en"]);
+
         public async Task<AssistantReply> ReplyAsync(AssistantQuestion question, CancellationToken token = default)
         {
             var (history, userId, isOperator) = (question.History, question.UserId, question.IsOperator);
             var language = LanguageNames.ContainsKey(question.Language) ? question.Language : "en";
-            var refusal = new AssistantReply(OutOfScope[language], []);
+            var refusal = new AssistantReply(Refusal(language), []);
 
             // Code is never a question about a trip: refused without paying for any model.
             if (!isOperator && (LooksLikeCode(history[^1].Text) || !await IsInScopeAsync(history, token))) return refusal;

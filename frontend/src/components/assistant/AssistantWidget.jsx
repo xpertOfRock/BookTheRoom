@@ -385,7 +385,7 @@ function AssistantWidget() {
   // The chosen dates answer the assistant's question, as if the guest had typed them.
   const confirmDates = () => {
     if (!chosenDates || busy) return;
-    send([...messages, { role: "user", text: `${shortDate(chosenDates.checkIn)} – ${shortDate(chosenDates.checkOut)}`, dates: chosenDates }]);
+    send([...messages, { role: "user", text: `${shortDate(chosenDates.checkIn)} – ${shortDate(chosenDates.checkOut)}`, dates: chosenDates, fromDateFields: true }]);
   };
 
   useEffect(() => {
@@ -515,7 +515,7 @@ function AssistantWidget() {
               <Box bg="brand.600" color="white" borderRadius="xl" borderTopRightRadius="sm" px={4} py={2.5} fontSize="sm" whiteSpace="pre-wrap" wordBreak="break-word">
                 {message.text}
               </Box>
-              {message.dates && (
+              {message.dates && !message.fromDateFields && (
                 <HStack spacing={1} fontSize="xs" color="gray.500">
                   <Icon as={FaCalendarAlt} boxSize={3} />
                   <Text>

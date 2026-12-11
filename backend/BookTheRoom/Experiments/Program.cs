@@ -27,6 +27,12 @@ if (args is ["ai", var folder, .. var models])
     return;
 }
 
+if (args is ["guard", var guardFolder, .. var site])
+{
+    await GuardEvaluation.RunAsync(Directory.CreateDirectory(guardFolder).FullName, site.FirstOrDefault() ?? "https://localhost:6061/api/assistant");
+    return;
+}
+
 var output = Directory.CreateDirectory(args.FirstOrDefault() ?? "results").FullName;
 
 await using var postgres = new PostgreSqlBuilder().WithImage("postgres:18").WithCommand("-c", "max_connections=400")
