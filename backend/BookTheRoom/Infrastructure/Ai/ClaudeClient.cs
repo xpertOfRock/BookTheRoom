@@ -88,12 +88,19 @@ namespace Infrastructure.Ai
         private async Task CheckBudget(string purpose, CancellationToken token)
         {
             var isOver = await usageStore.GetCostTodayAsync(null, token) >= _settings.DailyBudgetUsd ||
-                         (purpose == AiPurposes.Chat && await usageStore.GetCostTodayAsync(AiPurposes.Chat, token) >= _settings.ChatDailyBudgetUsd);
+                         (AiPurposes.Guest.Contains(purpose) && await GuestCostToday(token) >= _settings.ChatDailyBudgetUsd);
 
             if (!isOver) return;
 
             logger.LogWarning("The daily budget of the language model is spent ({Purpose}).", purpose);
             throw new AiUnavailableException("The assistant has reached its limit for today. Please come back tomorrow.");
+        }
+
+        private async Task<decimal> GuestCostToday(CancellationToken token)
+        {
+            var cost = 0m;
+            foreach (var purpose in AiPurposes.Guest) cost += await usageStore.GetCostTodayAsync(purpose, token);
+            return cost;
         }
 
         private async Task<(Message Message, int DurationMs)> Send(
@@ -133,7 +140,7 @@ namespace Infrastructure.Ai
 
             var parameters = new MessageCreateParams
             {
-                Model = request.Purpose == AiPurposes.Chat && !string.IsNullOrWhiteSpace(_settings.ChatModel) ? _settings.ChatModel : _settings.Model,
+                Model = AiPurposes.Guest.Contains(request.Purpose) && !string.IsNullOrWhiteSpace(_settings.ChatModel) ? _settings.ChatModel : _settings.Model,
                 MaxTokens = MaxTokens,
                 // The tools and the instructions are the same every time: cached, they cost a fraction of the price.
                 System = new List<TextBlockParam> { new() { Text = request.System, CacheControl = new CacheControlEphemeral() } },

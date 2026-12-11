@@ -136,6 +136,8 @@ services:
       - RabbitMq__Password=booktheroom
       # Without a key the site works, only the assistant is switched off.
       - Claude__ApiKey=${Claude__ApiKey:-}
+      # 64+ characters; without it the operator mode of the chat is switched off.
+      - Claude__OperatorKey=${Claude__OperatorKey:-}
     depends_on:
       - booktheroomdb
       - distributedcache

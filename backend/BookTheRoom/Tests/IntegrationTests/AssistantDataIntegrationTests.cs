@@ -106,6 +106,28 @@ namespace Tests.IntegrationTests
         }
 
         [Fact]
+        public async Task BusyRoom_IsReplacedByAFreeOneOfTheSameKind()
+        {
+            await Book(_ice, 1, OrderStatus.Awaiting);
+
+            var (rooms, total) = await Search(place: "Kiruna");
+
+            Assert.Equal(3, total);
+            Assert.Equal(2, rooms.Single(r => r.RoomName == "Snow").RoomNumber);
+        }
+
+        [Fact]
+        public async Task FullHotel_GivesWayToOtherHotelsThatFitTheWishes()
+        {
+            foreach (var room in new[] { 1, 2, 3, 4 }) await Book(_ice, room, OrderStatus.Awaiting);
+
+            Assert.Equal(_palace, Assert.Single((await Search()).Rooms).HotelId);
+            Assert.Equal(_palace, Assert.Single((await Search(stars: 4)).Rooms).HotelId);
+            // Nothing free fits the wishes: an empty result, not a busy room.
+            Assert.Equal(0, (await Search(place: "Kiruna")).Total);
+        }
+
+        [Fact]
         public async Task Hotel_HasScoreAndPriceRange()
         {
             await using var context = fixture.CreateContext();

@@ -83,6 +83,7 @@ namespace Api.Extensions
             // The language model: explains discrepancies to the administrator and talks to guests.
             services.Configure<ClaudeSettings>(configuration.GetSection("Claude"));
             services.AddHttpClient<IAiClient, ClaudeClient>(c => c.Timeout = TimeSpan.FromMinutes(2));
+            services.AddSingleton<Application.Assistant.IAssistantSecurity, AssistantSecurity>();
 
             // Descriptions of hotels, rooms and apartments in the site's language: our own LibreTranslate container.
             services.Configure<TranslationSettings>(configuration.GetSection("Translation"));

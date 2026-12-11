@@ -1,9 +1,44 @@
 {
   "assistant": {
     "examples": {
-      "sea": "A room by the sea for next weekend",
-      "sweden": "Something unusual in Sweden in January, up to $400",
-      "refund": "How do I get a refund?"
+      "warm": "Somewhere warm and quiet",
+      "city": "A city break with great food",
+      "mountains": "Mountains and fresh air",
+      "romantic": "A romantic getaway for two",
+      "unusual": "Something unusual I’ll remember",
+      "family": "A trip with kids",
+      "sea": "A seaside escape",
+      "winter": "A cozy winter retreat",
+      "budget": "Good value, close to the sights",
+      "spa": "A spa weekend to recharge",
+      "pets": "Where can I stay with my dog?",
+      "refund": "How do refunds work?"
+    },
+    "ideas": "Not sure yet? Pick an idea:",
+    "followUps": {
+      "cheaper": "Something cheaper",
+      "other": "Show other options",
+      "more": "Tell me more about these hotels"
+    },
+    "dates": {
+      "label": "Your dates",
+      "checkIn": "Check-in",
+      "checkOut": "Check-out",
+      "thisWeekend": "This weekend",
+      "nextWeekend": "Next weekend",
+      "clear": "Clear the dates",
+      "invalid": "Check-out must be after check-in",
+      "none": "Choose the dates of your stay",
+      "confirm": "Use these dates"
+    },
+    "operator": {
+      "button": "Operator key",
+      "title": "Operator mode",
+      "hint": "Only for the site’s operator. The key is kept until you close the tab.",
+      "placeholder": "Key",
+      "on": "Turn on",
+      "off": "Turn off",
+      "badge": "Operator"
     },
     "card": "{{room}}, {{city}}. {{from}} to {{to}}",
     "forNights_one": "for {{count}} night",
@@ -14,9 +49,9 @@
     "disclaimer": "AI, can make mistakes",
     "newConversation": "Start a new conversation",
     "close": "Close the assistant",
-    "greeting": "Hi! Tell me where and when you would like to go, and I’ll find free rooms. I can also answer questions about bookings and payments.",
+    "greeting": "Hi! Tell me what kind of trip you have in mind, and I’ll find free rooms. I can also help with bookings and payments.",
     "thinking": "Looking for an answer…",
-    "placeholder": "Ask about rooms, dates or bookings",
+    "placeholder": "Describe your trip or ask a question",
     "question": "Your question",
     "tooMany": "Too many questions at once. Please wait a minute.",
     "noAnswer": "The assistant didn’t answer. Please try again."

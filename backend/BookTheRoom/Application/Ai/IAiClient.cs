@@ -5,7 +5,12 @@ namespace Application.Ai
     public static class AiPurposes
     {
         public const string Chat = "chat";
+        // Checks that a guest's question is about trips and the site before the chat model sees it.
+        public const string ChatGuard = "chat-guard";
         public const string Discrepancy = "discrepancy";
+
+        /// <summary>Paid from the guests' part of the budget and answered by the cheaper chat model.</summary>
+        public static readonly string[] Guest = [Chat, ChatGuard];
     }
 
     public enum AiEffort { Low, Medium, High }

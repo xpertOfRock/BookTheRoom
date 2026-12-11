@@ -29,6 +29,8 @@ axios.interceptors.response.use(
         Cookies.remove('refreshToken');
         Cookies.remove('user');
         rememberTabAccount();
+
+        startAuthSession();
         window.location.href = '/login';
         return Promise.reject(refreshError);
       }
@@ -96,6 +98,8 @@ export const login = async (emailOrUsername, password) => {
       Cookies.set('refreshToken', response.data.refreshToken, cookieOptions);
       Cookies.set('user', JSON.stringify(response.data.user), cookieOptions);
       rememberTabAccount();
+
+      startAuthSession();
     }
 
     return response.data;
@@ -114,6 +118,8 @@ export const register = async (userData) => {
       Cookies.set('refreshToken', response.data.refreshToken, cookieOptions);
       Cookies.set('user', JSON.stringify(response.data.newUser), cookieOptions);
       rememberTabAccount();
+
+      startAuthSession();
     }
 
     return response.data;
@@ -140,6 +146,8 @@ export const logout = async () => {
     Cookies.remove('refreshToken');
     Cookies.remove('user');
     rememberTabAccount();
+
+    startAuthSession();
   } catch (error) {
     console.error('Logout failed:', error.response?.data || error.message);
     throw new Error(error.response?.data?.message || i18n.t("errors.logoutFailed"));
@@ -232,6 +240,28 @@ export const getCurrentUserId = () => {
 // as someone else; useAccountSwitchReload compares the two and reloads the tab.
 // Every sign-in and sign-out made in this tab updates it, so this tab is not reloaded by its own change.
 let tabAccountId = null;
+
+// Every login, registration and logout starts a new session, even for the same account: the assistant's
+// conversation belongs to one session only. Kept in localStorage, so that the other tabs notice it too.
+const AUTH_SESSION_KEY = "auth-session";
+export const AUTH_SESSION_EVENT = "auth:session-changed";
+
+export const getAuthSession = () => {
+  try {
+    return localStorage.getItem(AUTH_SESSION_KEY) || "";
+  } catch {
+    return "";
+  }
+};
+
+const startAuthSession = () => {
+  try {
+    localStorage.setItem(AUTH_SESSION_KEY, `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  } catch {
+    // Private mode: this tab is still told below.
+  }
+  window.dispatchEvent(new Event(AUTH_SESSION_EVENT));
+};
 
 export const rememberTabAccount = () => {
   tabAccountId = getCurrentUserId();
